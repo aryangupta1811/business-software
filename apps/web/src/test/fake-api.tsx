@@ -65,7 +65,15 @@ export function fakeApi(
             : // The Settings page lists the shop holidays; most tests have none.
               method === 'GET' && url.startsWith('/api/holidays')
               ? { body: [] }
-              : { body: { status: 'ok', database: 'ok' } }));
+              : // The owner's home asks for the branch picker and the dashboard (P2.9): a test that
+                // isn't about them gets an empty picker, nothing hidden, and widgets that are still loading.
+                method === 'GET' && url === '/api/branches/picker'
+                ? { body: [] }
+                : method === 'GET' && url === '/api/dashboard/owner/layout'
+                  ? { body: { hidden: [] } }
+                  : method === 'GET' && url.startsWith('/api/dashboard/')
+                    ? { body: null, wait: new Promise(() => undefined) }
+                    : { body: { status: 'ok', database: 'ok' } }));
     const status = answer.status ?? 200;
     if (answer.fail === true) return Promise.reject(new TypeError('fetch failed'));
     const response =

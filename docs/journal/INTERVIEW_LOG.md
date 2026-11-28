@@ -2236,3 +2236,21 @@ Entry format:
 - **Why / what I learned:** "clearly fake" should be a property a test can check, not a promise in a comment.
 - **Say it in an interview:** "I made the fake phone numbers impossible, not just unlikely, and wrote the test that fails if a real-looking one is ever added."
 - **Follow-ups to expect:** what about the email? (owner emails are `@example.com`, a domain reserved for examples).
+
+### 2026-11-28 — "Today against yesterday" has to mean the same time of day `#product` `#backend` `#testing`
+- **What happened:** at noon, today's sales look terrible against all of yesterday. Module 08 #2 says to compare with yesterday **up to the same time**. The API counts yesterday's bills whose own time stamp is at or before "now minus 24 hours" (India has no daylight saving, so a day is exactly 24 hours). The test makes a bill at 11:00 and another at 14:00 yesterday: at 12:00 only the first counts, at 18:30 both.
+- **Why / what I learned:** a comparison is only fair if both sides are the same length. The week, month and custom ranges work the same way: 1 to 20 November against 1 to 20 October, cut at the last day of a shorter month. Those rules are plain functions with their own tests, so the dates are not hidden in SQL.
+- **Say it in an interview:** "A dashboard that compares half a day with a whole day misleads, so I wrote the comparison rules as tested functions and the query just adds up what they name."
+- **Follow-ups to expect:** what about a leap year? (the earlier month is cut at its own last day, tested for 29 February).
+
+### 2026-11-28 — Profit has to know which tax scheme a bill was made under `#gst` `#gotcha` `#mistake`
+- **What happened:** the profit widget's first version used `bills.tax` to tell a regular bill from a composition one. The test said sales were ₹168 instead of ₹150: `tax` is the *kind* of tax on the bill (CGST and SGST, IGST or none), not the scheme. The scheme is what the bill's `document` says: tax invoice, bill of supply or bill.
+- **Why / what I learned:** a column's name isn't its meaning. The module's rule is "sales without GST for a regular business, the full price for composition and unregistered, minus the cost saved on each bill". A test with a known ₹118 item (₹100 plus ₹18 GST) caught it at once.
+- **Say it in an interview:** "I test money rules with numbers I can do in my head: ₹118 is ₹100 plus ₹18, so profit on a ₹70 item must be ₹30."
+- **Follow-ups to expect:** why is an item with no known cost left out of profit? (it would make profit look bigger than it is; the widget says how much it left out).
+
+### 2026-11-28 — One endpoint per widget, so one failure doesn't blank the page `#architecture` `#frontend`
+- **What happened:** the dashboard has seven widgets that read different tables. A single endpoint would fail whole if one query did. Seven routes under `/api/dashboard/owner`, each its own query on the page, mean a failed widget shows "Couldn't load this" and "Try again" while the others keep working (Module 08 #16). A widget that gets an answer it can't read is caught by its own error boundary for the same reason. It was also what stopped the existing "Welcome" tests from breaking while the fake API answers every unknown route with a health check.
+- **Why / what I learned:** the unit of failure should be the unit of display. Costs seven small requests every minute instead of one, which on the demo shop is about 30 ms in all.
+- **Say it in an interview:** "Each widget fetches its own numbers, so a slow or broken one can't take down the rest of the page."
+- **Follow-ups to expect:** why not one query with several sections? (one failure fails them all, and one cache entry per period and branch is simpler to refresh).

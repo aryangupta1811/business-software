@@ -93,7 +93,7 @@ export function AppShell({
   });
 
   return (
-    <BranchScopeProvider session={session}>
+    <BranchScopeProvider session={session} startAt={staticData?.branchPickerDefault}>
       <div className="flex min-h-screen">
         <aside className="sticky top-0 flex h-screen print:hidden w-56 shrink-0 flex-col overflow-y-auto border-r border-border bg-sidebar px-3 py-4">
           <Link to="/" className="mb-6 flex items-center gap-2.5 px-2 font-semibold">

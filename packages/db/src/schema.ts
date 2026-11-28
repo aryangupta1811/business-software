@@ -240,6 +240,11 @@ export const users = pgTable(
       .default(sql`'{}'::text[]`),
     /** `02` #12: what this login may discount alone, in basis points; null: never set. */
     discountLimitBasisPoints: integer('discount_limit_basis_points'),
+    /** The dashboard widgets this person hid (`08` #12), saved per person, not per browser. */
+    dashboardHidden: text('dashboard_hidden')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     // The staff record (P2.3, `05` #1; design section 3). The owner's row leaves them all empty.
     /** 10 digits, like a customer's. */
     phone: text('phone'),

@@ -37,7 +37,7 @@
 
 ## Seeing and collecting
 
-12. **Overdue buckets:** 30 / 60 / 90+ days.
+12. **Overdue buckets:** 1–30, 31–60, 61–90 and 90+ days late, each counted from the unpaid part's own due date; what isn't late yet is shown as "Not due yet". "Collected this week" is the last seven days, today included.
 13. **Views:** "collected this week" and "who owes the most".
 14. **Customer statement:** all bills and payments with the running balance, for any date range, as a PDF to print or send on WhatsApp.
 15. **Reminders on WhatsApp:** the app prepares the list, and the owner reviews it and sends with one click. An optional weekly automatic send exists, off by default.
@@ -69,3 +69,4 @@ None.
 - 2026-11-23 — P1.18 design answers (owner took every recommendation, `docs/plans/2026-11-23-p1.18-udhaar-design.md` §9): added #17–#23. They fill in #5, #6, #10 and #11; no earlier point changed.
 - 2026-11-24 — Added #24 (owner): otherwise staff who also give udhaar could raise a limit and skip the owner's OK of #18.
 - 2026-11-24 — #20: the opening balance can be entered at any time, once, and counts as the oldest entry (owner). The first build refused it after a customer's first entry, which could lock the owner out when a cashier gave udhaar first.
+- 2026-11-29 — #12 made exact (owner, P1.19 review): four buckets (1–30, 31–60, 61–90, 90+) and "collected this week" as the last seven days.

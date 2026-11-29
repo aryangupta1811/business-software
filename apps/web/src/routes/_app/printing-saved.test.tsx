@@ -2,7 +2,12 @@
 // counter asks for when a bill is saved. How a bill is drawn and printed has its own tests
 // (packages/print and printing/).
 import { sampleBill } from '@business-software/print';
-import type { ActiveSession, BillingContext, CatalogueView } from '@business-software/shared';
+import type {
+  ActiveSession,
+  BillingContext,
+  CatalogueView,
+  SavedBillView,
+} from '@business-software/shared';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -23,11 +28,13 @@ const CONTEXT: BillingContext = {
   branchStateCode: '27',
   features: [],
   negativeStock: 'warn',
+  overCreditLimit: 'warn',
   canViewStock: true,
   canManageItems: true,
   canViewCustomers: true,
   canManageCustomers: true,
   canDiscount: true,
+  canGiveUdhaar: true,
 };
 
 const CATALOGUE: CatalogueView = {
@@ -37,7 +44,7 @@ const CATALOGUE: CatalogueView = {
 };
 
 const ID = '00000000-0000-4000-8000-0000000000f1';
-const SAVED = {
+const SAVED: SavedBillView = {
   id: ID,
   number: 'ABC/26-27/42',
   document: 'tax_invoice',
@@ -45,6 +52,7 @@ const SAVED = {
   grandTotalPaise: 2_800,
   changePaise: 0,
   warnings: [],
+  creditWarning: null,
 };
 const saved = { 'POST /api/bills': { status: 201, body: SAVED } };
 const detail = (extra = {}) => ({

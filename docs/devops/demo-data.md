@@ -10,7 +10,7 @@ The public demo is one shared kirana shop that a visitor opens with a click ("Tr
 | --- | --- |
 | Items | 31 goods (GST 0, 5, 18 and 40 %, HSN codes, MRPs, Hindi names, packs such as a 25 kg bag, a box of 48, a dozen, barcodes `DM001`...) in 9 categories, plus a delivery service |
 | Opening stock | on the first day, sized so that 5 items end the history low and 1 is out of stock |
-| Bills | 42 days of history ending **yesterday** (Indian time), about 1,450 bills: busier weekends, a Diwali week at twice the normal rate, morning and evening rushes, cash / UPI / card / split / udhaar |
+| Bills | 42 full days of history before today (Indian time), plus today's bills up to the moment the seed runs (none before 08:00), about 1,450 bills: busier weekends, a Diwali week at twice the normal rate, morning and evening rushes, cash / UPI / card / split / udhaar |
 | Customers | 12, plus a tiffin centre with a (made-up) GSTIN that gets tax invoices; 6 owe udhaar, 2 of them overdue; regular ones pay part every 10 to 16 days; one has an opening balance from "the old notebook" |
 | Staff | the owner, a cashier with a login (`cashier`), and a helper with no login; the cashier has the usual switches and is off on Sundays |
 | Stock changes | a few write-offs (expired bread, wet biscuits) and a recount |

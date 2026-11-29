@@ -169,6 +169,15 @@ describe('what the demo shop refuses', () => {
       ),
     ],
     [
+      // The one-click cashier login finds its user by username: a rename locks every visitor out.
+      "renaming a login's username",
+      send(
+        'PUT',
+        (shop) => `/staff/${shop.staffId}`,
+        (shop) => ({ name: 'Someone', homeBranchId: shop.branchId, username: 'renamed' }),
+      ),
+    ],
+    [
       "changing a login's permissions",
       send(
         'PUT',

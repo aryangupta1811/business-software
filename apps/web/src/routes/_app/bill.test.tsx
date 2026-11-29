@@ -124,6 +124,8 @@ describe('the billing counter', () => {
     await user.clear(again);
     await user.type(again, '1.5{Enter}');
     expect(rows()[1]).toHaveTextContent('1.5 kg');
+    // A name cut short by the narrow table still shows in full on hover.
+    expect(within(screen.getByRole('table')).getByTitle('Basmati rice')).toBeInTheDocument();
 
     const copy = new CatalogueCopy();
     copy.apply(CATALOGUE, true);

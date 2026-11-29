@@ -84,6 +84,8 @@ Update this as the project grows.
 
 Short answers; the Log entry has the full story.
 
+- **Q: Why not tidy up `main` by squashing or removing old commits?**
+  A: Squash merges already give one commit per PR. Rewriting needs a force-push that breaks PR links, commit-tagged images and deploy records. Main is append-only, like the data.
 - **Q: Why a modular monolith and not microservices?**
   A: A bill must save the bill, stock change, udhaar entry and audit log in one database transaction. In one process with one database that's a single `BEGIN…COMMIT`. With microservices it needs sagas and compensation, which is overkill for one developer. → ADR 0004
 - **Q: How do you keep one business from seeing another's data?**
@@ -252,6 +254,7 @@ Terms I learned on this project, in one line each.
 
 | Term | Meaning |
 | --- | --- |
+| Reflog | Git's local record of where each branch and HEAD pointed; how a deleted branch or a reset commit is found again (kept about 90 days) |
 | Stacked PR | A pull request built on another open one; after the first is squash-merged, replay only the second's own commits on `main` |
 | Gapless numbering | Numbers with no holes even when saves fail: a locked counter row in the same transaction, instead of a database sequence (which never gives a number back) |
 | ACID | Transactions are Atomic (all or nothing), Consistent, Isolated (don't see each other's half-work), Durable (survive crashes) |
@@ -2384,3 +2387,9 @@ Entry format:
 - **Why / what I learned:** a feature list doesn't stand out, because every billing app has one; what makes the project different is how it gets the hard cases right, so that goes near the top. Mermaid in the README renders on GitHub and stays versioned with the code, unlike an exported image that goes stale. A status line in a README rots fastest, so it now points to `PROGRESS.md` instead of repeating it.
 - **Say it in an interview:** "My README leads with the correctness problems, not the features, and every claim in it links to a decision record or a test."
 - **Follow-ups to expect:** why no screenshots yet? (they need the app running with the demo shop; they're the next small PR).
+
+### 2026-11-29 — Why I didn't "clean up" main's history `#git` `#decision`
+- **What happened:** asked to remove useless commits from GitHub, I surveyed it first: only `main`, no open PRs, no tags, and 97 commits on `main`, one per squash-merged PR. The clutter was elsewhere: 15 old local branches and three deploy runs for docs-only commits stuck waiting for approval. Those were cleaned (branch hashes noted for recovery); `main` was left alone.
+- **Why / what I learned:** squash-merging already keeps `main` at one commit per PR. Rewriting it needs a force-push, which breaks every PR's link to its commit, the Docker images tagged by commit hash and the deploy records, and anyone's clone. Deleted local branches stay recoverable from the reflog for about 90 days, so writing down their hashes is enough of a backup.
+- **Say it in an interview:** "I treat `main` as append-only: squash merges keep it readable, so there's never a reason to rewrite it, and image tags depend on those hashes."
+- **Follow-ups to expect:** how would you get a deleted branch back? (`git reflog`, or `git branch <name> <hash>`).

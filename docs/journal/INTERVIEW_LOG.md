@@ -22,8 +22,8 @@ Update this as the project grows.
 - **What makes it hard:** correctness, not the feature list. A bill must save the invoice, the stock change and the udhaar entry together or not at all. Two counters can sell the last unit at the same moment. GST maths must be exact to the paisa. And the owner can't lose a single record.
 - **My architecture:** a TypeScript monorepo with a React single-page app, a NestJS modular monolith (so a bill is one database transaction, not a saga across services) and PostgreSQL. The safety rules live in the database, not only in my code: money is stored as whole paise, the app's database user has no DELETE permission, and Row-Level Security keeps businesses apart. Every choice has a written decision record with the alternatives I rejected; there are 41 so far.
 - **One hard bug:** my background worker kept dying after exactly 10 seconds. That was the database driver's idle timeout. Waiting for the shutdown signal doesn't keep Node's event loop alive, so when the pool's last idle connection closed, the process simply ended. I reproduced it in a test, held the process open until SIGTERM, and confirmed it in Docker with zero restarts.
-- **How it's shipped:** the same Docker Compose stack runs on my laptop and in CI. Every pull request must pass five required checks: lint, types and 1,576 tests against a real PostgreSQL; a secret scan of the whole history; a migration-order check; the PR title; and a smoke test that starts the real images. The cloud is Terraform on AWS in Mumbai: one ARM64 EC2 server plus RDS PostgreSQL with point-in-time restore, no SSH (Systems Manager only), priced at about 4 cents per running hour and run only for sessions and demos, because my budget is ₹0. CI also checks the Terraform on every PR. Every commit on `main` gets ARM64 images on GHCR, tagged by its hash, and the demo at https://business-software.duckdns.org deploys one commit at a time over Systems Manager. A merge to `main` starts a deploy that waits for my approval in a GitHub environment, signs in to AWS through OIDC with no stored key, takes a backup first and rolls back on a failed health check.
-- **Where it stands:** the foundations are done (Phase 0). In Phase 1 the database already keeps businesses apart (forced Row-Level Security, with a test that scans every table), and an append-only audit log records every change in the same transaction. The GST engine computes every number on a bill; a shop can sign up, owners and staff log in (hashed sessions, a lock screen, CSRF, rate limits), and the owner manages items with barcodes. The database is backed up nightly to S3 by a read-only role, into a bucket that refuses overwrites, with a restore drill. Billing comes next.
+- **How it's shipped:** the same Docker Compose stack runs on my laptop and in CI. Every pull request must pass five required checks: lint, types and about 3,000 tests against a real PostgreSQL; a secret scan of the whole history; a migration-order check; the PR title; and a smoke test that starts the real images. The cloud is Terraform on AWS in Mumbai: one ARM64 EC2 server plus RDS PostgreSQL with point-in-time restore, no SSH (Systems Manager only), priced at about 4 cents per running hour and run only for sessions and demos, because my budget is ₹0. CI also checks the Terraform on every PR. Every commit on `main` gets ARM64 images on GHCR, tagged by its hash, and the demo at https://business-software.duckdns.org deploys one commit at a time over Systems Manager. A merge to `main` starts a deploy that waits for my approval in a GitHub environment, signs in to AWS through OIDC with no stored key, takes a backup first and rolls back on a failed health check.
+- **Where it stands:** Phase 1 is done (2026-11-29). A shop can sign up, log in (owner and staff, with per-person switches), add items and stock, sell at the counter with exact GST, print the bill, put it on udhaar and see who is late, with branches, alerts, attendance and an owner dashboard around it. Businesses are kept apart by forced Row-Level Security with a test that scans every table; an append-only audit log records every change in the same transaction; backups run nightly to S3 with a restore drill. The live demo has a seeded kirana shop you open with one click, built by driving the real API with a settable clock. Salary, returns, purchases and the AI assistant are in the backlog.
 - **What I'd do differently:** pin down the real constraints first. I designed hosting for a budget I didn't have and had to redesign it. And test what you ship: the production CSS minifier broke a page my unit tests said was fine.
 
 ---
@@ -46,7 +46,7 @@ Update this as the project grows.
 | Modules | 10 (00–09) | `docs/requirements/` |
 | ADRs | 50 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 2,854 on `main` (2026-11-29, after #87): 1,196 shared, 131 print, 673 web, 363 db, 491 api | `pnpm test` |
+| Automated tests | 3,007 on `main` (2026-11-29, after #91): 1,219 shared, 131 print, 700 web, 370 db, 587 api | `pnpm test` |
 | Interface languages | 3: English, Hindi, Hinglish (`en`, `hi`, `hi-Latn`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
@@ -74,6 +74,9 @@ Update this as the project grows.
 | Email cost | Amazon SES, Mumbai: $0.10 per 1,000 emails, nothing while idle; sandbox = verified addresses only | ADR 0040 |
 | Deploy role | 3 IAM resources (OIDC provider, role, policy), $0; one GitHub environment with a required reviewer and `main` only | Stage 6, ADR 0012 note |
 | First deploy and restore drill | 2026-11-21: release `794fd1f` live after the zone move and the OIDC fix; first backup 87 KB, drill OK on 18 tables (every row count matches); the first normal deploy (backup, deploy, live check) green the same hour | ADRs 0012, 0037, 0042 |
+| Demo shop | 43 days, about 1,535 bills, built through the API with a settable clock: 240 s on the laptop (with tests running beside it), about 5 minutes on the server against RDS | P1.20, ADR 0016 |
+| Migrations | 22 (0001–0022), all run on RDS on 2026-11-29 | `packages/db/migrations` |
+| Fast track | 2026-11-17 to 11-29, 13 days, PRs #19 to #92, closed with the live run | `phase-1.md` |
 
 ---
 
@@ -236,6 +239,11 @@ Short answers; the Log entry has the full story.
 - Q: How do you check a page at a laptop's 1024 px width when the browser window won't resize?
   A: Load the app in a 1024 px iframe on the same origin, so the CSS breakpoints follow the frame, then measure from the DOM: any element whose text is wider than its box (`scrollWidth > clientWidth`) or that runs past the frame. That found bucket amounts needing 73 px in a 55 px box.
 
+- Q: Two branches both added migration files. How did you merge them?
+  A: Renumbered the second one and rebuilt its Drizzle snapshot on top of the first one's (the `prevId` chain), then ran `drizzle-kit generate`: "No schema changes" proves the history matches the schema. Regenerating wasn't an option because the migration has hand-written `SECURITY DEFINER` functions.
+- Q: A deploy sat in "pending" with nothing to approve. What was it?
+  A: The deploy job has a concurrency group that never cancels, and a run from five days earlier was still waiting for its approval, so it held the queue. I cancelled it rather than approving, because approving would have deployed old code.
+
 ---
 
 ## Glossary
@@ -372,6 +380,8 @@ Terms I learned on this project, in one line each.
 | Saved Terraform plan | `terraform plan -out=file`, then `terraform apply file`: applies exactly what was reviewed, and refuses if the state changed since |
 | `lock_timeout` | A PostgreSQL setting: how long a statement waits for a row or table lock before giving up with an error |
 | Weighted average cost | Stock value divided by quantity, recomputed on every stock-in; used to value write-offs and profit |
+| Concurrency group (GitHub Actions) | Runs that share a group run one at a time; with `cancel-in-progress: false` a waiting run holds the group until it finishes or is cancelled |
+| Migration snapshot | Drizzle's saved copy of the whole schema after each migration, linked by `prevId`; `generate` diffs the code against the last one |
 
 ---
 

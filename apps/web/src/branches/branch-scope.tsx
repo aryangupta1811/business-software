@@ -14,16 +14,19 @@ import {
 
 export function BranchScopeProvider({
   session,
+  startAt,
   children,
 }: {
   session: ActiveSession | null;
+  /** What a page with a picker shows before the owner has chosen: this counter's branch, or all. */
+  startAt?: 'all' | undefined;
   children: ReactNode;
 }) {
   const [choice, setChoice] = useState<ScopeChoice | null>(storedBranchScope);
   const active = hasPicker(session);
   const value = useMemo<Scope>(() => {
     if (!active) return NONE;
-    const current = choice ?? session.branch.id;
+    const current = choice ?? (startAt === 'all' ? 'all' : session.branch.id);
     return {
       param: current,
       choice: current,
@@ -40,6 +43,6 @@ export function BranchScopeProvider({
         clearBranchScope();
       },
     };
-  }, [active, choice, session]);
+  }, [active, choice, session, startAt]);
   return <ScopeContext.Provider value={value}>{children}</ScopeContext.Provider>;
 }

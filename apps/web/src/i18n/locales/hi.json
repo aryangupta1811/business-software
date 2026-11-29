@@ -1836,5 +1836,102 @@
       "bill_of_supply": "बिल ऑफ सप्लाई",
       "bill": "बिल"
     }
+  },
+  "dashboard": {
+    "rangeLabel": "अवधि",
+    "range": {
+      "today": "आज",
+      "yesterday": "कल",
+      "week": "इस हफ़्ते",
+      "month": "इस महीने",
+      "last_month": "पिछले महीने",
+      "custom": "अपनी पसंद"
+    },
+    "from": "से",
+    "to": "तक",
+    "customInvalid": "शुरू की तारीख़ अंत की तारीख़ के बाद की नहीं हो सकती।",
+    "widgetsMenu": "विजेट",
+    "widgetsHint": "चुनें कि डैशबोर्ड पर क्या दिखे। आपकी पसंद आपके लिए सेव रहती है।",
+    "widgets": {
+      "sales": "कुल बिक्री",
+      "profit": "सकल मुनाफ़ा",
+      "payments": "भुगतान",
+      "udhaar": "उधार",
+      "stock": "कम स्टॉक",
+      "attendance": "आज की हाज़िरी",
+      "top_items": "सबसे ज़्यादा बिकने वाले"
+    },
+    "allHidden": "सभी विजेट छिपे हैं। कुछ दिखाने के लिए विजेट खोलें।",
+    "saveFailed": "आपकी पसंद सेव नहीं हो सकी। फिर कोशिश करें।",
+    "loading": "लोड हो रहा है…",
+    "failed": "यह लोड नहीं हो सका।",
+    "retry": "फिर कोशिश करें",
+    "trend": {
+      "up": "{{percent}}% ऊपर",
+      "down": "{{percent}}% नीचे",
+      "same": "पहले जितना",
+      "none": "तुलना के लिए कुछ नहीं"
+    },
+    "sales": {
+      "incl": "GST समेत",
+      "exclLine": "{{amount}} GST के बिना",
+      "bills_one": "{{count}} बिल",
+      "bills_other": "{{count}} बिल",
+      "period": "{{from}} से {{to}}",
+      "beforeSameTime": "कल इसी समय तक: {{amount}}",
+      "before": "पहले: {{amount}}",
+      "emptyToday": "आज अभी तक कोई बिक्री नहीं",
+      "emptyPeriod": "इस अवधि में कोई बिक्री नहीं",
+      "startBilling": "बिलिंग शुरू करें"
+    },
+    "profit": {
+      "basis": "बिक्री {{sales}} घटा लागत {{cost}}",
+      "before": "पहले: {{amount}}",
+      "uncosted": "{{amount}} की बिक्री गिनी नहीं गई: लागत तय नहीं है।",
+      "note": "दूसरे ख़र्च शामिल नहीं हैं।",
+      "empty": "इस अवधि में ऐसी कोई बिक्री नहीं जिसकी लागत पता हो।"
+    },
+    "payments": {
+      "sales": "बिल का भुगतान",
+      "collections": "वसूला गया उधार",
+      "noneSales": "इस अवधि में कोई बिल नहीं।",
+      "noneCollections": "इस अवधि में उधार की कोई वसूली नहीं।"
+    },
+    "udhaar": {
+      "owed": "अभी बाक़ी",
+      "customers_one": "{{count}} ग्राहक",
+      "customers_other": "{{count}} ग्राहक",
+      "overdue_one": "{{amount}} देर से ({{count}} ग्राहक)",
+      "overdue_other": "{{amount}} देर से ({{count}} ग्राहक)",
+      "overdueNone": "कुछ भी देर से नहीं",
+      "collected": "इस हफ़्ते वसूला",
+      "top": "सबसे ज़्यादा किस पर बाक़ी",
+      "overdueBadge": "देर से",
+      "empty": "किसी पर कुछ बाक़ी नहीं।"
+    },
+    "stock": {
+      "low_one": "{{count}} चीज़ कम",
+      "low_other": "{{count}} चीज़ें कम",
+      "out_one": "{{count}} ख़त्म",
+      "out_other": "{{count}} ख़त्म",
+      "left": "{{quantity}} बचे, कम स्तर {{level}}",
+      "all": "सभी चीज़ें देखें",
+      "empty": "सब कुछ अपने कम-स्टॉक स्तर से ऊपर है।"
+    },
+    "attendance": {
+      "present": "हाज़िर",
+      "absent": "ग़ैरहाज़िर",
+      "onLeave": "छुट्टी पर",
+      "off": "आज की छुट्टी",
+      "register": "रजिस्टर खोलें",
+      "empty": "अभी कोई स्टाफ़ नहीं जोड़ा।",
+      "addStaff": "स्टाफ़ जोड़ें"
+    },
+    "top": {
+      "by": "किससे क्रम",
+      "byMoney": "कमाई से",
+      "byQuantity": "मात्रा से",
+      "empty": "इस अवधि में कुछ नहीं बिका।"
+    }
   }
 }

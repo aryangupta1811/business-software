@@ -2332,3 +2332,27 @@ Entry format:
 - **Why / what I learned:** unit tests checked each banner alone; only opening the real seeded shop showed two banners talking past each other. A demo account is a real user journey and needs its own look in the browser.
 - **Say it in an interview:** "Clicking through my own demo as a visitor found a banner no test could: the demo owner was asked to confirm a fake email."
 - **Follow-ups to expect:** why not confirm the email in the seed? (the seed only uses the app's routes, and confirming needs the emailed link; hiding the banner is honest about what the demo is).
+
+### 2026-11-28 — "Today against yesterday" has to mean the same time of day `#product` `#backend` `#testing`
+- **What happened:** at noon, today's sales look terrible against all of yesterday. Module 08 #2 says to compare with yesterday **up to the same time**. The API counts yesterday's bills whose own time stamp is at or before "now minus 24 hours" (India has no daylight saving, so a day is exactly 24 hours). The test makes a bill at 11:00 and another at 14:00 yesterday: at 12:00 only the first counts, at 18:30 both.
+- **Why / what I learned:** a comparison is only fair if both sides are the same length. The week, month and custom ranges work the same way: 1 to 20 November against 1 to 20 October, cut at the last day of a shorter month. Those rules are plain functions with their own tests, so the dates are not hidden in SQL.
+- **Say it in an interview:** "A dashboard that compares half a day with a whole day misleads, so I wrote the comparison rules as tested functions and the query just adds up what they name."
+- **Follow-ups to expect:** what about a leap year? (the earlier month is cut at its own last day, tested for 29 February).
+
+### 2026-11-28 — Profit has to know which tax scheme a bill was made under `#gst` `#gotcha` `#mistake`
+- **What happened:** the profit widget's first version used `bills.tax` to tell a regular bill from a composition one. The test said sales were ₹168 instead of ₹150: `tax` is the *kind* of tax on the bill (CGST and SGST, IGST or none), not the scheme. The scheme is what the bill's `document` says: tax invoice, bill of supply or bill.
+- **Why / what I learned:** a column's name isn't its meaning. The module's rule is "sales without GST for a regular business, the full price for composition and unregistered, minus the cost saved on each bill". A test with a known ₹118 item (₹100 plus ₹18 GST) caught it at once.
+- **Say it in an interview:** "I test money rules with numbers I can do in my head: ₹118 is ₹100 plus ₹18, so profit on a ₹70 item must be ₹30."
+- **Follow-ups to expect:** why is an item with no known cost left out of profit? (it would make profit look bigger than it is; the widget says how much it left out).
+
+### 2026-11-28 — One endpoint per widget, so one failure doesn't blank the page `#architecture` `#frontend`
+- **What happened:** the dashboard has seven widgets that read different tables. A single endpoint would fail whole if one query did. Seven routes under `/api/dashboard/owner`, each its own query on the page, mean a failed widget shows "Couldn't load this" and "Try again" while the others keep working (Module 08 #16). A widget that gets an answer it can't read is caught by its own error boundary for the same reason. It was also what stopped the existing "Welcome" tests from breaking while the fake API answers every unknown route with a health check.
+- **Why / what I learned:** the unit of failure should be the unit of display. Costs seven small requests every minute instead of one, which on the demo shop is about 30 ms in all.
+- **Say it in an interview:** "Each widget fetches its own numbers, so a slow or broken one can't take down the rest of the page."
+- **Follow-ups to expect:** why not one query with several sections? (one failure fails them all, and one cache entry per period and branch is simpler to refresh).
+
+### 2026-11-29 — A dashboard that fit at 1536 px hid the numbers at 1024 px `#frontend` `#css` `#bug`
+- **What happened:** the Chrome check of #89 on the seeded demo shop measured every `truncate` span in a 1024 px frame. Three widget columns start at Tailwind's `lg` (1024 px), so beside the sidebar each got about 230 px: customer names were cut to 53 px and "0 piece left, low at 48 piece" was cut, so the low-stock widget hid its own point. The grid is now two columns from 1024 px and three from 1280 px (`grid-flow-row-dense` fills the gap a two-column widget leaves), the stock line wraps instead of cutting, and cut names carry a `title`, with a test that failed first.
+- **Why / what I learned:** `lg` means "1024 px and up", the smallest screen in that range is the one that matters. Measuring `scrollWidth > clientWidth` for every truncated element finds every cut text in one pass, which a screenshot can't.
+- **Say it in an interview:** "I measured every truncated element at the smallest counter width, found the dashboard was hiding the stock numbers, and gave the grid one more breakpoint."
+- **Follow-ups to expect:** why not make the widgets scroll? (a counter dashboard is glanced at; numbers must be visible without interaction).

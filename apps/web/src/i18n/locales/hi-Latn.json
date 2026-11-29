@@ -1836,5 +1836,102 @@
       "bill_of_supply": "Bill of supply",
       "bill": "Bill"
     }
+  },
+  "dashboard": {
+    "rangeLabel": "Avadhi",
+    "range": {
+      "today": "Aaj",
+      "yesterday": "Kal",
+      "week": "Is hafte",
+      "month": "Is mahine",
+      "last_month": "Pichhle mahine",
+      "custom": "Apni pasand"
+    },
+    "from": "Se",
+    "to": "Tak",
+    "customInvalid": "Shuru ki tareekh ant ki tareekh ke baad ki nahi ho sakti.",
+    "widgetsMenu": "Widgets",
+    "widgetsHint": "Chunein ki dashboard par kya dikhe. Aapki pasand aapke liye save rehti hai.",
+    "widgets": {
+      "sales": "Kul bikri",
+      "profit": "Sakal munafa",
+      "payments": "Bhugtan",
+      "udhaar": "Udhaar",
+      "stock": "Kam stock",
+      "attendance": "Aaj ki haazri",
+      "top_items": "Sabse zyada bikne wale"
+    },
+    "allHidden": "Saare widgets chhipe hain. Kuch dikhane ke liye Widgets kholein.",
+    "saveFailed": "Aapki pasand save nahi ho saki. Phir koshish karein.",
+    "loading": "Load ho raha hai…",
+    "failed": "Yeh load nahi ho saka.",
+    "retry": "Phir koshish karein",
+    "trend": {
+      "up": "{{percent}}% upar",
+      "down": "{{percent}}% neeche",
+      "same": "Pehle jitna",
+      "none": "Tulna ke liye kuch nahi"
+    },
+    "sales": {
+      "incl": "GST samet",
+      "exclLine": "{{amount}} GST ke bina",
+      "bills_one": "{{count}} bill",
+      "bills_other": "{{count}} bill",
+      "period": "{{from}} se {{to}}",
+      "beforeSameTime": "Kal isi samay tak: {{amount}}",
+      "before": "Pehle: {{amount}}",
+      "emptyToday": "Aaj abhi tak koi bikri nahi",
+      "emptyPeriod": "Is avadhi mein koi bikri nahi",
+      "startBilling": "Billing shuru karein"
+    },
+    "profit": {
+      "basis": "Bikri {{sales}} ghata laagat {{cost}}",
+      "before": "Pehle: {{amount}}",
+      "uncosted": "{{amount}} ki bikri ginee nahi gayi: laagat tay nahi hai.",
+      "note": "Doosre kharch shaamil nahi hain.",
+      "empty": "Is avadhi mein aisi koi bikri nahi jiski laagat pata ho."
+    },
+    "payments": {
+      "sales": "Bill ka bhugtan",
+      "collections": "Vasoola gaya udhaar",
+      "noneSales": "Is avadhi mein koi bill nahi.",
+      "noneCollections": "Is avadhi mein udhaar ki koi vasooli nahi."
+    },
+    "udhaar": {
+      "owed": "abhi baaki",
+      "customers_one": "{{count}} grahak",
+      "customers_other": "{{count}} grahak",
+      "overdue_one": "{{amount}} der se ({{count}} grahak)",
+      "overdue_other": "{{amount}} der se ({{count}} grahak)",
+      "overdueNone": "Kuch bhi der se nahi",
+      "collected": "Is hafte vasoola",
+      "top": "Sabse zyada kis par baaki",
+      "overdueBadge": "Der se",
+      "empty": "Kisi par kuch baaki nahi."
+    },
+    "stock": {
+      "low_one": "{{count}} cheez kam",
+      "low_other": "{{count}} cheezein kam",
+      "out_one": "{{count}} khatam",
+      "out_other": "{{count}} khatam",
+      "left": "{{quantity}} bache, kam star {{level}}",
+      "all": "Saari cheezein dekhein",
+      "empty": "Sab kuch apne kam-stock star se upar hai."
+    },
+    "attendance": {
+      "present": "Haazir",
+      "absent": "Gair-haazir",
+      "onLeave": "Chhutti par",
+      "off": "Aaj ki chhutti",
+      "register": "Register kholein",
+      "empty": "Abhi koi staff nahi joda.",
+      "addStaff": "Staff jodein"
+    },
+    "top": {
+      "by": "Kis se kram",
+      "byMoney": "Kamai se",
+      "byQuantity": "Maatra se",
+      "empty": "Is avadhi mein kuch nahi bika."
+    }
   }
 }

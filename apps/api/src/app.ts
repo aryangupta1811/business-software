@@ -35,6 +35,8 @@ import { DEFAULT_APP_URL, type ApiConfig } from './config.js';
 import { CustomersController } from './customers/customers.controller.js';
 import { CustomersService } from './customers/customers.service.js';
 import { DATABASE, DatabaseModule } from './database.module.js';
+import { DashboardController } from './dashboard/dashboard.controller.js';
+import { DashboardService } from './dashboard/dashboard.service.js';
 import { DEMO_ENABLED, DemoController } from './demo/demo.controller.js';
 import { UnhandledErrorFilter } from './error-filter.js';
 import { HealthController } from './health.controller.js';
@@ -87,6 +89,7 @@ export const API_CONTROLLERS = [
   HolidaysController,
   UdhaarController,
   DemoController,
+  DashboardController,
 ];
 
 export interface AppOptions {
@@ -143,6 +146,7 @@ class ApiModule {
         AttendanceService,
         HolidaysService,
         UdhaarService,
+        DashboardService,
         // One Argon2 queue for signup and logins (ADR 0038).
         { provide: HASH_GATE, useValue: options.hashGate ?? new HashGate() },
         {

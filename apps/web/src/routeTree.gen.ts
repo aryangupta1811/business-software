@@ -14,6 +14,7 @@ import { Route as PublicRouteImport } from './routes/_public'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
 import { Route as AppBillRouteImport } from './routes/_app/bill'
+import { Route as AppBillsRouteImport } from './routes/_app/bills'
 import { Route as AppDesignRouteImport } from './routes/_app/design'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as PublicForgotPasswordRouteImport } from './routes/_public/forgot-password'
@@ -21,6 +22,8 @@ import { Route as PublicLoginRouteImport } from './routes/_public/login'
 import { Route as PublicSignupRouteImport } from './routes/_public/signup'
 import { Route as AppAttendanceIndexRouteImport } from './routes/_app/attendance.index'
 import { Route as AppAttendanceMonthRouteImport } from './routes/_app/attendance.month'
+import { Route as AppCustomersIndexRouteImport } from './routes/_app/customers.index'
+import { Route as AppCustomersIdRouteImport } from './routes/_app/customers.$id'
 import { Route as AppItemsIndexRouteImport } from './routes/_app/items.index'
 import { Route as AppItemsIdRouteImport } from './routes/_app/items.$id'
 import { Route as AppItemsNewRouteImport } from './routes/_app/items.new'
@@ -52,6 +55,11 @@ const AppAccountRoute = AppAccountRouteImport.update({
 const AppBillRoute = AppBillRouteImport.update({
   id: '/bill',
   path: '/bill',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBillsRoute = AppBillsRouteImport.update({
+  id: '/bills',
+  path: '/bills',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDesignRoute = AppDesignRouteImport.update({
@@ -87,6 +95,16 @@ const AppAttendanceIndexRoute = AppAttendanceIndexRouteImport.update({
 const AppAttendanceMonthRoute = AppAttendanceMonthRouteImport.update({
   id: '/attendance/month',
   path: '/attendance/month',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCustomersIndexRoute = AppCustomersIndexRouteImport.update({
+  id: '/customers/',
+  path: '/customers/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCustomersIdRoute = AppCustomersIdRouteImport.update({
+  id: '/customers/$id',
+  path: '/customers/$id',
   getParentRoute: () => AppRoute,
 } as any)
 const AppItemsIndexRoute = AppItemsIndexRouteImport.update({
@@ -141,18 +159,21 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/account': typeof AppAccountRoute
   '/bill': typeof AppBillRoute
+  '/bills': typeof AppBillsRoute
   '/design': typeof AppDesignRoute
   '/settings': typeof AppSettingsRoute
   '/forgot-password': typeof PublicForgotPasswordRoute
   '/login': typeof PublicLoginRoute
   '/signup': typeof PublicSignupRoute
   '/attendance/month': typeof AppAttendanceMonthRoute
+  '/customers/$id': typeof AppCustomersIdRoute
   '/items/$id': typeof AppItemsIdRoute
   '/items/new': typeof AppItemsNewRoute
   '/staff/$id': typeof AppStaffIdRoute
   '/staff/new': typeof AppStaffNewRoute
   '/signup/recovery-key': typeof PublicSignupRecoveryKeyRoute
   '/attendance/': typeof AppAttendanceIndexRoute
+  '/customers/': typeof AppCustomersIndexRoute
   '/items/': typeof AppItemsIndexRoute
   '/staff/': typeof AppStaffIndexRoute
   '/confirm-email/$businessId/$token': typeof PublicConfirmEmailBusinessIdTokenRoute
@@ -162,18 +183,21 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/account': typeof AppAccountRoute
   '/bill': typeof AppBillRoute
+  '/bills': typeof AppBillsRoute
   '/design': typeof AppDesignRoute
   '/settings': typeof AppSettingsRoute
   '/forgot-password': typeof PublicForgotPasswordRoute
   '/login': typeof PublicLoginRoute
   '/signup': typeof PublicSignupRoute
   '/attendance/month': typeof AppAttendanceMonthRoute
+  '/customers/$id': typeof AppCustomersIdRoute
   '/items/$id': typeof AppItemsIdRoute
   '/items/new': typeof AppItemsNewRoute
   '/staff/$id': typeof AppStaffIdRoute
   '/staff/new': typeof AppStaffNewRoute
   '/signup/recovery-key': typeof PublicSignupRecoveryKeyRoute
   '/attendance': typeof AppAttendanceIndexRoute
+  '/customers': typeof AppCustomersIndexRoute
   '/items': typeof AppItemsIndexRoute
   '/staff': typeof AppStaffIndexRoute
   '/confirm-email/$businessId/$token': typeof PublicConfirmEmailBusinessIdTokenRoute
@@ -185,6 +209,7 @@ export interface FileRoutesById {
   '/_public': typeof PublicRouteWithChildren
   '/_app/account': typeof AppAccountRoute
   '/_app/bill': typeof AppBillRoute
+  '/_app/bills': typeof AppBillsRoute
   '/_app/design': typeof AppDesignRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_public/forgot-password': typeof PublicForgotPasswordRoute
@@ -192,12 +217,14 @@ export interface FileRoutesById {
   '/_public/signup': typeof PublicSignupRoute
   '/_app/': typeof AppIndexRoute
   '/_app/attendance/month': typeof AppAttendanceMonthRoute
+  '/_app/customers/$id': typeof AppCustomersIdRoute
   '/_app/items/$id': typeof AppItemsIdRoute
   '/_app/items/new': typeof AppItemsNewRoute
   '/_app/staff/$id': typeof AppStaffIdRoute
   '/_app/staff/new': typeof AppStaffNewRoute
   '/_public/signup_/recovery-key': typeof PublicSignupRecoveryKeyRoute
   '/_app/attendance/': typeof AppAttendanceIndexRoute
+  '/_app/customers/': typeof AppCustomersIndexRoute
   '/_app/items/': typeof AppItemsIndexRoute
   '/_app/staff/': typeof AppStaffIndexRoute
   '/_public/confirm-email/$businessId/$token': typeof PublicConfirmEmailBusinessIdTokenRoute
@@ -209,18 +236,21 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/bill'
+    | '/bills'
     | '/design'
     | '/settings'
     | '/forgot-password'
     | '/login'
     | '/signup'
     | '/attendance/month'
+    | '/customers/$id'
     | '/items/$id'
     | '/items/new'
     | '/staff/$id'
     | '/staff/new'
     | '/signup/recovery-key'
     | '/attendance/'
+    | '/customers/'
     | '/items/'
     | '/staff/'
     | '/confirm-email/$businessId/$token'
@@ -230,18 +260,21 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/bill'
+    | '/bills'
     | '/design'
     | '/settings'
     | '/forgot-password'
     | '/login'
     | '/signup'
     | '/attendance/month'
+    | '/customers/$id'
     | '/items/$id'
     | '/items/new'
     | '/staff/$id'
     | '/staff/new'
     | '/signup/recovery-key'
     | '/attendance'
+    | '/customers'
     | '/items'
     | '/staff'
     | '/confirm-email/$businessId/$token'
@@ -252,6 +285,7 @@ export interface FileRouteTypes {
     | '/_public'
     | '/_app/account'
     | '/_app/bill'
+    | '/_app/bills'
     | '/_app/design'
     | '/_app/settings'
     | '/_public/forgot-password'
@@ -259,12 +293,14 @@ export interface FileRouteTypes {
     | '/_public/signup'
     | '/_app/'
     | '/_app/attendance/month'
+    | '/_app/customers/$id'
     | '/_app/items/$id'
     | '/_app/items/new'
     | '/_app/staff/$id'
     | '/_app/staff/new'
     | '/_public/signup_/recovery-key'
     | '/_app/attendance/'
+    | '/_app/customers/'
     | '/_app/items/'
     | '/_app/staff/'
     | '/_public/confirm-email/$businessId/$token'
@@ -311,6 +347,13 @@ declare module '@tanstack/react-router' {
       path: '/bill'
       fullPath: '/bill'
       preLoaderRoute: typeof AppBillRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/bills': {
+      id: '/_app/bills'
+      path: '/bills'
+      fullPath: '/bills'
+      preLoaderRoute: typeof AppBillsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/design': {
@@ -360,6 +403,20 @@ declare module '@tanstack/react-router' {
       path: '/attendance/month'
       fullPath: '/attendance/month'
       preLoaderRoute: typeof AppAttendanceMonthRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/customers/': {
+      id: '/_app/customers/'
+      path: '/customers'
+      fullPath: '/customers/'
+      preLoaderRoute: typeof AppCustomersIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/customers/$id': {
+      id: '/_app/customers/$id'
+      path: '/customers/$id'
+      fullPath: '/customers/$id'
+      preLoaderRoute: typeof AppCustomersIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/items/': {
@@ -431,15 +488,18 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
   AppBillRoute: typeof AppBillRoute
+  AppBillsRoute: typeof AppBillsRoute
   AppDesignRoute: typeof AppDesignRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAttendanceMonthRoute: typeof AppAttendanceMonthRoute
+  AppCustomersIdRoute: typeof AppCustomersIdRoute
   AppItemsIdRoute: typeof AppItemsIdRoute
   AppItemsNewRoute: typeof AppItemsNewRoute
   AppStaffIdRoute: typeof AppStaffIdRoute
   AppStaffNewRoute: typeof AppStaffNewRoute
   AppAttendanceIndexRoute: typeof AppAttendanceIndexRoute
+  AppCustomersIndexRoute: typeof AppCustomersIndexRoute
   AppItemsIndexRoute: typeof AppItemsIndexRoute
   AppStaffIndexRoute: typeof AppStaffIndexRoute
 }
@@ -447,15 +507,18 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
   AppBillRoute: AppBillRoute,
+  AppBillsRoute: AppBillsRoute,
   AppDesignRoute: AppDesignRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
   AppAttendanceMonthRoute: AppAttendanceMonthRoute,
+  AppCustomersIdRoute: AppCustomersIdRoute,
   AppItemsIdRoute: AppItemsIdRoute,
   AppItemsNewRoute: AppItemsNewRoute,
   AppStaffIdRoute: AppStaffIdRoute,
   AppStaffNewRoute: AppStaffNewRoute,
   AppAttendanceIndexRoute: AppAttendanceIndexRoute,
+  AppCustomersIndexRoute: AppCustomersIndexRoute,
   AppItemsIndexRoute: AppItemsIndexRoute,
   AppStaffIndexRoute: AppStaffIndexRoute,
 }

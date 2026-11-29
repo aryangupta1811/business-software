@@ -52,7 +52,7 @@ ADR 0016: the seed never runs against real data. `seed:demo` stops unless `DEMO_
 The app has no DELETE and the entry log is append-only (ADR 0007), so a reset **adds**:
 
 1. The seed builds a new business through the services.
-2. As its last step it is flagged `businesses.demo = true` and listed in `auth.demo_businesses` (migration `0022`), so a seed that stops half way leaves an ordinary business that nothing links to, not a half-filled demo.
+2. As its last step it is flagged `businesses.demo = true` and listed in `auth.demo_businesses` (migration `0021`), so a seed that stops half way leaves an ordinary business that nothing links to, not a half-filled demo.
 3. `app_archive_demo_businesses` marks every older demo as archived. Archived, never deleted: the one-click login only opens the newest un-archived one.
 
 **When:** the worker checks at every start (`apps/api/src/demo/worker-reset.ts`): if the newest demo is 7 days old or more it builds a new one in the background. The server is off most of the time (ADR 0032), so there is no nightly job; "worker starts" is the schedule. By hand: `--force` above.

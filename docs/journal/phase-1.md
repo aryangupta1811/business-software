@@ -47,6 +47,11 @@ In progress. The detailed diary is `INTERVIEW_LOG.md`.
   - **P1.13 design (#40) and the sitting 3 sheet (#41)** merged; billing code waits for the owner's 12 answers.
   - **EC2 capacity:** keep `t4g.small`, move to `ap-south-1b` (ADR 0042). 1,610 tests.
 - **2026-11-22 (session 30, fast track Day 7: PRs #68, #69, #70):** the alerts bell and Settings → Alerts (a dismissed low-stock alert shows again when the item runs out, by storing the type the person dismissed); the branch screens, which finish P1.6's code (ADR 0045); and P1.14's API: `POST /api/bills` re-prices and re-checks every rule in one transaction, takes a no-gap invoice number from a locked counter row, stores the bill append-only (ADR 0047) and takes the stock out. The decided invoice format broke CGST Rule 46's 16-character limit; the owner chose `label/26-27/42`. Tests written after the code were mutation-checked by switching rules off.
+- **2026-11-24 to 11-29 (sessions 33–35, fast track Days 9–14: PRs #81–#85, #87):** udhaar and printing.
+  - **P1.18 udhaar (#82 API, #85 screens, ADR 0050):** an append-only ledger per customer; payments clear the oldest bills first, computed from the ledger (`unpaidEntries`), never stored; credit limits that warn or need the owner's password; an advance used on the next bill. At the counter, Udhaar (Alt+5) and From advance (Alt+6); a Customers page with the balance, a credit meter and Record payment (Alt+P).
+  - **P1.19 udhaar views (#87):** overdue in four buckets (1–30, 31–60, 61–90, 90+ days late), "collected" over the last seven days, who owes the most, and a reminder list with click-to-chat WhatsApp (ADR 0049). All of them read the same `unpaidEntries`.
+  - **P1.15 printing PR 1 (#84):** 80/58 mm receipts and A4 invoices from the browser, the Bills page and printing settings per computer. The PDFs (PR 2) were not built.
+  - Chrome checks found three bugs the tests had missed (focus stuck on the print frame, From advance taking the whole bill, bucket amounts overflowing at 1024 px). 2,854 tests on `main`.
 
 ## Stack choices vs alternatives
 
@@ -113,6 +118,8 @@ In progress. The detailed diary is `INTERVIEW_LOG.md`.
 
 - **A test fixture nicer than real data hid a bug.** The API tests' owner had a name, which the real signup never sets, so the history's "By" column was blank for every real owner. Only signing up fresh in Chrome showed it. Lesson: build test users the way the app builds them, then add only what a test needs.
 - **A PR title over 72 characters failed CI twice this week.** Lesson: count before `gh pr create` (`echo ${#T}`).
+- **A stacked PR conflicted everywhere after the first one was squash-merged.** Lesson: replay only the second PR's own commits on `main`, and record it as a merge instead of force-pushing (interview log, 2026-11-29).
+- **A test fixture without a type let a contract change through.** Lesson: type test data with the API's contract type, so a merge breaks the type-check, not the run.
 
 ## Interview questions I can now answer
 
@@ -174,3 +181,5 @@ In progress. The detailed diary is `INTERVIEW_LOG.md`.
   A: Every change goes through one function that locks the item's stock row (`SELECT … FOR UPDATE`, in item-ID order to avoid deadlocks), checks the rule, writes an append-only movement and updates the balance in one transaction. A 3 s lock timeout answers `503` instead of hanging a connection. (ADR 0041)
 - Q: How did you check the stock screens beyond unit tests?
   A: A fresh signup in the real app, then opening stock, removals down to the low badge, a removal past zero refused, Hindi and dark mode, and in the database the audit query (stock equals the sum of movements) and the entry log. That found a blank "By" column the tests had hidden.
+- Q: How does udhaar know which bills a payment cleared, without storing it?
+  A: The ledger is append-only. A function reads a customer's entries in order and applies each payment to the oldest unpaid bill first; the overdue buckets, the reminders and the customer page all call that one function, so they can't disagree.

@@ -44,9 +44,9 @@ Update this as the project grows.
 | Largest exact amount in JavaScript | ≈ ₹90 lakh crore in paise (2^53) | ADR 0008 |
 | Business types in v1 | 5 | Module 00 |
 | Modules | 10 (00–09) | `docs/requirements/` |
-| ADRs | 47 (16 at kickoff) | `docs/decisions/` |
+| ADRs | 50 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 1,610 (2026-11-21, after Day 4): 876 shared, 208 db (roles, tenancy, entry log, guard, backups and restore, items, sessions, auth tokens, stock ledger and two-counter tests), 255 api (signup, login, resets, sessions, settings, items, stock, routes), 271 web (signup, login, resets, lock screen, items page, settings, three languages, contrast, stock screens); plus 41 deploy-script checks | `pnpm test` |
+| Automated tests | 2,854 on `main` (2026-11-29, after #87): 1,196 shared, 131 print, 673 web, 363 db, 491 api | `pnpm test` |
 | Interface languages | 3: English, Hindi, Hinglish (`en`, `hi`, `hi-Latn`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
@@ -231,6 +231,11 @@ Short answers; the Log entry has the full story.
 - **Q: The network drops after the server saved a bill. What stops the cashier making a second one?**
   A: The bill carries a key made when it was started; the database allows one bill per key. A retry finds the saved bill and gets the same answer (number, change, warnings). If the retry races the first save, its transaction fails and the service answers with the bill that won. The same key with a different bill is refused (`422 key_reused`).
 
+- Q: Your PR was built on another PR that got squash-merged. What happens, and how did you fix it?
+  A: The squash makes one new commit on `main`, so git no longer sees the first PR's commits as the same work: 14 files conflicted. I replayed only the second PR's own commit on `main` with `cherry-pick` (one real conflict), then recorded that tree on the branch as a merge (`merge -s ours` plus `read-tree`), so nothing was force-pushed.
+- Q: How do you check a page at a laptop's 1024 px width when the browser window won't resize?
+  A: Load the app in a 1024 px iframe on the same origin, so the CSS breakpoints follow the frame, then measure from the DOM: any element whose text is wider than its box (`scrollWidth > clientWidth`) or that runs past the frame. That found bucket amounts needing 73 px in a 55 px box.
+
 ---
 
 ## Glossary
@@ -239,6 +244,7 @@ Terms I learned on this project, in one line each.
 
 | Term | Meaning |
 | --- | --- |
+| Stacked PR | A pull request built on another open one; after the first is squash-merged, replay only the second's own commits on `main` |
 | Gapless numbering | Numbers with no holes even when saves fail: a locked counter row in the same transaction, instead of a database sequence (which never gives a number back) |
 | ACID | Transactions are Atomic (all or nothing), Consistent, Isolated (don't see each other's half-work), Durable (survive crashes) |
 | ADR | Architecture Decision Record: a short file explaining one technical choice and why |
@@ -2236,3 +2242,87 @@ Entry format:
 - **Why / what I learned:** "clearly fake" should be a property a test can check, not a promise in a comment.
 - **Say it in an interview:** "I made the fake phone numbers impossible, not just unlikely, and wrote the test that fails if a real-looking one is ever added."
 - **Follow-ups to expect:** what about the email? (owner emails are `@example.com`, a domain reserved for examples).
+
+### 2026-11-28 — An opening balance entered late still counts as the oldest `#backend` `#udhaar` `#architecture`
+- **What happened:** the owner wanted the old notebook's balance to be enterable at any time, not only before a customer's first entry. Because "oldest bills first" is computed when the ledger is read (ADR 0050), the fix was one stable sort in `unpaidEntries` that puts the opening entry first, and one query change in `moveUdhaar` so only a second opening is refused. No stored balance, no migration. The test came first: a bill, a payment, then an opening, with the payment clearing the opening before the bill.
+- **Why / what I learned:** a value you compute on read can be reinterpreted later without migrating anything. Had the allocation of payments to bills been stored, a late opening would have meant rewriting old rows.
+- **Say it in an interview:** "I chose to compute which bills are unpaid instead of storing it. When the owner changed the opening-balance rule, I changed a sort and a query, and no data."
+- **Follow-ups to expect:** what stops two openings at once? (the account row lock, and a unique index on opening entries per customer).
+
+### 2026-11-28 — A new Tailwind text size was silently dropped by tailwind-merge `#frontend` `#gotcha`
+- **What happened:** I added a `text-display` size for a customer's balance next to `text-warning`. A test on the rendered class list showed the size was missing: `tailwind-merge` reads an unknown `text-*` as a colour, so the later colour class replaced it. The project already tells its merge function about its own sizes; `display` was not in the list.
+- **Why / what I learned:** when a design token shares a prefix with another group, tell the class merger about it, and test the rendered class instead of trusting the stylesheet. The Hindi line-height test keeps the same list of sizes, so it learned the new size too.
+- **Say it in an interview:** "A custom font size vanished in the browser because the class merger took it for a colour; a test that asked for the class found it."
+- **Follow-ups to expect:** why a custom size at all? (the design system has a fixed scale, and Hindi needs a taller line for each size).
+
+### 2026-11-28 — The shortcut registry refused a plain `P` `#frontend` `#process`
+- **What happened:** the design said "Record payment (`P`)". The registry throws at once for a letter without Ctrl or Alt, because it would fire while someone types a name or an amount. The page uses Alt+P and the design notes the change.
+- **Why / what I learned:** a rule enforced in one place (the registry) beats a rule each screen has to remember. When a design and a guard disagree, change the design and write down why.
+- **Say it in an interview:** "Keyboard shortcuts go through one registry that rejects keys which clash with typing, so a screen can't add a bug by picking a bad one."
+- **Follow-ups to expect:** what about a Hindi keyboard layout? (letters match the physical key, so Alt+P works where that key types another letter).
+
+### 2026-11-28 — After printing, the counter stopped hearing the scanner `#frontend` `#testing` `#bug`
+- **What happened:** the Chrome check of printing (#84) saved a bill, which auto-prints, then pressed `Alt+A`: nothing happened, and a barcode scanned next went nowhere. Printing a hidden iframe needs `frame.focus()` before `print()`, and nothing gave the focus back, so every key after an auto-print went to the invisible frame. Unit tests replaced the print module (jsdom can't print), so none of them could see it. Fixed test-first: `printFrame` puts the focus back where it was, even when printing fails.
+- **Why / what I learned:** a test double hides the behaviour of what it replaces. The one place that touches the browser's print is small, so it now has its own tests with a fake frame that moves focus as a real one does.
+- **Say it in an interview:** "The bug only showed in a real browser: after an auto-print the scanner's keystrokes went into a hidden iframe. I proved it by scanning right after a save, wrote a failing test, then restored the focus in a `finally`."
+- **Follow-ups to expect:** why not just focus the search box after printing? (the print helper doesn't know the page; giving back whatever had the focus also works on the Bills page, where it was a button).
+
+### 2026-11-28 — Overdue buckets read the same function as the ledger page `#backend` `#udhaar` `#testing`
+- **What happened:** the overdue buckets, "who to remind" and the customer's unpaid list all call `unpaidEntries`, so they cannot disagree. The API test builds a customer who has an old notebook balance, a bill from today and a payment: the payment clears the notebook first, so part of it is still late and the whole bill is not. The same test would fail if a bucket were read from a stored allocation of payments to bills.
+- **Why / what I learned:** when several views need the same derived fact, one tested function beats several queries. A test with a late-entered opening balance proves the fact is derived and not stored.
+- **Say it in an interview:** "The overdue report, the reminder list and the statement all use one function that works out which bills are unpaid. A test with a payment landing on an old balance shows they agree."
+- **Follow-ups to expect:** what does it cost to read every entry of every customer who owes? (fine for a shop; the next step would be a per-customer cache or a SQL window, measured first).
+
+### 2026-11-28 — Two branches that need the same file: copy it byte for byte `#git` `#process`
+- **What happened:** P1.19 needs a WhatsApp link builder, and P1.15's open branch already has `packages/shared/src/whatsapp.ts` that isn't on `main` yet. Instead of inventing a second one, I copied that file and its test unchanged. If both branches add the identical file, git merges them without a conflict; only the one line in `index.ts` needs a look.
+- **Why / what I learned:** when two lanes need one helper before either has merged, agree on the name and make the second copy identical, then say so in the pull request. A different version would be an add/add conflict for the owner to solve.
+- **Say it in an interview:** "Two parallel branches needed the same helper. I took the other branch's exact file, so the merge is a no-op."
+- **Follow-ups to expect:** what if the other branch changes the file before merging? (the second PR to merge takes theirs; the tests of both pass against it).
+
+### 2026-11-28 — A 204 answer broke the test helper, not the route `#testing` `#gotcha`
+- **What happened:** the reminder log route answers `204 No Content`. The integration test's `call` helper always did `response.json()`, which throws on an empty body, so the first run failed with "Unexpected end of JSON input" even though the route was right. The helper now reads text first and returns `null` for an empty body.
+- **Why / what I learned:** the first new status code of a kind finds the helpers that assumed every answer is JSON. The web client already handled 204; the test helper did not.
+- **Say it in an interview:** "A new 204 route failed in the test helper, which assumed a JSON body. I fixed the helper, not the route."
+- **Follow-ups to expect:** why 204 here? (the screen needs nothing back, and the owner's WhatsApp must open whatever the log does).
+
+### 2026-11-29 — An untyped test fixture hid a contract change `#testing` `#typescript` `#bug`
+- **What happened:** after the printing work was merged into the udhaar branch, 9 of 10 printing tests crashed with "cannot read `balanceAfterPaise` of undefined". The API always sends `creditWarning` (null or an object), and the page checks `!== null`; the test's fake answer was a plain object literal without the field, so `undefined !== null` passed and the panel read into nothing.
+- **Why / what I learned:** a fixture without a type is invisible to the type-check, so a contract change in one branch breaks the other branch's tests at run time instead of at compile time. Typing it as `SavedBillView` made the missing field a compile error.
+- **Say it in an interview:** "A merge broke nine tests. The code was right; the test data was stale. I typed the fixture with the API's contract type, so the compiler now catches that drift."
+- **Follow-ups to expect:** why not make the page check `!= null`? (it would hide the stale fixture; the contract says the field is always there).
+
+### 2026-11-29 — The browser check found what the unit test had locked in `#frontend` `#udhaar` `#bug`
+- **What happened:** with a ₹100 advance on a ₹120 bill, choosing "From advance" filled in ₹120 and said "Only cash can be more than what's left". The existing test even expected that message.
+- **Why / what I learned:** a test can confirm a wrong behaviour as easily as a right one. Using the screen as a cashier would showed the message was misleading. The fix caps the amount at the advance still free and gives its own error, `over_advance`, in three languages, test first.
+- **Say it in an interview:** "A unit test asserted a misleading message. Only using the screen like a cashier showed it. I changed the test to state the rule, saw it fail, then fixed the code."
+- **Follow-ups to expect:** what if two rows both use the advance? (the cap subtracts what the other rows already take).
+
+### 2026-11-29 — Replaying a stacked PR after a squash merge, without a force-push `#git` `#process`
+- **What happened:** #87 was built on #85. Once #85 was squash-merged, merging `main` into #87 gave 14 conflicts, all of them the same work seen twice.
+- **Why / what I learned:** a squash rewrites the first PR into one new commit. The fix is to replay only the second PR's own commit on `main` in a temporary branch (one real conflict, the interview log, plus a duplicate export), then put that exact tree on the PR branch as a merge (`git merge -s ours --no-commit origin/main`, `git read-tree -u --reset tmp`). The branch moves forward, so a normal push works.
+- **Say it in an interview:** "After a squash merge, stacked branches look like they conflict everywhere. I replay just their own commits and record the result as a merge, so history is never rewritten."
+- **Follow-ups to expect:** why not rebase and force-push? (the repo's rule is no force-push; a merge keeps the PR's review history intact).
+
+### 2026-11-29 — Five boxes in two thirds of a laptop screen `#frontend` `#css`
+- **What happened:** at 1024 px the overdue buckets left 55 px for an amount that needs 73 px (`₹1,200.00`); a real shop's lakh amounts would spill out further. The window was maximized, so the check used a 1024 px iframe and measured `scrollWidth` against `clientWidth`.
+- **Why / what I learned:** a fixed `grid-cols-5` assumes room that a laptop doesn't have. `repeat(auto-fit, minmax(8.5rem, 1fr))` lets the boxes wrap at a width that fits the largest likely amount, and the side card moves next to them only from 1280 px.
+- **Say it in an interview:** "I size money boxes from the largest amount they must hold, and let the grid wrap, instead of fixing a column count."
+- **Follow-ups to expect:** why not shrink the font? (the amount is the point of the box; wrapping costs less than smaller numbers).
+
+### 2026-11-29 — A demo visitor could lock everyone out by renaming a login `#security` `#demo` `#review`
+- **What happened:** the review of #86 found that the demo's one-click cashier login looks its user up by username, and the staff edit route allowed a username change. One visitor renaming `cashier` would break "Try as a cashier" for everyone until the weekly reset. The test list of 16 refusals didn't cover it.
+- **Why / what I learned:** in a shared demo, anything another feature finds by name is part of the demo's contract. The fix refuses only a username change (name and branch stay open), with a test added to the same table of refusals.
+- **Say it in an interview:** "The public demo is shared, so I refuse anything that could lock the next visitor out. A review found one more, a username rename, and I added it with a test."
+- **Follow-ups to expect:** why not refuse every staff edit? (the demo should still show editing; only what breaks the next visitor is refused).
+
+### 2026-11-29 — Two commands that looked fine and weren't `#process` `#gotcha` `#aws`
+- **What happened:** (1) `pnpm check > log; git commit …` committed and pushed even though the check failed (the failure was the known backup-test timeout, but it could have been real). (2) Signing in to the AWS console in Chrome didn't sign in the CLI; `aws login` needs its own sign-in page, where the owner chooses the session and lets the CLI use it.
+- **Why / what I learned:** `;` runs the next command whatever happened; `&&` runs it only on success. A console session and CLI credentials are separate; the CLI gets short-lived credentials through its own OAuth-style flow.
+- **Say it in an interview:** "Chain risky steps with `&&` so a failed check stops the commit. And the CLI's login is its own short-lived credential, not the browser's console session."
+- **Follow-ups to expect:** why not store long-lived access keys instead? (short-lived credentials can't leak for long; ADR 0031).
+
+### 2026-11-29 — Renumbering a migration means fixing the snapshot chain too `#database` `#gotcha` `#git`
+- **What happened:** #86's migration was `0022`, but `main` had moved on to `0020` (printing settings). Renaming the SQL file wasn't enough: Drizzle also keeps a snapshot of the whole schema per migration, each pointing to the one before (`prevId`). #86's snapshot pointed to 0019 and didn't know 0020's printing columns, so the next `drizzle-kit generate` would have added them again. The fix: build `0021_snapshot.json` from main's `0020` snapshot plus the one column #86 adds (`businesses.demo`), point its `prevId` at 0020, and add it to `_journal.json` as entry 21. Then `drizzle-kit generate` said "No schema changes". On the way, `generate` crashed with `Cannot read properties of undefined (reading 'map')` in `schema.ts`: the built `packages/shared` was stale and didn't export the new constants yet, and `pnpm build` fixed it.
+- **Why / what I learned:** a migration tool's history is a linked list, like git commits. Two branches that each add a migration are two heads, and merging them means relinking, not renaming. "Generate shows nothing to do" is the proof that the chain matches the schema.
+- **Say it in an interview:** "When two branches both add a migration, I renumber one, rebuild its snapshot on top of the other, and prove it with a generate that finds no changes."
+- **Follow-ups to expect:** why not just regenerate? (the demo migration has hand-written SQL, `SECURITY DEFINER` functions, that a generator wouldn't make); why did the crash happen? (workspace packages resolve to `dist/`, so a stale build hides new exports).

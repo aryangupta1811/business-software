@@ -1,6 +1,6 @@
 {
   "id": "3ddc8698-b792-41d5-ba45-35de4337e4c6",
-  "prevId": "c7eed259-c713-43d9-9e91-5d32cbe9b60e",
+  "prevId": "47942a7e-1174-46a1-9a2d-a250c692e42a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1942,19 +1942,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "bill_language": {
+          "name": "bill_language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'en'"
+        },
+        "bill_footer_note": {
+          "name": "bill_footer_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "alert_types": {
           "name": "alert_types",
           "type": "text[]",
           "primaryKey": false,
           "notNull": true,
           "default": "array['low_stock', 'out_of_stock']::text[]"
-        },
-        "demo": {
-          "name": "demo",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "created_at": {
           "name": "created_at",
@@ -1969,6 +1975,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "demo": {
+          "name": "demo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},
@@ -2032,6 +2045,14 @@
         "businesses_invoice_prefix_check": {
           "name": "businesses_invoice_prefix_check",
           "value": "\"businesses\".\"invoice_prefix\" ~ '^[A-Z0-9]{1,4}$'"
+        },
+        "businesses_bill_language_check": {
+          "name": "businesses_bill_language_check",
+          "value": "\"businesses\".\"bill_language\" in ('en', 'hi', 'hi-Latn')"
+        },
+        "businesses_bill_footer_note_check": {
+          "name": "businesses_bill_footer_note_check",
+          "value": "char_length(\"businesses\".\"bill_footer_note\") between 1 and 200"
         },
         "businesses_negative_stock_check": {
           "name": "businesses_negative_stock_check",
@@ -2466,6 +2487,20 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "receipt_size": {
+          "name": "receipt_size",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 80
+        },
+        "auto_print": {
+          "name": "auto_print",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         }
       },
       "indexes": {},
@@ -2558,6 +2593,10 @@
         "devices_token_hash_check": {
           "name": "devices_token_hash_check",
           "value": "\"devices\".\"token_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "devices_receipt_size_check": {
+          "name": "devices_receipt_size_check",
+          "value": "\"devices\".\"receipt_size\" in (80, 58)"
         }
       },
       "isRLSEnabled": false

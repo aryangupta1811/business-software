@@ -9,11 +9,12 @@ import {
   type Discount,
   type HeldBillView,
   type PriceList,
+  type PrintSize,
   type ResumedBillView,
   type SavedBillView,
 } from '@business-software/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleCheck, Search, ShieldAlert } from 'lucide-react';
+import { CircleCheck, FileText, MessageCircle, Printer, Search, ShieldAlert } from 'lucide-react';
 import {
   useDeferredValue,
   useEffect,
@@ -35,11 +36,22 @@ import { formatQuantity, parseQuantity } from '../items/item-form';
 import { unitName } from '../items/labels';
 import { useScanner } from '../items/scan';
 import { stockText } from '../items/stock-form';
+import { printSavedBill, sendOnWhatsApp } from '../printing/actions';
 import { useShortcut } from '../shortcuts/use-shortcut';
 import { PaymentPanel, type PaymentRow } from './payment-panel';
+import type { UdhaarAccess } from './udhaar-access';
+import { UDHAAR_KEY, useStanding } from '../udhaar/api';
+import { advanceOf, creditCheck, ledgerParts } from '../udhaar/standing';
+import { creditApprovalCovers, type CreditApproval } from './credit';
 import type { CatalogueCopy } from './catalogue-copy';
 import { CustomerBox, CustomerSummary, type BillCustomer } from './customer-box';
-import { ApprovalDialog, DiscountDialog, HeldBillsDialog, HoldDialog } from './dialogs';
+import {
+  ApprovalDialog,
+  CreditApprovalDialog,
+  DiscountDialog,
+  HeldBillsDialog,
+  HoldDialog,
+} from './dialogs';
 import {
   approvalNeeded,
   clearApproval,
@@ -82,6 +94,9 @@ type Notice =
   | { kind: 'heldGone' };
 
 const HELD_KEY = ['billing', 'held'] as const;
+
+/** What the printing and sharing buttons of a saved bill are doing. */
+type SavedAction = 'idle' | 'busy' | 'printFailed' | 'noPhone' | 'whatsAppFailed';
 
 /** The clock, for an owner's OK running out while the bill is on screen. */
 function useNow(everyMs: number): number {
@@ -143,6 +158,15 @@ export function Counter({
     loadCustomer(bill.billKey, bill.customerId),
   );
   const [paying, setPaying] = useState(false);
+  /** The owner's OK for udhaar over the limit (design §5); asked once Done is pressed. */
+  const [creditApproval, setCreditApproval] = useState<CreditApproval | null>(null);
+  /** Payments waiting for that OK: the owner's password asked, the panel already closed. */
+  const [creditAsk, setCreditAsk] = useState<{
+    payments: PaymentRow[];
+    udhaarPaise: number;
+    balanceAfterPaise: number;
+    limitPaise: number | null;
+  } | null>(null);
   /** The payments of a fully paid bill, for the total they were taken against. */
   const [ready, setReady] = useState<{
     billKey: string;
@@ -155,6 +179,9 @@ export function Counter({
   /** Synchronous twin of `saving`: two Enters in one tick must not send twice. */
   const sending = useRef(false);
   const [saved, setSaved] = useState<SavedBillView | null>(null);
+  const [action, setAction] = useState<SavedAction>('idle');
+  /** The saved bills printed once already: another print of one is a reprint (`02` #33). */
+  const printed = useRef(new Set<string>());
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   /**
    * The bill can't change while it is sending, nor after a lost answer: that send may have been
@@ -163,6 +190,22 @@ export function Counter({
   const locked = saving || problem?.kind === 'network';
   const queryClient = useQueryClient();
   const now = useNow(30_000);
+  // The customer's balance and limit, read fresh when the payment panel opens (design §5).
+  const standing = useStanding(customer?.id ?? null, context.canViewCustomers);
+  // Udhaar needs a customer with a name and a phone (`03` #1).
+  const withPhone = customer !== null && customer.phone !== null && customer.name !== '';
+  const udhaarAccess: UdhaarAccess = {
+    state: !session.permissions.includes('billing.udhaar')
+      ? 'hidden'
+      : withPhone
+        ? 'ready'
+        : 'needs_customer',
+    customerName: customer?.name ?? '',
+    advancePaise: advanceOf(standing.data?.balancePaise ?? 0),
+    standing: standing.data ?? null,
+    who: session.user.role === 'owner' ? 'owner' : 'staff',
+    setting: context.overCreditLimit,
+  };
   const held = useQuery({
     queryKey: HELD_KEY,
     queryFn: () => apiRequest<HeldBillView[]>('GET', '/api/held-bills'),
@@ -334,12 +377,40 @@ export function Counter({
     setReady(null);
     setHeldFrom(null);
     setSaved(done);
+    setAction('idle');
     setProblem(null);
     setSelected(-1);
     setChanged(new Set());
     setNotice(null);
     setQuery('');
     focusSearch();
+  }
+
+  /** Prints a saved bill; the second print of the same bill is a reprint, logged and marked. */
+  async function printSaved(view: SavedBillView, size: PrintSize | 'auto') {
+    setAction('busy');
+    try {
+      await printSavedBill({
+        id: view.id,
+        size,
+        receiptSize: session.printing.receiptSize,
+        reprint: printed.current.has(view.id),
+      });
+      printed.current.add(view.id);
+      setAction('idle');
+    } catch {
+      setAction('printFailed');
+    }
+  }
+
+  /** Opens WhatsApp for the saved bill's customer; a walk-in has no number to open. */
+  async function shareSaved(view: SavedBillView) {
+    setAction('busy');
+    try {
+      setAction((await sendOnWhatsApp(view.id)) ? 'idle' : 'noPhone');
+    } catch {
+      setAction('whatsAppFailed');
+    }
   }
 
   /** Question 7: a full bill thrown away is logged with its lines and total. */
@@ -443,6 +514,11 @@ export function Counter({
   }
 
   function chooseCustomer(chosen: BillCustomer | null, placeOfSupplyStateCode: string) {
+    // Payments on another customer's account, and an OK for it, don't carry over.
+    if (chosen?.id !== customer?.id) {
+      setReady(null);
+      setCreditApproval(null);
+    }
     saveCustomer(bill.billKey, chosen);
     setCustomer(chosen);
     setBill({ ...bill, customerId: chosen?.id ?? null, placeOfSupplyStateCode });
@@ -451,8 +527,47 @@ export function Counter({
   /** F10: payment, once the owner has OK'd any discount above the limit (design §6, §8). */
   function pay() {
     if (priced === null || locked) return;
-    if (needed !== null) setAsking(true);
-    else setPaying(true);
+    if (needed !== null) {
+      setAsking(true);
+      return;
+    }
+    // Read the account afresh: another counter may have moved it since the customer was chosen.
+    if (customer !== null) void standing.refetch();
+    setPaying(true);
+  }
+
+  /**
+   * Done in the payment panel. Udhaar over the limit needs the owner's password first (design
+   * 5): this login's own role decides, as it does on the server, which decides again on save.
+   */
+  function paymentsDone(payments: PaymentRow[]) {
+    const total = priced?.grandTotalPaise ?? 0;
+    const check =
+      standing.data === undefined
+        ? ({ kind: 'none' } as const)
+        : creditCheck({
+            payments,
+            standing: standing.data,
+            who: udhaarAccess.who,
+            setting: context.overCreditLimit,
+          });
+    const { udhaarPaise } = ledgerParts(payments);
+    setPaying(false);
+    setProblem(null);
+    if (
+      check.kind === 'needs_approval' &&
+      !creditApprovalCovers(creditApproval, bill.billKey, udhaarPaise, Date.now())
+    ) {
+      setCreditAsk({
+        payments,
+        udhaarPaise,
+        balanceAfterPaise: check.balanceAfterPaise,
+        limitPaise: check.limitPaise,
+      });
+      return;
+    }
+    setReady({ billKey: bill.billKey, totalPaise: total, payments });
+    searchRef.current?.focus();
   }
 
   const paid =
@@ -474,11 +589,16 @@ export function Counter({
     setProblem(null);
     try {
       const view = await saveBill(
-        billDraft(bill, paid, priced.grandTotalPaise, approval, heldFrom),
+        billDraft(bill, paid, priced.grandTotalPaise, approval, heldFrom, creditApproval),
       );
       clearApproval(bill.billKey);
+      setCreditApproval(null);
+      // The balance moved: every udhaar view reads it again.
+      void queryClient.invalidateQueries({ queryKey: UDHAAR_KEY });
       saveCustomer(bill.billKey, null);
       startNew(view);
+      // `02` #30: on by default, so the receipt is out before the next customer steps up.
+      if (session.printing.autoPrint) void printSaved(view, 'auto');
     } catch (error) {
       const found = saveProblem(error);
       setProblem(found);
@@ -500,9 +620,16 @@ export function Counter({
         case 'approval_invalid':
           clearApproval(bill.billKey);
           setApproval(null);
+          setCreditApproval(null);
+          break;
+        case 'over_credit_limit':
+        case 'advance_changed':
+          // Another counter moved the account: read it again, and take payment again.
+          setReady(null);
+          setCreditApproval(null);
+          void queryClient.invalidateQueries({ queryKey: UDHAAR_KEY });
           break;
         case 'payments_mismatch':
-        case 'advance_changed':
           setReady(null);
           break;
         case 'held_bill_invalid':
@@ -592,6 +719,35 @@ export function Counter({
     action: () => {
       if (locked) return;
       remove(selected);
+    },
+  });
+  // The keys of the "Bill saved" panel. A plain letter is refused (ADR 0026: the search box
+  // always has the focus). Alt+A is also the payment panel's split key, but that one is a dialog
+  // key (`inDialog`): it works only while the panel is open, and these only while it is not.
+  useShortcut({
+    keys: 'Alt+P',
+    description: 'shortcuts.billPrintReceipt',
+    group: 'general',
+    action: () => {
+      if (saved !== null && action !== 'busy') {
+        void printSaved(saved, session.printing.receiptSize === 80 ? '80' : '58');
+      }
+    },
+  });
+  useShortcut({
+    keys: 'Alt+A',
+    description: 'shortcuts.billPrintA4',
+    group: 'general',
+    action: () => {
+      if (saved !== null && action !== 'busy') void printSaved(saved, 'a4');
+    },
+  });
+  useShortcut({
+    keys: 'Alt+W',
+    description: 'shortcuts.billWhatsApp',
+    group: 'general',
+    action: () => {
+      if (saved !== null && action !== 'busy') void shareSaved(saved);
     },
   });
   useShortcut({
@@ -767,6 +923,10 @@ export function Counter({
           <SavedPanel
             saved={saved}
             copy={copy}
+            action={action}
+            receiptSize={session.printing.receiptSize}
+            onPrint={(size) => void printSaved(saved, size)}
+            onWhatsApp={() => void shareSaved(saved)}
             onNext={() => {
               startNew();
             }}
@@ -863,14 +1023,38 @@ export function Counter({
       <PaymentPanel
         open={paying}
         totalPaise={priced?.grandTotalPaise ?? 0}
-        onReady={(payments) => {
-          setReady({ billKey: bill.billKey, totalPaise: priced?.grandTotalPaise ?? 0, payments });
+        udhaar={udhaarAccess}
+        onNeedCustomer={() => {
           setPaying(false);
-          setProblem(null);
+          setChoosingCustomer(true);
+        }}
+        onReady={paymentsDone}
+        onClose={() => {
+          setPaying(false);
+          searchRef.current?.focus();
+        }}
+      />
+      <CreditApprovalDialog
+        open={creditAsk !== null}
+        billKey={bill.billKey}
+        customerName={customer?.name ?? ''}
+        udhaarPaise={creditAsk?.udhaarPaise ?? 0}
+        balanceAfterPaise={creditAsk?.balanceAfterPaise ?? 0}
+        limitPaise={creditAsk?.limitPaise ?? null}
+        onApproved={(given) => {
+          setCreditApproval(given);
+          if (creditAsk !== null) {
+            setReady({
+              billKey: bill.billKey,
+              totalPaise: priced?.grandTotalPaise ?? 0,
+              payments: creditAsk.payments,
+            });
+          }
+          setCreditAsk(null);
           searchRef.current?.focus();
         }}
         onClose={() => {
-          setPaying(false);
+          setCreditAsk(null);
           searchRef.current?.focus();
         }}
       />
@@ -911,10 +1095,18 @@ export function Counter({
 function SavedPanel({
   saved,
   copy,
+  action,
+  receiptSize,
+  onPrint,
+  onWhatsApp,
   onNext,
 }: {
   saved: SavedBillView;
   copy: CatalogueCopy;
+  action: SavedAction;
+  receiptSize: 80 | 58;
+  onPrint: (size: PrintSize) => void;
+  onWhatsApp: () => void;
   onNext: () => void;
 }) {
   const { t } = useTranslation();
@@ -935,6 +1127,14 @@ function SavedPanel({
           {t('billing.save.change', { amount: formatPaise(saved.changePaise) })}
         </p>
       )}
+      {saved.creditWarning !== null && (
+        <p className="text-warning">
+          {t('billing.save.creditWarning', {
+            after: formatPaise(saved.creditWarning.balanceAfterPaise),
+            limit: formatPaise(saved.creditWarning.limitPaise),
+          })}
+        </p>
+      )}
       {saved.warnings.map((warning) => {
         const item = copy.get(warning.itemId);
         return (
@@ -949,6 +1149,49 @@ function SavedPanel({
           </p>
         );
       })}
+      <div className="flex flex-col gap-2">
+        <Button
+          variant="secondary"
+          disabled={action === 'busy'}
+          aria-keyshortcuts="Alt+P"
+          onClick={() => {
+            onPrint(receiptSize === 80 ? '80' : '58');
+          }}
+        >
+          <Printer aria-hidden="true" />
+          <span className="flex-1 text-left">
+            {t('billing.save.printReceipt', { size: receiptSize })}
+          </span>
+          <Kbd aria-hidden="true">Alt+P</Kbd>
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={action === 'busy'}
+          aria-keyshortcuts="Alt+A"
+          onClick={() => {
+            onPrint('a4');
+          }}
+        >
+          <FileText aria-hidden="true" />
+          <span className="flex-1 text-left">{t('billing.save.printA4')}</span>
+          <Kbd aria-hidden="true">Alt+A</Kbd>
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={action === 'busy'}
+          aria-keyshortcuts="Alt+W"
+          onClick={onWhatsApp}
+        >
+          <MessageCircle aria-hidden="true" />
+          <span className="flex-1 text-left">{t('billing.save.whatsApp')}</span>
+          <Kbd aria-hidden="true">Alt+W</Kbd>
+        </Button>
+        {action !== 'idle' && action !== 'busy' && (
+          <p role="alert" className="text-label text-danger">
+            {t(`billing.save.${action}`)}
+          </p>
+        )}
+      </div>
       <Button variant="secondary" onClick={onNext}>
         {t('billing.save.next')}
         <Kbd aria-hidden="true" className="ml-2">

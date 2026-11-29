@@ -40,7 +40,7 @@ type ModeKey = (typeof ALL_MODES)[number];
 /** Udhaar and advance move no money: no cash handed over, no reference (`02` #11). */
 const isLedgerMode = (mode: PaymentMode) => mode === 'udhaar' || mode === 'advance';
 
-type AmountError = 'invalid' | 'too_small' | 'too_big';
+type AmountError = 'invalid' | 'too_small' | 'too_big' | 'over_advance';
 
 /** What the cashier is typing for one payment. */
 interface Draft {
@@ -85,9 +85,10 @@ function price(
     } else {
       amountPaise = typed;
       if (typed === 0) error = 'too_small';
-      else if (typed > left) error = 'too_big';
       // The advance can't be used for more than the customer has.
-      else if (draft.mode === 'advance' && advanceUsed + typed > advancePaise) error = 'too_big';
+      else if (draft.mode === 'advance' && advanceUsed + typed > advancePaise)
+        error = 'over_advance';
+      else if (typed > left) error = 'too_big';
     }
     if (error === undefined && draft.mode === 'advance') advanceUsed += amountPaise;
     if (error === undefined) paid += amountPaise;
@@ -258,6 +259,19 @@ function Panel({
 
   const setMode = (mode: PaymentMode) => {
     if (!offered.some((one) => one === mode)) return;
+    const row = drafts.find((draft) => draft.id === activeId);
+    const typed = row === undefined ? null : parseRupees(row.text);
+    if (mode === 'advance' && typed !== null) {
+      // The advance pays at most what the customer has left of it after the other rows.
+      const usedElsewhere = drafts
+        .filter((draft) => draft.id !== activeId && draft.mode === 'advance')
+        .reduce((sum, draft) => sum + (parseRupees(draft.text) ?? 0), 0);
+      const available = Math.max(udhaar.advancePaise - usedElsewhere, 0);
+      if (typed > available) {
+        update(activeId, { mode, text: available > 0 ? rupeesText(available) : '' });
+        return;
+      }
+    }
     update(activeId, { mode });
   };
   useShortcut({
@@ -511,7 +525,9 @@ function PaymentRowCard({
   const { draft } = row;
   const cash = draft.mode === 'cash';
   const ledger = isLedgerMode(draft.mode);
-  const amountError = row.error !== undefined && (attempted || row.error === 'too_big');
+  const amountError =
+    row.error !== undefined &&
+    (attempted || row.error === 'too_big' || row.error === 'over_advance');
   const changeHere = row.tenderedPaise === undefined ? 0 : row.tenderedPaise - row.amountPaise;
 
   return (
@@ -559,7 +575,13 @@ function PaymentRowCard({
       <div className="mt-3 grid grid-cols-2 gap-3">
         <Field
           label={cash ? t('billing.payment.received') : t('billing.payment.amount')}
-          error={amountError && row.error ? t(`billing.payment.errors.${row.error}`) : undefined}
+          error={
+            amountError && row.error
+              ? t(`billing.payment.errors.${row.error}`, {
+                  amount: formatPaise(udhaar.advancePaise),
+                })
+              : undefined
+          }
         >
           {(props) => (
             <Input

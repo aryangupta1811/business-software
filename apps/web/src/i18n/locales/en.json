@@ -1082,6 +1082,7 @@
         "invalid": "Enter an amount like 141.50",
         "too_small": "Enter an amount above zero",
         "too_big": "Only cash can be more than what’s left",
+        "over_advance": "More than the advance of {{amount}}",
         "required": "Enter the cheque number",
         "cash_only": "Only cash can be handed over",
         "payments_mismatch": "The payments must add up to the bill total"

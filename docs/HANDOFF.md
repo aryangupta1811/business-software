@@ -2,27 +2,30 @@
 
 Overwritten at the end of every session. Older handoffs are in git history: `git log -p docs/HANDOFF.md`.
 
-**Session:** 34 — fast track Day 13 (2026-11-28). Stopped early: the session limit was close. Session 33 (2026-11-24) never wrote a handoff; it merged #81 (sitting 3), #82 (P1.18 PR 1, udhaar API), #83 (scan test fix) and opened #84.
+**Session:** 35 — fast track Day 14, the buffer (2026-11-29). Ended by the owner before #86, so four items are still open.
 
 **Done:**
-- **#84 merged** (P1.15 PR 1, printing). Chrome check done (local, 1024 px, light/dark, English/Hindi). It found one bug, fixed test-first: after any print the focus stayed on the hidden print frame, so the next scan and every counter key went nowhere (`printFrame` now gives the focus back).
+- **#85 merged** (P1.18 PR 2, udhaar screens). Fixed test-first:
+  - the 9 failing printing tests: their fake saved bill had no `creditWarning`; the fixture is now typed `SavedBillView`, so the next drift fails the type-check;
+  - Chrome: "From advance" kept the bill's whole amount and said "Only cash can be more than what's left". It now starts at the advance still free and says "More than the advance of ₹…" (`payment-panel.tsx`, new error `over_advance` in three languages).
+- **#87 merged** (P1.19 views). Owner's answers: four buckets, "collected" = last 7 days (`03` #12 and its Change log). #85 was squash-merged, so #87 got its one own commit replayed on `main` and recorded as a merge (no force-push). Chrome: the bucket amounts overflowed at 1024 px; they now wrap at 8.5rem and the collected card sits beside them from 1280 px.
+- **#86 fixes pushed** (`3d49c7e` on `feat/p1.20-demo-data`), from a Sonnet review: a username change is refused in the demo (a rename broke "Try as a cashier" for every visitor), and the seed adds today's bills up to the real time, none before 08:00 India time (owner's answer; ADR 0016 note, `docs/devops/demo-data.md`).
+- **AWS CLI signed in** as the admin IAM user (`aws login --profile business-software`; the owner chose the session on AWS's consent page). It will have expired by the next session: sign in again.
 
 **Open, in this order:**
-1. **#85** (P1.18 PR 2, udhaar screens; branch `feat/p1.19-udhaar-views`, worktree `../bs-lane-udhaar-views`). `main` (printing) merged in at `4161ba3`: locale conflicts merged key by key, `likeText` now from `http/like.js`, printing test fixture given `overCreditLimit`/`canGiveUdhaar`. Typecheck green, but the local `pnpm check` after the merge **fails 9 of 10 tests in `apps/web/src/routes/_app/printing-saved.test.tsx`** (the counter's print and WhatsApp tests meet the udhaar payment changes; cause not read yet; fix test-first before anything else on #85). `backup.test.ts` timed out again (known). **Left:** read CI, Chrome check at 1024 px (payment panel with six modes, credit-limit meter, Hindi on `text-display`), merge. Owner choices to review are in the PR body (Alt+P for Record payment, credit OK in page state only, no "Add customer" on the Customers page).
-2. **#87** (P1.19 udhaar views; `feat/p1.19-udhaar-buckets`, built on #85). After #85 merges: merge `main` in (expect a one-line `index.ts` conflict: `whatsAppLink` now on main), check, merge. Owner to confirm: **four buckets** (1–30, 31–60, 61–90, 90+) where `03` #12 says "30 / 60 / 90+"; "collected this week" = last 7 days.
-3. **Lane 3, done by its agent, not reviewed, never opened in a browser:**
-   - **#86** P1.20 demo data (`feat/p1.20-demo-data`, worktree `../bs-lane-demo`, CI green): `pnpm seed:demo` drives the real API with a settable clock (42 days, about 1,450 bills, 7.5 MB, about 90 s), one-click demo login, a fresh demo business per reset (D5 option A), 16 `403 demo_refused` rules, `docs/devops/demo-data.md`. Migration `0022`.
-   - **#89** P2.9 owner dashboard (`feat/p2.9-owner-dashboard`, built on #86; CI not read): seven widget routes under `/api/dashboard/owner/`, the owner's home page. Migration `0023`.
-   - **Merge order:** #85 → #87 → #86 → #89. Migration numbers: printing has `0020`; settle `_journal.json` and the snapshots by hand at each merge.
-   - **Owner questions (from the lane):** (1) should the seed also add today's bills up to now, so "today vs yesterday" isn't empty? (recommended); (2) "Present" counts half days; (3) services are left out of gross profit; (4) the branch picker change. Not built: the reset-by-hand GitHub workflow (needs a Terraform change and the owner's OK).
-4. **Live run (lane 4), not started:** `aws login` gave the owner an error 400; a `--remote` login was offered and not finished. Then: start RDS, then EC2 (`docs/devops/terraform.md`), approve the deploy run for `main`, read the migrate log (0013–0020 run on RDS for the first time), `scripts/deploy/check-live.sh`, stop both.
+1. **#86** (P1.20 demo data; `feat/p1.20-demo-data`, worktree `../bs-lane-demo`). Merge `main` in. Conflicts: `apps/web/src/i18n/locales/{en,hi,hi-Latn}.json` (merge as JSON), `docs/journal/INTERVIEW_LOG.md` (keep both), `packages/db/migrations/meta/_journal.json`. Its migration is `0022` and `main` ends at `0020`: rename it to `0021` and fix the snapshot's `prevId` chain, so the next `drizzle-kit generate` doesn't re-add 0020's printing columns. Then `pnpm check`, CI, a Chrome check (both demo buttons, the seeded shop, today's bills), merge. Two notes for the PR body, not fixes: a seed that fails halfway leaves an unflagged business with the public demo password; `PUT /settings/security`, `/settings/features` and `/branches/:id` are still open to visitors.
+2. **#89** (P2.9 owner dashboard; `feat/p2.9-owner-dashboard`, built on #86). After #86, replay its own commit(s) on `main` the same way as #87. Expect conflicts in `packages/db/src/index.ts` too. Its migration becomes `0022`. Update `dashboard.seed.test.ts:75` ("starts today empty") now that the seed adds today. It has never run CI. Owner's answers are in: half days count as Present, services stay out of gross profit, keep the branch picker change.
+3. **Live run:** `aws login --profile business-software`, start RDS, then EC2 (`docs/devops/terraform.md`), approve the deploy run for `main`, read the migrate log (0013–0022 or 0023 run on RDS for the first time), `scripts/deploy/check-live.sh`, then stop both.
+4. **Closing docs:** the Phase 1 journal (`docs/journal/phase-1.md`), and telling the owner what goes to the backlog (P2.4, P1.16, P2.5, P1.17, P2.1, P1.15 PR 2, stages 9–10, P2.10, P3.x).
 
-**Found, not fixed:** on `/bill` at 1024 px, item names wrap onto three lines and the table scrolls sideways (P1.13's page). Polish for Day 14.
+**Found, not fixed:** on `/bill` at 1024 px, item names wrap onto three lines and the table scrolls sideways (from session 34).
 
-**Next step:** `/start-session` (Day 14, the buffer): items 1–4 above, then PROGRESS (sessions 33–34 are not recorded there), the Phase 1 journal, and the final review. Tell the owner what is moved to the backlog (Days 9–12 tasks not built: P2.4, P1.16, P2.5, P1.17, P2.1, stages 9–10, P2.10, P3.x).
+**Next step:** `/start-session`, then item 1.
 
 **Watch out for:**
-- **Local test business:** "Print Check Kirana" (login in the session's scratchpad only; not in git). Its bill language is now Hindi.
-- **The dev server leaves `dist/main.js` running on port 3000** after its task is stopped; find it with `netstat -ano | grep :3000` and stop it.
-- **Locale conflicts:** merge them as JSON three ways (base, ours, theirs), not as text: two lanes adding keys to neighbouring objects nest wrongly in a text merge.
-- From before: worktrees by hand (`git worktree add ../bs-lane-x -b branch origin/main`, copy `.env`); `gh pr create --head --base`; no AI attribution in commits or PRs; `backup.test.ts` times out sometimes under a full local `pnpm check` (passes alone); leftover `../bs-lane-*` folders wait for the owner's OK to delete.
+- **Stacked PRs after a squash merge:** the branch built on a squash-merged PR conflicts everywhere. Replay only its own commits on `main` (`git cherry-pick`), then put that tree on the branch with `git merge -s ours --no-commit origin/main` and `git read-tree -u --reset <temp>`. That's a normal push, not a force-push.
+- **Never chain a commit after `pnpm check` with `;`**: it commits even when the check fails. Use `&&`, or look first.
+- **Chrome:** the window is maximized, so `resize_window` does nothing (the page stays 1536 px). For 1024 px, load the app in a 1024 px `<iframe>` on the same origin and measure from the DOM. Screenshots time out while Chrome's print dialog is open or the window is hidden. After saving a bill, auto-print opens the print dialog: turn it off for the computer (`PUT /api/devices/:id/printing`).
+- **Local test business:** "Udhaar Check Kirana" (login in this session's scratchpad only, not in git). The owner lock is 5 minutes: API calls answer `401 locked` until it's unlocked.
+- **Dev servers** were started from `../bs-lane-udhaar-views` (now on `feat/p1.19-udhaar-buckets`, merged). Stop them; check port 3000 for a leftover `dist/main.js` (`netstat -ano | grep :3000`).
+- `backup.test.ts` times out sometimes under the full local `pnpm check` (passes alone, 6 of 6). Locale conflicts: merge as JSON three ways. Leftover `../bs-lane-*` worktrees wait for the owner's OK to delete. No AI attribution in commits or PRs.

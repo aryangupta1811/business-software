@@ -10,7 +10,7 @@ The public demo is one shared kirana shop that a visitor opens with a click ("Tr
 | --- | --- |
 | Items | 31 goods (GST 0, 5, 18 and 40 %, HSN codes, MRPs, Hindi names, packs such as a 25 kg bag, a box of 48, a dozen, barcodes `DM001`...) in 9 categories, plus a delivery service |
 | Opening stock | on the first day, sized so that 5 items end the history low and 1 is out of stock |
-| Bills | 42 days of history ending **yesterday** (Indian time), about 1,450 bills: busier weekends, a Diwali week at twice the normal rate, morning and evening rushes, cash / UPI / card / split / udhaar |
+| Bills | 42 full days of history before today (Indian time), plus today's bills up to the moment the seed runs (none before 08:00), about 1,450 bills: busier weekends, a Diwali week at twice the normal rate, morning and evening rushes, cash / UPI / card / split / udhaar |
 | Customers | 12, plus a tiffin centre with a (made-up) GSTIN that gets tax invoices; 6 owe udhaar, 2 of them overdue; regular ones pay part every 10 to 16 days; one has an opening balance from "the old notebook" |
 | Staff | the owner, a cashier with a login (`cashier`), and a helper with no login; the cashier has the usual switches and is off on Sundays |
 | Stock changes | a few write-offs (expired bread, wet biscuits) and a recount |
@@ -52,7 +52,7 @@ ADR 0016: the seed never runs against real data. `seed:demo` stops unless `DEMO_
 The app has no DELETE and the entry log is append-only (ADR 0007), so a reset **adds**:
 
 1. The seed builds a new business through the services.
-2. As its last step it is flagged `businesses.demo = true` and listed in `auth.demo_businesses` (migration `0022`), so a seed that stops half way leaves an ordinary business that nothing links to, not a half-filled demo.
+2. As its last step it is flagged `businesses.demo = true` and listed in `auth.demo_businesses` (migration `0021`), so a seed that stops half way leaves an ordinary business that nothing links to, not a half-filled demo.
 3. `app_archive_demo_businesses` marks every older demo as archived. Archived, never deleted: the one-click login only opens the newest un-archived one.
 
 **When:** the worker checks at every start (`apps/api/src/demo/worker-reset.ts`): if the newest demo is 7 days old or more it builds a new one in the background. The server is off most of the time (ADR 0032), so there is no nightly job; "worker starts" is the schedule. By hand: `--force` above.

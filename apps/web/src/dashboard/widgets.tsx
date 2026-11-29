@@ -211,7 +211,9 @@ export function UdhaarBody({ data }: { data: UdhaarWidget }) {
                 className="flex items-center justify-between gap-3 py-1.5"
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate">{debtor.name}</span>
+                  <span title={debtor.name} className="truncate">
+                    {debtor.name}
+                  </span>
                   {debtor.overduePaise > 0 && (
                     <Badge tone="danger">{t('dashboard.udhaar.overdueBadge')}</Badge>
                   )}
@@ -257,8 +259,10 @@ export function StockBody({ data, branches }: { data: StockWidget; branches: num
               className="flex items-center justify-between gap-3 py-2 hover:text-accent"
             >
               <span className="flex min-w-0 flex-col">
-                <span className="truncate font-medium">{row.name}</span>
-                <span className="truncate text-label text-muted">
+                <span title={row.name} className="truncate font-medium">
+                  {row.name}
+                </span>
+                <span className="text-label text-muted">
                   {t('dashboard.stock.left', {
                     quantity: stockText(t, row.quantity, row.stockUnit),
                     level: stockText(t, row.lowStockLevel, row.stockUnit),
@@ -350,7 +354,9 @@ export function TopItemsBody({ data }: { data: TopItemsWidget }) {
                 className="flex items-center gap-3 py-2 hover:text-accent"
               >
                 <span className="w-5 text-label text-muted tabular-nums">{index + 1}</span>
-                <span className="min-w-0 flex-1 truncate">{row.name}</span>
+                <span title={row.name} className="min-w-0 flex-1 truncate">
+                  {row.name}
+                </span>
                 <span className="font-medium tabular-nums">
                   {by === 'money'
                     ? rupees(row.salesPaise)

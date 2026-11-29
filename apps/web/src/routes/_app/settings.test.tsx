@@ -34,6 +34,7 @@ const VIEW: SettingsView = {
   stock: { negativeStock: 'warn' },
   alerts: { types: ['low_stock', 'out_of_stock'] },
   invoices: { invoicePrefix: null },
+  printing: { billLanguage: 'en', footerNote: null },
   udhaar: { overCreditLimit: 'warn' },
   nextInvoice: { financialYear: '2026-27', sequence: 7 },
 };
@@ -209,6 +210,19 @@ test('switches negative stock at billing from warn to block', async () => {
   expect(await stock.findByRole('status')).toHaveTextContent('Saved');
   expect(putsTo(fetchMock, 'stock')).toEqual([{ negativeStock: 'block' }]);
   expect(stock.getByRole('radio', { name: /^Block/ })).toBeChecked();
+});
+
+test('switches udhaar past the credit limit from warn to block', async () => {
+  const fetchMock = stubApi({ status: 200, body: VIEW });
+  renderSettings();
+  const user = userEvent.setup();
+  const udhaar = within(await card('Udhaar'));
+  expect(udhaar.getByRole('radio', { name: /^Warn/ })).toBeChecked();
+  await user.click(udhaar.getByRole('radio', { name: /^Block/ }));
+  await user.click(udhaar.getByRole('button', { name: 'Save' }));
+  expect(await udhaar.findByRole('status')).toHaveTextContent('Saved');
+  expect(putsTo(fetchMock, 'udhaar')).toEqual([{ overCreditLimit: 'block' }]);
+  expect(udhaar.getByRole('radio', { name: /^Block/ })).toBeChecked();
 });
 
 test('switches an alert type off for the app and saves the list that is left', async () => {

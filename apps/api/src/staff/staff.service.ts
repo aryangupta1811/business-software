@@ -321,6 +321,11 @@ export class StaffService {
       if (input.version !== undefined && input.version !== current.version) {
         throw new ConflictException({ code: 'stale' });
       }
+      // The demo's one-click cashier login finds its user by username: a rename would lock out
+      // every visitor until the weekly reset. Name, branch and record fields stay open.
+      if (input.username !== undefined && input.username !== current.username) {
+        await refuseInDemo(tx);
+      }
       // A record without a login has no username to change; "Give a login" makes one.
       if (input.username !== undefined && current.username === null) {
         throw new ConflictException({ code: 'no_login' });

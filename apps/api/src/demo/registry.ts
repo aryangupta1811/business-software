@@ -1,5 +1,5 @@
 // Which business is the public demo (ADR 0016's 2026-11-24 note). The list lives in schema auth,
-// out of app_runtime's reach, behind three database functions (migration 0022): the demo buttons
+// out of app_runtime's reach, behind three database functions (migration 0021): the demo buttons
 // work before any business is known, and under row-level security that is the only way to ask.
 import { businesses, eq, sql, withBusiness, type Database } from '@business-software/db';
 

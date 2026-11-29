@@ -229,6 +229,8 @@ test('lists low stock with badges that have words, and links each item to its pa
   expect(paneer).toHaveAttribute('href', '/items/00000000-0000-4000-8000-0000000000a1');
   expect(within(paneer).getByText('Out of stock')).toBeInTheDocument();
   expect(within(paneer).getByText('0 piece left, low at 12 piece')).toBeInTheDocument();
+  // A name cut short at 1024 px still shows in full on hover.
+  expect(within(paneer).getByText('Paneer 200 g')).toHaveAttribute('title', 'Paneer 200 g');
   const rice = stock.getByRole('link', { name: /Basmati Rice/ });
   expect(within(rice).getByText('Low')).toBeInTheDocument();
   expect(within(rice).getByText('53.75 kg left, low at 60 kg')).toBeInTheDocument();

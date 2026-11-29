@@ -226,7 +226,8 @@ export function OwnerDashboard({ session }: { session: ActiveSession }) {
       {DASHBOARD_WIDGETS.every((widget) => !shown(widget)) && layout.data !== undefined && (
         <p className="text-muted">{t('dashboard.allHidden')}</p>
       )}
-      <div className="grid gap-4 lg:grid-cols-3">
+      {/* Two columns on a 1024 px counter screen, three from 1280 px; dense fills the gap a wide widget leaves. */}
+      <div className="grid grid-flow-row-dense gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {shown('sales') && (
           <WidgetFrame title={t('dashboard.widgets.sales')} query={sales} className="lg:col-span-2">
             {(data) => <SalesBody data={data} />}

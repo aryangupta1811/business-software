@@ -2,11 +2,13 @@ import type { ActiveSession, Permission } from '@business-software/shared';
 import { Link, useMatches, useNavigate } from '@tanstack/react-router';
 import {
   CalendarCheck,
+  HandCoins,
   House,
   IndianRupee,
   Keyboard,
   MapPin,
   Package,
+  Receipt,
   Settings,
   Users,
 } from 'lucide-react';
@@ -29,8 +31,10 @@ import { Kbd, KbdGroup } from './ui/kbd';
 
 const HOME_KEYS = 'Alt+H';
 const BILLING_KEYS = 'Alt+B';
+const BILLS_KEYS = 'Alt+V';
 const ITEMS_KEYS = 'Alt+I';
 const ATTENDANCE_KEYS = 'Alt+T';
+const CUSTOMERS_KEYS = 'Alt+C';
 const NAV_LINK =
   'flex min-h-10 items-center gap-2.5 rounded-lg px-2 text-muted hover:bg-surface-muted data-[status=active]:bg-surface-muted data-[status=active]:font-semibold data-[status=active]:text-foreground';
 
@@ -74,12 +78,31 @@ export function AppShell({
     },
   });
 
+  // Alt+L is Lock and Alt+B the counter, so the Bills page is Alt+V ("view bills").
+  useShortcut({
+    keys: BILLS_KEYS,
+    description: 'shortcuts.goBills',
+    group: 'navigation',
+    action: () => {
+      if (may('billing.sell')) void navigate({ to: '/bills' });
+    },
+  });
+
   useShortcut({
     keys: ITEMS_KEYS,
     description: 'shortcuts.goItems',
     group: 'navigation',
     action: () => {
       if (may('items.view')) void navigate({ to: '/items' });
+    },
+  });
+
+  useShortcut({
+    keys: CUSTOMERS_KEYS,
+    description: 'shortcuts.goCustomers',
+    group: 'navigation',
+    action: () => {
+      if (may('customers.view')) void navigate({ to: '/customers' });
     },
   });
 
@@ -135,12 +158,34 @@ export function AppShell({
                 </KbdGroup>
               </Link>
             )}
+            {may('billing.sell') && (
+              <Link to="/bills" aria-keyshortcuts={BILLS_KEYS} className={NAV_LINK}>
+                <Receipt aria-hidden="true" className="size-4" />
+                <span className="flex-1">{t('nav.bills')}</span>
+                <KbdGroup aria-hidden="true">
+                  {keyLabels(BILLS_KEYS).map((label) => (
+                    <Kbd key={label}>{label}</Kbd>
+                  ))}
+                </KbdGroup>
+              </Link>
+            )}
             {may('items.view') && (
               <Link to="/items" aria-keyshortcuts={ITEMS_KEYS} className={NAV_LINK}>
                 <Package aria-hidden="true" className="size-4" />
                 <span className="flex-1">{t('nav.items')}</span>
                 <KbdGroup aria-hidden="true">
                   {keyLabels(ITEMS_KEYS).map((label) => (
+                    <Kbd key={label}>{label}</Kbd>
+                  ))}
+                </KbdGroup>
+              </Link>
+            )}
+            {may('customers.view') && (
+              <Link to="/customers" aria-keyshortcuts={CUSTOMERS_KEYS} className={NAV_LINK}>
+                <HandCoins aria-hidden="true" className="size-4" />
+                <span className="flex-1">{t('nav.customers')}</span>
+                <KbdGroup aria-hidden="true">
+                  {keyLabels(CUSTOMERS_KEYS).map((label) => (
                     <Kbd key={label}>{label}</Kbd>
                   ))}
                 </KbdGroup>

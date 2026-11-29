@@ -66,18 +66,46 @@ describe('the demo seed', () => {
     ).toEqual({ owner_lock_minutes: 5, staff_idle_minutes: 30 });
   });
 
-  it('makes history that ends yesterday and starts DAYS earlier, in Indian time', async () => {
-    const range = await one<{ first: string; last: string; days: string }>(
+  it('makes DAYS full days of history before today, in Indian time, and today up to now', async () => {
+    const range = await one<{ first: string; last: string; days: string; latest: Date }>(
       `select min(business_date)::text as first, max(business_date)::text as last,
-              count(distinct business_date)::text as days
+              count(distinct business_date)::text as days, max(created_at) as latest
          from bills where business_id = $1`,
       [businessId],
     );
-    expect(range?.last).toBe('2026-11-27');
-    expect(range?.first).toBe('2026-11-24');
-    expect(Number(range?.days)).toBe(DAYS);
     expect(businessDate(NOW)).toBe('2026-11-28');
+    expect(range?.first).toBe('2026-11-24');
+    // Today has its morning (NOW is 11:30 in India), so "today vs yesterday" isn't empty.
+    expect(range?.last).toBe('2026-11-28');
+    expect(Number(range?.days)).toBe(DAYS + 1);
+    // Nothing from the future: the demo's clock never passes the real one.
+    expect(range?.latest.getTime()).toBeLessThanOrEqual(NOW.getTime());
   });
+
+  it('adds no bills for today when it runs before the shop opens', async () => {
+    const early = await startTestDatabase();
+    try {
+      // 05:30 in India: before the 07:55 logins.
+      const made = await ensureDemoShop({
+        databaseUrl: early.runtimeUrl,
+        now: new Date('2026-11-28T00:00:00Z'),
+        days: 1,
+      });
+      if (made.action !== 'created') throw new Error('Expected a new shop');
+      const db = createDatabase(early.adminUrl, () => undefined);
+      try {
+        const { rows: dates } = await db.pool.query<{ d: string }>(
+          'select distinct business_date::text d from bills where business_id = $1',
+          [made.result.businessId],
+        );
+        expect(dates.map((row) => row.d)).toEqual(['2026-11-27']);
+      } finally {
+        await db.close();
+      }
+    } finally {
+      await early.stop();
+    }
+  }, 300_000);
 
   it("numbers every branch's invoices from 1 with no gaps, as the counter does", async () => {
     const gaps = await rows(

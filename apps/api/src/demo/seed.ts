@@ -261,7 +261,7 @@ export async function seedDemoShop(options: SeedOptions): Promise<SeedResult> {
     await app.listen(0, '127.0.0.1');
     const { port } = (app.getHttpServer() as Server).address() as AddressInfo;
     const base = `http://127.0.0.1:${String(port)}/api`;
-    const run = new Seeding(base, clock, random, log, firstDay, lastDay, days);
+    const run = new Seeding(base, clock, random, log, firstDay, lastDay, days, options.now);
     const result = await run.build(database);
     return { ...result, seconds: Math.round((Date.now() - started) / 100) / 10 };
   } finally {
@@ -293,6 +293,8 @@ class Seeding {
     private readonly firstDay: string,
     private readonly lastDay: string,
     private readonly days: number,
+    /** The real time: today gets its bills up to here, and the clock never passes it. */
+    private readonly now: Date,
   ) {
     this.owner = new SeedClient(base, 'owner', clock);
     this.cashier = new SeedClient(base, 'cashier', clock);
@@ -335,8 +337,18 @@ class Seeding {
       }
     }
 
+    // Today up to now, so "today vs yesterday" has something on both sides (owner's answer,
+    // 2026-11-29). Before the shop's 07:55 logins there is no today yet.
+    const today = addDays(this.lastDay, 1);
+    const cutoff = this.now.getTime();
+    const ranToday = cutoff >= istInstant(today, 8, 0);
+    if (ranToday) {
+      await this.runDay(today, days.length, cutoff);
+      this.log(`Today (${today}) up to now: ${String(this.bills)} bills in all`);
+    }
+
     // Back to the normal lock times, then everyone logs out.
-    await this.moveTo(istInstant(this.lastDay, 22, 0));
+    await this.moveTo(ranToday ? cutoff : istInstant(this.lastDay, 22, 0));
     await this.owner.ok('POST', '/session/active');
     await this.putSecurity(DEFAULT_OWNER_LOCK_MINUTES, DEFAULT_STAFF_IDLE_MINUTES);
     await this.cashier.call('POST', '/logout');
@@ -348,8 +360,8 @@ class Seeding {
       businessId,
       ownerEmail: this.email,
       firstDay: this.firstDay,
-      lastDay: this.lastDay,
-      days: days.length,
+      lastDay: ranToday ? today : this.lastDay,
+      days: days.length + (ranToday ? 1 : 0),
       bills: this.bills,
       billedPaise: this.billedPaise,
       udhaarPayments: this.udhaarPayments,
@@ -550,7 +562,8 @@ class Seeding {
     this.clock.time = instant;
   }
 
-  private async runDay(date: string, index: number): Promise<void> {
+  /** One shop day; with `cutoff`, only what happens before it (today, up to the real time). */
+  private async runDay(date: string, index: number, cutoff = Infinity): Promise<void> {
     // A new morning: both log in again, replacing yesterday's sessions.
     this.clock.time = istInstant(date, 7, 55);
     this.lastPing = this.clock.time;
@@ -571,7 +584,9 @@ class Seeding {
       ...(weekday(date) === 1 || weekday(date) === 4
         ? [{ time: istInstant(date, 11, 15), kind: 'business' as const }]
         : []),
-    ].sort((a, b) => a.time - b.time);
+    ]
+      .filter((event) => event.time <= cutoff)
+      .sort((a, b) => a.time - b.time);
 
     for (const event of events) {
       await this.moveTo(event.time);

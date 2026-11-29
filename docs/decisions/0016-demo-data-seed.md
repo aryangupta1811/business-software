@@ -49,11 +49,12 @@ Demo data that goes through the real services can't contain states the app would
   - Two Diwalis need more than a year of history, so older months get fewer bills; the size is measured at P1.20.
 
 - **Built 2026-11-28 (P1.20), what the note turned into:**
-  - A migration (`0022`): `businesses.demo`, and the list of demo shops in schema `auth` behind three `SECURITY DEFINER` functions on the guard's list. The one-click login comes before any business is known, and under row-level security that read can't be an ordinary query. A reset flags and lists the new shop as its last step, then archives the older ones. Nothing is deleted.
+  - A migration (`0021`): `businesses.demo`, and the list of demo shops in schema `auth` behind three `SECURITY DEFINER` functions on the guard's list. The one-click login comes before any business is known, and under row-level security that read can't be an ordinary query. A reset flags and lists the new shop as its last step, then archives the older ones. Nothing is deleted.
   - `pnpm seed:demo` runs the API inside the process with a clock it sets, and talks to it over HTTP: the same routes, rules, sessions and CSRF a browser meets. `--force` is "by hand before an interview"; the worker checks at start (`DEMO_ENABLED=true`).
   - The refusals are one function (`refuseInDemo`) in each service's own transaction, 16 of them, each with a test. A password can't be changed by any path, because `setPasswordIn` itself refuses.
   - Measured, as the note asked: 42 days, about 1,450 bills, 7.5 MB, about 90 s. Weekly resets cost about 400 MB a year, not 2 to 3 GB.
   - History ends **yesterday**, as the note says. The dashboard's "today" therefore starts empty until a visitor bills something; see the P1.20 report for the question this leaves.
+  - **Changed 2026-11-29 (owner's answer):** the seed also adds today's bills up to the moment it runs, never past the real time and none before the shop opens, so "today vs yesterday" has both sides.
   - Not built: the manual-reset GitHub workflow (needs a Terraform change and the owner's OK; the same command runs in a Session Manager shell), the assistant's demo cap (P3.5) and "more than a year of history for two Diwalis" (P3.1). Details: `docs/devops/demo-data.md`.
 
 ## Interview note

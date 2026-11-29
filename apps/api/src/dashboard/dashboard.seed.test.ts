@@ -72,16 +72,21 @@ describe('the dashboard on the seeded demo shop', () => {
     await server.stop();
   });
 
-  it('starts today empty, because the history ends yesterday, with yesterday to compare', async () => {
+  it("shows today's bills the seed made up to the real time, with yesterday to compare", async () => {
+    // The seed runs today from 08:00 India time up to `now` (10:00 here), so today is not empty.
+    const today = '2026-11-28';
+    const where = 'business_id = $1 and business_date = $2';
+    const madeToday = await sum(`select count(*) n from bills where ${where}`, [today]);
+    expect(madeToday).toBeGreaterThan(0);
     const sales = await get<SalesWidget>('sales');
-    expect(sales.inclusivePaise.current).toBe(0);
-    expect(sales.bills.current).toBe(0);
-    // Yesterday up to the same time (10:00): the morning's bills.
-    expect(sales.inclusivePaise.previous).toBeGreaterThan(0);
-    expect(sales.bills.previous).toBeLessThan(
-      (await get<SalesWidget>('sales?range=yesterday')).bills.current,
+    expect(sales.bills.current).toBe(madeToday);
+    expect(sales.inclusivePaise.current).toBe(
+      await sum(`select sum(grand_total_paise) n from bills where ${where}`, [today]),
     );
+    // Yesterday up to the same time (10:00): the morning's bills, fewer than the whole day's.
+    expect(sales.inclusivePaise.previous).toBeGreaterThan(0);
     const yesterday = await get<SalesWidget>('sales?range=yesterday');
+    expect(sales.bills.previous).toBeLessThan(yesterday.bills.current);
     expect(yesterday.bills.current).toBeGreaterThan(5);
   });
 

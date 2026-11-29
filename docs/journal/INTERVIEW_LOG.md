@@ -2326,3 +2326,9 @@ Entry format:
 - **Why / what I learned:** a migration tool's history is a linked list, like git commits. Two branches that each add a migration are two heads, and merging them means relinking, not renaming. "Generate shows nothing to do" is the proof that the chain matches the schema.
 - **Say it in an interview:** "When two branches both add a migration, I renumber one, rebuild its snapshot on top of the other, and prove it with a generate that finds no changes."
 - **Follow-ups to expect:** why not just regenerate? (the demo migration has hand-written SQL, `SECURITY DEFINER` functions, that a generator wouldn't make); why did the crash happen? (workspace packages resolve to `dist/`, so a stale build hides new exports).
+
+### 2026-11-29 — The demo owner was asked to confirm a made-up email `#product` `#demo` `#testing`
+- **What happened:** the Chrome check of #86 opened "Try as the owner" and saw "Confirm your email: we sent you a link", with "Send again". The demo owner's address is a made-up `@example.com` one, so the banner asked visitors for something impossible and offered to send mail to nowhere. The banner now hides when the session is the public demo shop (`session.demo`), with a test added first.
+- **Why / what I learned:** unit tests checked each banner alone; only opening the real seeded shop showed two banners talking past each other. A demo account is a real user journey and needs its own look in the browser.
+- **Say it in an interview:** "Clicking through my own demo as a visitor found a banner no test could: the demo owner was asked to confirm a fake email."
+- **Follow-ups to expect:** why not confirm the email in the seed? (the seed only uses the app's routes, and confirming needs the emailed link; hiding the banner is honest about what the demo is).

@@ -12,7 +12,8 @@ import { Button } from './ui/button';
 /**
  * Module 00 #32, #45: until the owner confirms their email, a banner says so, with "Send
  * again". In the demo, email reaches only verified addresses, so it also points to the
- * recovery key.
+ * recovery key. The public demo shop (P1.20) shows none: its owner email is a made-up
+ * `@example.com` address, and its own banner already explains the shop.
  */
 export function EmailBanner({ session }: { session: ActiveSession }) {
   const { t } = useTranslation();
@@ -21,7 +22,7 @@ export function EmailBanner({ session }: { session: ActiveSession }) {
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [failure, setFailure] = useState<string | null>(null);
 
-  if (session.user.role !== 'owner' || session.emailConfirmed) return null;
+  if (session.user.role !== 'owner' || session.emailConfirmed || session.demo === true) return null;
 
   const sendAgain = async () => {
     setState('sending');

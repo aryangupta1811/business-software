@@ -788,7 +788,7 @@ export function Counter({
   const showResults = query.trim() !== '' && results.length > 0;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
       <section aria-label={t('billing.lines')} className="flex min-w-0 flex-col gap-3">
         <div className="flex items-center gap-3">
           <div className="relative flex-1">
@@ -1261,12 +1261,20 @@ function Lines({
       <table className="w-full text-left">
         <thead className="border-b border-border text-label text-muted">
           <tr>
-            <th className="w-10 px-3 py-2">#</th>
-            <th className="px-3 py-2">{t('billing.columns.item')}</th>
-            <th className="px-3 py-2 text-right">{t('billing.columns.quantity')}</th>
-            <th className="px-3 py-2 text-right">{t('billing.columns.price')}</th>
-            <th className="px-3 py-2 text-right">{t('billing.columns.discount')}</th>
-            <th className="px-3 py-2 text-right">{t('billing.columns.amount')}</th>
+            <th className="hidden w-10 px-3 py-2 xl:table-cell">#</th>
+            <th className="px-2 py-2 xl:px-3">{t('billing.columns.item')}</th>
+            <th className="px-2 py-2 text-right whitespace-nowrap xl:px-3">
+              {t('billing.columns.quantity')}
+            </th>
+            <th className="px-2 py-2 text-right whitespace-nowrap xl:px-3">
+              {t('billing.columns.price')}
+            </th>
+            <th className="hidden px-3 py-2 text-right whitespace-nowrap xl:table-cell">
+              {t('billing.columns.discount')}
+            </th>
+            <th className="px-2 py-2 text-right whitespace-nowrap xl:px-3">
+              {t('billing.columns.amount')}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -1285,6 +1293,11 @@ function Lines({
             const problem = lineProblem(line, copy, context.scheme);
             const available = short.get(line.itemId);
             const worked = priced?.lines[index];
+            // Below the xl width the discount has no column of its own; it sits under the amount.
+            const discountText =
+              worked !== undefined && worked.itemDiscountPaise > 0
+                ? `−${formatPaise(worked.itemDiscountPaise)}`
+                : '';
             return (
               <tr
                 key={`${line.itemId}:${line.packId ?? ''}:${String(index)}`}
@@ -1294,9 +1307,16 @@ function Lines({
                 }}
                 className="border-b border-border last:border-0 aria-selected:bg-surface-muted"
               >
-                <td className="px-3 py-2 tabular-nums text-muted">{index + 1}</td>
-                <td className="px-3 py-2">
-                  <span className="font-medium">{entry?.name ?? line.itemId}</span>
+                <td className="hidden px-3 py-2 tabular-nums text-muted xl:table-cell">
+                  {index + 1}
+                </td>
+                <td className="px-2 py-2 xl:px-3">
+                  <span
+                    title={entry?.name ?? line.itemId}
+                    className="line-clamp-2 font-medium [overflow-wrap:anywhere]"
+                  >
+                    {entry?.name ?? line.itemId}
+                  </span>
                   {problem !== null && (
                     <span className="block text-danger">{t(`billing.problems.${problem}`)}</span>
                   )}
@@ -1311,7 +1331,7 @@ function Lines({
                     <span className="block text-warning">{t('billing.priceChanged')}</span>
                   )}
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">
+                <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap xl:px-3">
                   {editing?.index === index ? (
                     <input
                       ref={quantityRef}
@@ -1339,21 +1359,24 @@ function Lines({
                 </td>
                 <td
                   className={cn(
-                    'px-3 py-2 text-right tabular-nums',
+                    'px-2 py-2 text-right tabular-nums whitespace-nowrap xl:px-3',
                     changed.has(index) && 'font-semibold text-warning',
                   )}
                 >
                   {formatPaise(line.shownUnitPricePaise)}
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums text-muted">
-                  {worked !== undefined && worked.itemDiscountPaise > 0
-                    ? `−${formatPaise(worked.itemDiscountPaise)}`
-                    : ''}
+                <td className="hidden px-3 py-2 text-right tabular-nums whitespace-nowrap text-muted xl:table-cell">
+                  {discountText}
                 </td>
-                <td className="px-3 py-2 text-right font-medium tabular-nums">
+                <td className="px-2 py-2 text-right font-medium tabular-nums whitespace-nowrap xl:px-3">
                   {worked === undefined
                     ? '—'
                     : formatPaise(worked.amountPaise - worked.itemDiscountPaise)}
+                  {discountText !== '' && (
+                    <span className="block text-label font-normal text-muted xl:hidden">
+                      {discountText}
+                    </span>
+                  )}
                 </td>
               </tr>
             );

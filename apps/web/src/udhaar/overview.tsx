@@ -42,8 +42,8 @@ function Panels({ view }: { view: UdhaarSummaryView }) {
   const { t } = useTranslation();
   const dates = useDateWords();
   return (
-    <section aria-label={t('udhaar.views.title')} className="grid gap-4 lg:grid-cols-3">
-      <Card className="lg:col-span-2">
+    <section aria-label={t('udhaar.views.title')} className="grid gap-4 xl:grid-cols-3">
+      <Card className="xl:col-span-2">
         <CardHeader className="flex items-start justify-between gap-3">
           <div>
             <CardTitle>{t('udhaar.views.overdue.title')}</CardTitle>
@@ -62,7 +62,8 @@ function Panels({ view }: { view: UdhaarSummaryView }) {
           </p>
         </CardHeader>
         <CardContent>
-          <ul className="grid grid-cols-5 gap-2">
+          {/* A bucket never gets narrower than its largest likely amount (₹12,00,000.00): they wrap. */}
+          <ul className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2">
             <li className="flex flex-col gap-0.5 rounded-lg border border-border bg-surface-muted p-3">
               <span className="text-label text-muted">{t('udhaar.views.notDue')}</span>
               <span className="font-semibold tabular-nums">{formatPaise(view.notDuePaise)}</span>
@@ -112,7 +113,7 @@ function Panels({ view }: { view: UdhaarSummaryView }) {
         </CardContent>
       </Card>
 
-      <Card className="lg:col-span-3">
+      <Card className="xl:col-span-3">
         <CardHeader>
           <CardTitle>{t('udhaar.views.top.title')}</CardTitle>
         </CardHeader>

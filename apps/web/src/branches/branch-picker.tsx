@@ -17,11 +17,13 @@ export function BranchPicker({ session }: { session: ActiveSession }) {
   const scope = useBranchScope();
   const branches = usePickerBranches(true);
   const list = branches.data;
-  const known = list?.some((branch) => branch.id === scope.choice) ?? true;
+  // "All branches" is a choice, not a branch: it is always known.
+  const known =
+    scope.choice === 'all' || (list?.some((branch) => branch.id === scope.choice) ?? true);
   const { reset } = scope;
   // A remembered branch that was archived since: back to this counter's.
   useEffect(() => {
-    if (list !== undefined && scope.choice !== 'all' && !known) reset();
+    if (list !== undefined && !known) reset();
   }, [list, known, scope.choice, reset]);
 
   if (list === undefined || scope.choice === null) return null;

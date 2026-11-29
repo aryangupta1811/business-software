@@ -45,6 +45,8 @@ test('says when to try again after too many sends', async () => {
 test.each([
   ['a confirmed owner', OWNER_SESSION],
   ['staff, who have no email', { ...STAFF_SESSION, emailConfirmed: false }],
+  // P1.20: the shared demo shop's owner email is a made-up @example.com address.
+  ['the owner of the public demo shop', { ...UNCONFIRMED, demo: true as const }],
 ])('shows nothing to %s', async (_who, session) => {
   fakeApi(session);
   renderAt('/');

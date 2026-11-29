@@ -25,5 +25,7 @@ declare module '@tanstack/react-router' {
     permission?: Permission;
     // The page reads branch data, so the owner's branch picker shows in its top bar (P1.6).
     branchPicker?: boolean;
+    // With no choice made yet, the picker starts at every branch added up, not this counter's (the dashboard, 08 #4).
+    branchPickerDefault?: 'all';
   }
 }

@@ -21,6 +21,7 @@ import { hasPicker } from '../branches/branch-scope-context';
 import { keyLabels } from '../shortcuts/keys';
 import { useOpenShortcutHelp, useShortcut } from '../shortcuts/use-shortcut';
 import { ConnectionBadge } from './connection-badge';
+import { DemoBanner } from './demo-banner';
 import { EmailBanner } from './email-banner';
 import { LanguageSwitcher } from './language-switcher';
 import { SessionPanel } from './session-panel';
@@ -115,7 +116,7 @@ export function AppShell({
   });
 
   return (
-    <BranchScopeProvider session={session}>
+    <BranchScopeProvider session={session} startAt={staticData?.branchPickerDefault}>
       <div className="flex min-h-screen">
         <aside className="sticky top-0 flex h-screen print:hidden w-56 shrink-0 flex-col overflow-y-auto border-r border-border bg-sidebar px-3 py-4">
           <Link to="/" className="mb-6 flex items-center gap-2.5 px-2 font-semibold">
@@ -251,6 +252,7 @@ export function AppShell({
               <ThemeToggle />
             </div>
           </header>
+          {session !== null && <DemoBanner session={session} />}
           {session !== null && <EmailBanner session={session} />}
           <main className="flex-1 px-8 py-6">{children}</main>
         </div>

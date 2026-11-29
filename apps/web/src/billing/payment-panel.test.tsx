@@ -289,10 +289,14 @@ test('From advance shows only with an advance, key 6, and never takes more than 
   await alt('6');
   expect(screen.getByRole('button', { name: /^From advance/, pressed: true })).toBeInTheDocument();
   expect(screen.getByText('Advance available: ₹30.00.')).toBeInTheDocument();
+  // Switching to the advance takes the whole bill down to what the customer has (Chrome check
+  // 2026-11-29: it kept the bill's ₹100 and said only cash could be more).
   const amount = screen.getByRole('textbox', { name: 'Amount' });
+  expect(amount).toHaveValue('30');
   await userEvent.clear(amount);
   await userEvent.type(amount, '50');
-  expect(screen.getByText('Only cash can be more than what’s left')).toBeInTheDocument();
+  expect(screen.getByText('More than the advance of ₹30.00')).toBeInTheDocument();
+  expect(screen.queryByText('Only cash can be more than what’s left')).not.toBeInTheDocument();
   await userEvent.clear(amount);
   await userEvent.type(amount, '30');
   await alt('a');

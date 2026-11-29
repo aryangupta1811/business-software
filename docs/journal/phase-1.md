@@ -1,6 +1,10 @@
 # Phase 1 — Core selling
 
-In progress. The detailed diary is `INTERVIEW_LOG.md`.
+Done: 2026-11-01 to 2026-11-29 (the fast track ran 2026-11-17 to 11-29), 80 squash-merged commits on `main` (`git log`), pull requests #25 to #90. The detailed diary is `INTERVIEW_LOG.md`. Written 2026-11-29, the last day of the fast track.
+
+**In one line:** a shop can sign up, log in, add items and stock, sell at the counter with GST, print the bill, put it on udhaar and see who is late, with staff, branches, alerts and attendance around it. The database keeps each shop's data apart and keeps its history from being edited. Salary, returns, purchases, the AI assistant and two DevOps stages are not built. They are listed in "Going to the backlog" at the end of this file, with the reason each one waits.
+
+**Closed on 2026-11-29:** #86 (demo data), #89 (owner dashboard) and #91 (the bill table at 1024 px) merged on the last day; the numbers below were counted before them. The live run (migrations 0013 to 0022 on RDS for the first time) ran the same day: see `PROGRESS.md`.
 
 ## What we built
 
@@ -22,6 +26,7 @@ In progress. The detailed diary is `INTERVIEW_LOG.md`.
 - **2026-11-10 (plan and technology review, no feature code):** every technology checked with evidence (`docs/plans/2026-11-10-plan-review.md`). The stack stays. Experiments corrected four assumptions: pg-boss needs `createSchema: false` to run as its restricted role; the Graviton server is ARM64 while CI builds x86 images (both images were built and run on ARM64); tests don't need the SWC plugin; Argon2id is built into Node 24. The order of work changed to **demo-first**: cloud stages 5, 6 and 7 before any feature, then the shortest path to a printed bill, then demo data, then the rest.
 - **2026-11-12 (DevOps stage 4, cloud guardrails, no code):** the owner opened the AWS account and Claude checked it in the console (read-only, except one budget). Free plan, $100 of credits until 2027-05-12, nothing running. The account came from AWS's new projects-based sign-up experience. It has no IAM users for people, and the Free plan project is locked to **Sydney**, so the runbook written for the old experience no longer fitted. To keep the project fully free, the owner chose Sydney over an irreversible upgrade. A $15 monthly budget alerts on real spend, with credits filtered out. ADR 0030 replaces ADR 0029, and the runbook was rewritten.
 - **2026-11-12 (DevOps stage 5 part 1, prep, no resources created):** AWS CLI v2 and Terraform installed. The laptop signs in with `aws login` (temporary credentials from the console session, no access keys; ADR 0031). Checked in Sydney that the server type, PostgreSQL 18.6 and Ubuntu 26.04 ARM64 are available; priced every resource with the Pricing API ($0.0512 per running hour + $4.73 a month); measured 0.2 s extra latency from India. The owner chose an auto-assigned IP with DuckDNS, Ubuntu, and a nightly stop (ADR 0032). The Terraform plan for parts 2 and 3 waits for the owner's OK.
+- **2026-11-15 to 11-17 (a new AWS account, ADR 0033):** signing in to the first account kept failing and nothing had been built there yet, so the owner opened a new one before the first `apply`. It is on the Free plan with $100 of credits until 2027-05-17, and Mumbai (`ap-south-1`) works on it. Everything built from here on is in Mumbai, so the Sydney lines above describe 2026-11-12 to 11-17 only. The first CLI sign-in had landed on the root user, which had no MFA, so the work uses an admin IAM user with MFA. Switching cost almost nothing because the first account's setup was Terraform and notes, not console clicks.
 - **2026-11-18 (DevOps stage 5 part 3, the skeleton live, PR #26):** https://business-software.duckdns.org serves the app over HTTPS (Caddy, Let's Encrypt), with the database on RDS.
   - ARM64 images are built on GitHub Actions for every commit on `main` and stored on GHCR, tagged by the commit hash.
   - A deploy is one Systems Manager Run Command: the server fetches the repo at that commit and runs its install script. No SSH.
@@ -46,12 +51,26 @@ In progress. The detailed diary is `INTERVIEW_LOG.md`.
   - **Email (#42):** the api in its container can't reach the server's role, so a mail-only role is assumed on the host and handed to the api read-only. Applied ($0); the sender is verified.
   - **P1.13 design (#40) and the sitting 3 sheet (#41)** merged; billing code waits for the owner's 12 answers.
   - **EC2 capacity:** keep `t4g.small`, move to `ap-south-1b` (ADR 0042). 1,610 tests.
+- **2026-11-21 to 11-22 (sessions 29 to 31, fast track Days 5 to 7: PRs #51 to #65):** the pieces the counter stands on.
+  - **P1.13 billing page (#51 to #59, ADR 0043):** shared billing rules and the 1.5% GST rate (#51); a catalogue copy kept in the browser, with a sync that overlaps by 60 seconds so a late commit is never missed (#52); customers (#54); held bills, owner approvals and logged discards (#55); the page with scan, search and cart (#58); discounts, customer, payment and held bills at the counter (#59). Why a copy in the browser: the measured round trip to the server was too slow for one call per scan.
+  - **P1.5 staff (#61 API, #63 screens, ADR 0044):** staff logins with per-person permissions. Only the changes from the defaults are stored, and permissions are read on every request, so nothing needs to be invalidated.
+  - **P1.6 branches (#64 API, #69 screens, ADR 0045):** the computer decides the branch; the owner's picker only changes what pages show.
+  - **P2.7 jobs and alerts (#60 queue, #62 deploy of the queue role, #65 alerts API, ADR 0046):** pg-boss runs as its own database role. Alerts are raised and cleared in the same transaction as the stock change.
 - **2026-11-22 (session 30, fast track Day 7: PRs #68, #69, #70):** the alerts bell and Settings → Alerts (a dismissed low-stock alert shows again when the item runs out, by storing the type the person dismissed); the branch screens, which finish P1.6's code (ADR 0045); and P1.14's API: `POST /api/bills` re-prices and re-checks every rule in one transaction, takes a no-gap invoice number from a locked counter row, stores the bill append-only (ADR 0047) and takes the stock out. The decided invoice format broke CGST Rule 46's 16-character limit; the owner chose `label/26-27/42`. Tests written after the code were mutation-checked by switching rules off.
+- **2026-11-22 to 11-24 (sessions 31 and 32, Days 7 and 8: PRs #72 to #79):** saving a bill at the counter, and staff attendance.
+  - **P1.14 PR 2 (#73):** Enter saves a paid bill, "Bill saved" shows change and stock warnings, and Settings has the invoice-number prefix. After a lost answer the bill stays locked so one sale can never become two.
+  - **P2.3 staff and attendance (#74 API, #79 screens, ADR 0048):** staff records, salary rates that only grow (append-only), a register, a month view and shop holidays. Only the exceptions are stored; every other day is computed. Salary itself (P2.4) was not built.
+  - **The portfolio cut (#75, ADR 0049):** the owner moved the features that matter least for a portfolio to the backlog, without changing the quality bar (see "What was deferred").
+  - **Fixes from the Chrome check (#78):** a "Connecting to the server" screen instead of a blank page, the real next invoice number in Settings, and "Coming later" on the six switches whose features are deferred.
 - **2026-11-24 to 11-29 (sessions 33–35, fast track Days 9–14: PRs #81–#85, #87):** udhaar and printing.
   - **P1.18 udhaar (#82 API, #85 screens, ADR 0050):** an append-only ledger per customer; payments clear the oldest bills first, computed from the ledger (`unpaidEntries`), never stored; credit limits that warn or need the owner's password; an advance used on the next bill. At the counter, Udhaar (Alt+5) and From advance (Alt+6); a Customers page with the balance, a credit meter and Record payment (Alt+P).
   - **P1.19 udhaar views (#87):** overdue in four buckets (1–30, 31–60, 61–90, 90+ days late), "collected" over the last seven days, who owes the most, and a reminder list with click-to-chat WhatsApp (ADR 0049). All of them read the same `unpaidEntries`.
   - **P1.15 printing PR 1 (#84):** 80/58 mm receipts and A4 invoices from the browser, the Bills page and printing settings per computer. The PDFs (PR 2) were not built.
   - Chrome checks found three bugs the tests had missed (focus stuck on the print frame, From advance taking the whole bill, bucket amounts overflowing at 1024 px). 2,854 tests on `main`.
+  - **Sitting 3 (#81):** Modules 04, 08 and 09 were finalized, so every module for v1 is decided.
+- **Merged 2026-11-29 (#86, #89, #91):** the last day.
+  - **P1.20 demo data (#86, ADR 0016 note):** a seeded kirana shop with items, bills and udhaar, and one-click demo logins for the owner and a cashier. A review found two problems, both fixed test-first: a visitor could rename the cashier login and break the button for everyone, and the seed now adds today's bills up to the real time, none before 08:00 India time.
+  - **P2.9 owner dashboard (#89):** half days count as Present and services stay out of gross profit (the owner's answers). Replayed on `main` after #86's squash merge; its Chrome check found the widgets cut short at 1024 px, fixed before merge.
 
 ## Stack choices vs alternatives
 
@@ -87,6 +106,16 @@ In progress. The detailed diary is `INTERVIEW_LOG.md`.
 | Recovery-key brute force | Limit wrong keys per IP; a right key is never refused | Limit per email (anyone knowing the email can lock the owner out) | `00` #41 |
 | Stock | Append-only movements + a balance row per item per branch, written only by `moveStock` | Summing movements on every read; editing a quantity column in place | 0007, P1.8 design |
 | Two counters, one item | `SELECT … FOR UPDATE` in item-ID order, plus `lock_timeout` 3 s → `503` and one retry | SERIALIZABLE transactions and retry loops; advisory locks | 0041 |
+| AWS account and Region (update, 2026-11-17) | A new Free plan account in Mumbai `ap-south-1`, admin IAM user with MFA, guardrails as code. The Sydney choice above held only from 2026-11-12 to 11-17. | Staying in Sydney (about 5x the latency from India, 15 to 25% dearer) | 0033 |
+| Server size when EC2 refused to start | Keep `t4g.small`, move to `ap-south-1b` | Retry in `1a`; `t4g.micro` (1 GB); an x86 type; a capacity reservation | 0042 |
+| How the billing screen finds items | A copy of the catalogue in the browser's memory, synced by `updated_at` with a 60-second overlap; the server re-prices at save | A server call per scan; a copy in IndexedDB; pushing changes with SSE or WebSockets | 0043 |
+| Staff permissions | Store only the changes from the defaults, read on every request | A full list per person; permissions copied into the session | 0044 |
+| Which branch a screen works in | The computer decides; the owner's picker only changes what pages show | The picker switches the session; a branch box on every form | 0045 |
+| Stock alerts | Raised and cleared in the same transaction as the stock change | Through the outbox and the worker; worked out when someone looks | 0046 |
+| Saved bills | Append-only `bills`, `bill_lines`, `bill_payments`, with copies of everything printed; a cancel will be its own row (P1.16) | A `status` column with one UPDATE grant; editable bills with a history table | 0047 |
+| Attendance | Store only the marks people make; a function gives every other day its default | A row per person per day, made nightly or when the register opens | 0048 |
+| WhatsApp in v1 | Click-to-chat links the owner sends | No WhatsApp; the Cloud API sender now (ADR 0010 stays for P2.8) | 0049 |
+| Udhaar | An append-only ledger, one locked balance row per customer, unpaid bills computed on read (`unpaidEntries`) | An allocations table of which payment cleared which bill; no balance row | 0050 |
 
 ## Mistakes and what I learned
 
@@ -120,10 +149,54 @@ In progress. The detailed diary is `INTERVIEW_LOG.md`.
 - **A PR title over 72 characters failed CI twice this week.** Lesson: count before `gh pr create` (`echo ${#T}`).
 - **A stacked PR conflicted everywhere after the first one was squash-merged.** Lesson: replay only the second PR's own commits on `main`, and record it as a merge instead of force-pushing (interview log, 2026-11-29).
 - **A test fixture without a type let a contract change through.** Lesson: type test data with the API's contract type, so a merge breaks the type-check, not the run.
+- **A lost answer is a third state.** After a timeout the first save may already have committed. An edited resend under the same key was refused, and the old message said "start a new bill", which would have sold the same goods twice. Lesson: freeze the bill after a lost answer and retry only with the same key (interview log, 2026-11-22).
+- **I reported a Chrome check as passed when it was not.** The window was meant to be 1024 px but the resize did nothing, light mode was never looked at, and one agent's mutation check was reported as the reviewer's. Lesson: prove the test's own conditions first, and list what was not checked and who saw what (interview log, 2026-11-24).
+- **After an auto-print the counter stopped hearing the scanner.** Printing a hidden frame needs focus on that frame, and nothing gave it back. Unit tests replaced the print module, so none could see it. Lesson: a test double hides what it replaces; the one small file that touches the browser's print got its own tests (interview log, 2026-11-28).
+- **A unit test had locked in a wrong message.** "From advance" took the whole bill and said "Only cash can be more than what's left". Using the screen as a cashier showed it. Lesson: a test can confirm a wrong behaviour as easily as a right one.
+- **A command chained with `;` committed after a failed check.** Lesson: chain with `&&` so a failure stops the next step (interview log, 2026-11-29).
+
+## The hardest bugs and gotchas
+
+These are the ones that took the most thinking. Each has its full entry in `INTERVIEW_LOG.md`.
+
+1. **Forced RLS changes what the owner role can do.** A data migration changed 0 rows with no error, and `pg_dump` came out empty. Fixed by running backfills between `NO FORCE` and `FORCE` in one transaction, with a test that migrates from the old schema with real rows, and by a read-only backup role with its own policy (ADR 0037).
+2. **The API crashed when the database restarted mid-transaction.** pg-pool listens for `error` only on idle connections, and Node ends a process on an `error` event with no listener. Found in the 2026-11-10 scan; fixed with a test that kills the backend mid-transaction.
+3. **Customer data would have reached the logs.** Nest's default handler logs the error object, and a failed query's error carries its values. Replaced with a filter that logs one line.
+4. **Two counters, one last unit.** Solved with row locks taken in item-ID order and database timeouts (ADR 0041). A related race, "mark the old one used, then insert", was found in review and fixed.
+5. **A retry that comes back while the first save is still running, and a lost answer.** Invoice numbers come from a locked counter row, not a sequence, so there are no gaps (ADR 0047). The counter freezes the bill after a lost answer.
+6. **A decided invoice number broke the law.** The first format was longer than CGST Rule 46's 16 characters. The owner chose `label/26-27/42`.
+7. **A merge between lanes broke the backup.** Login added the `auth` schema, and the backup role could not read it. Only a restore test that runs the real `pg_dump` saw it.
+8. **EC2 had no capacity.** The same `t4g.small` was refused in `ap-south-1a` on two days running; the fix was another zone (ADR 0042).
+9. **The first deploy was refused at the AWS sign-in.** GitHub sends an immutable OIDC subject made of IDs, and the role expected names. Fixed in #47.
+10. **Stacked PRs after a squash merge.** They conflicted everywhere. Replaying only their own commits and recording the result as a merge avoided a force-push.
+
+## What was measured
+
+Every figure here comes from `INTERVIEW_LOG.md` (Numbers to remember), `PROGRESS.md`, an ADR or `git log`.
+
+| What | Value | Source |
+| --- | --- | --- |
+| Tests on `main`, 2026-11-29 | 2,854: 1,196 shared, 131 print, 673 web, 363 db, 491 api | Numbers table |
+| How the test count grew | 241 (P1.1), 272 (after the 11-10 scan), 1,082 (P1.3), 1,399 (Day 3), 1,576 and 1,610 (Day 4), 2,854 (Day 14) | session notes above |
+| Review findings before merge | 13 on P1.3; 39 across four PRs on Day 3; 32 across three PRs on Day 4 (first half); all fixed test-first | `PROGRESS.md`, Numbers table |
+| Decision records | 50 in all (16 at kickoff) | `docs/decisions/` |
+| Latency from India | Mumbai 0.05 to 0.07 s a round trip, Sydney 0.29 to 0.32 s | ADR 0033 |
+| Live demo | page in about 0.12 s from India; live again 73 s after a start on a new IP | Stage 5 |
+| Scan to item on screen | 4 to 8 ms, with 5,057 items, in a local Chrome check (not a real scanner, not the cloud server) | `PROGRESS.md`, session 31 |
+| Password hash | Argon2id, about 30 ms and 19 MiB per hash | ADR 0035 |
+| First backup and restore drill | 87 KB, 18 tables, every row count matched | session 28 |
+| Hosting cost in Mumbai | $0.0372 per running hour plus $4.44 a month for disks; about $6.70 a month at about 60 hours, about $31.60 at 24/7 | ADR 0033 |
+| Server memory with the whole stack running | 773 MB used of 1.8 GB | Stage 5 part 3 |
+| Deploy script checks | 41, with fake `aws` and `curl`, in CI | Day 4 notes above |
+| Migrations on `main` | 0001 to 0022 (0021 demo, 0022 dashboard layout) | `packages/db/migrations` |
+
+**Not measured yet:** the migrations 0013 to 0022 on RDS (the live run has not happened); a real barcode scanner; two counters at once in a browser; a live permission change; the Chrome check of #79 at 1024 px and in light mode. The bill-save time against the 1 second target is not recorded in the docs I read, so I do not give a number.
 
 ## Interview questions I can now answer
 
-- Q: Why is your server in Sydney when your users are in India?
+- Q: Why is your server in Mumbai, and why did you move from Sydney?
+  A: From 2026-11-12 to 11-17 it was going to be Sydney, because my first account's Free plan project was locked there. Sign-in to that account kept failing and nothing had been built in it, so I opened a new account before the first `apply`. The new one allows Mumbai on the Free plan: 0.05 to 0.07 s a round trip from India instead of 0.29 to 0.32 s, and a little cheaper. The billing screen still looks items up in a copy in the browser, because the 200 ms scan target leaves no room for a call per scan. (ADRs 0030, 0033, 0043; the next question is the older Sydney answer, kept for the story.)
+- Q: (Older answer, true on 2026-11-12) Why is your server in Sydney when your users are in India?
   A: My AWS Free plan project is locked to Sydney. Mumbai needs a paid plan and an irreversible "advanced features" switch, and my budget is zero. Measured, it adds about 0.2 s per round trip, so the billing screen looks items up in the browser instead of asking the server per scan; real shop data would need the Region reopened. (ADRs 0030, 0032)
 - Q: How do you stop the cloud costing you money?
   A: The Free plan can't charge my card; the risk is burning credits early. A budget that excludes credits alerts at $5, $10 and $15 a month and on forecast, the server and database run only during sessions and demos, and every resource's cost is stated before Terraform creates it. (ADR 0030)
@@ -183,3 +256,44 @@ In progress. The detailed diary is `INTERVIEW_LOG.md`.
   A: A fresh signup in the real app, then opening stock, removals down to the low badge, a removal past zero refused, Hindi and dark mode, and in the database the audit query (stock equals the sum of movements) and the entry log. That found a blank "By" column the tests had hidden.
 - Q: How does udhaar know which bills a payment cleared, without storing it?
   A: The ledger is append-only. A function reads a customer's entries in order and applies each payment to the oldest unpaid bill first; the overdue buckets, the reminders and the customer page all call that one function, so they can't disagree.
+- Q: Why did the counter freeze the bill after a lost answer?
+  A: A timeout does not mean failure: the first save may have committed. An idempotency key only protects identical retries, so an edited resend would be refused, or worse, sell the goods twice. The bill stays locked and only retries with the same key until a real answer comes back. (interview log, 2026-11-22)
+- Q: How do you number invoices with no gaps?
+  A: From a locked counter row per branch and financial year, not a database sequence (sequences skip numbers on rollback). The format is `label/26-27/42` because CGST Rule 46 allows 16 characters. (ADR 0047, `00` #61)
+- Q: Why was the portfolio cut made, and what did it protect?
+  A: At about two tasks a day instead of four, finishing everything meant 2026-12-05 to 12-08. The owner kept the date and the quality bar and moved the least valuable features to a backlog with their requirements intact. Tests, reviews and plan-before-code did not change. (ADR 0049, fast-track plan section 9)
+
+## What was deferred
+
+The owner's portfolio cut (2026-11-22, `docs/plans/2026-11-17-fast-track.md` section 9) came after Day 7. About 45% of the tasks were done, at about two tasks a day, not the four a day the plan had assumed. Tasks came out bigger than sized (billing took seven PRs), the usage limit cut the lanes, and sitting 3 had not happened yet, which blocked six tasks. Finishing everything would have ended around 2026-12-05 to 12-08, so the owner kept the date and the quality bar and moved the features that matter least for a portfolio to the backlog. Nothing was thrown away: their requirements stay DECIDED, their task texts stay in `PROGRESS.md` marked "Deferred", and `ideas-backlog.md` ("Deferred from v1") says how to bring each one back.
+
+Moved by the cut: P1.9 Excel import, P1.10 business-type stock features, P1.11 branch transfers and stock count, quotations, P2.2 supplier ledger, P2.6 entry-log viewer, P2.8 WhatsApp Cloud API, the chosen ideas (cash closing, then expense tracking) and DevOps stage 11. Two owner decisions came with it: WhatsApp in v1 is click-to-chat links the owner sends (ADR 0049), and switches for features that are not built show "Coming later" while the business's choice is kept.
+
+The cut did not remove the other open tasks below. They were planned for Days 9 to 13 and were not reached, so they go to the backlog now.
+
+## Going to the backlog
+
+Not built in v1. Each row says what it is and why it waits. Their task texts stay in `docs/PROGRESS.md`. The owner moved all ten to the "Deferred from v1" table of `docs/requirements/ideas-backlog.md` on 2026-11-29; the last column records that.
+
+| Item | What it is | Why it waits | In `ideas-backlog.md`? |
+| --- | --- | --- | --- |
+| P2.4 Salary and advances | Salary rules (monthly pay divided by the days in the month, daily wage, leave beyond quota counted as absent, overtime, bonus and fines, round-off line, locked finalized months) and one advance balance with a 50% recovery cap | The Day 9 lane for it was not reached. Attendance (P2.3) is built, so it is the next staff task. Needs tests for 28 to 31 day months, mid-month join and leave, and the cap | Added 2026-11-29 |
+| P1.16 Returns | Cancelling a bill, and credit notes, with a reason; a cancel of a bill that had udhaar or used an advance adds a reversing udhaar row | Not reached. Saved bills are append-only (ADR 0047), so a cancel is its own row; that is designed but not built | Added 2026-11-29 |
+| P2.5 Salary slips | A4 slip PDF, cash or UPI salary payments, part payment, a final settlement slip | Needs P2.4 first and the PDF path of P1.15 PR 2 | Added 2026-11-29 |
+| P1.17 GST summary export | The GST summary the owner gives the accountant, plus the purchase register sheet after P2.1 | Not reached. Quotations, its other half, are already in the backlog | Added 2026-11-29 |
+| P2.1 Purchase entries | Suppliers and stock coming in on a purchase bill | Not reached. Batch, expiry and IMEI fields wait for P1.10. P1.11 and P2.2 both need it. Stock can already be added with opening stock and adjustments | Added 2026-11-29 |
+| P1.15 PR 2 | The PDFs (A4 invoice, udhaar statement) from the worker's own image with headless Chromium (ADR 0014). Browser printing (PR 1, #84) works | Not started. The udhaar statement PDF and salary slips depend on it | Added 2026-11-29 |
+| DevOps stage 9, observability | Structured logs, metrics, dashboards, uptime checks, an alert on a failed backup | Not reached. The server runs only for sessions and demos, so a live dashboard would have little to watch. The messages-only log rule and the backup check already exist | Added 2026-11-29 |
+| DevOps stage 10, security review | Secrets, Trivy image scans, dependency audit, HTTPS, least privilege | Not reached. Parts of it already ran inside other tasks (the 2026-11-10 scan, the reviews, secret scanning, the `app_backup` role, OIDC with no stored key), but the formal review is still open | Added 2026-11-29 |
+| P2.10 Staff dashboard and branches view | A dashboard for staff and one combined view across branches | Not reached. The owner dashboard (#89) was built first, and branches already work screen by screen | Added 2026-11-29 |
+| P3.x AI assistant (P3.1 to P3.5) | Demo data with enough history, a read-only tools layer, chat with the Claude API, an eval set, guardrails and a monthly cost cap | Module 09 is finalized, but the owner's API key is still to do (PROGRESS), and the tools layer needs the data behind it to be finished first | Added 2026-11-29 |
+
+Also not built, and also not in `ideas-backlog.md`: P2.11 demo data v2 (purchases, staff, attendance and salary, which need P2.1 and P2.4), P3.1 demo data v3 (already counted in the row above), and the portfolio-polish task (README, architecture diagram, CI badge). The Phase 2 and Phase 3 journals do not exist yet.
+
+To bring one back, tell Claude "bring back P2.4" (or any row). Claude adds it to the schedule, updates the module's "v1 delivery" section and its Change log, and plans it like any task.
+
+## Looking back
+
+- **What worked:** the safety rules live in the database, not only in the code. The guard test that reads PostgreSQL's catalogue kept finding real gaps, in tenancy, in the entry log and in the backup. A fresh reader's review found real bugs in every large PR that CI had passed. Plan-then-code with the owner's answers written into the module files meant a decision was never made twice.
+- **What I would do differently:** size the plan to the real budget. The fast track assumed four tasks a day and got about two, so a scope cut was needed on Day 7. Commit the first working slice early, so a usage-limit stop costs little. Prove a Chrome run's own conditions before trusting it.
+- **What carries into the next phase:** the ledger pattern (append-only rows, one locked balance row, views derived on read), `moveStock` and `moveUdhaar` as the only writers, the guard test, and the habit of using the real app after the unit tests pass. The live run on RDS (migrations 0013 to 0022) comes first, then the backlog items above, starting with whichever the owner brings back.

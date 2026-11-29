@@ -2356,3 +2356,15 @@ Entry format:
 - **Why / what I learned:** `lg` means "1024 px and up", the smallest screen in that range is the one that matters. Measuring `scrollWidth > clientWidth` for every truncated element finds every cut text in one pass, which a screenshot can't.
 - **Say it in an interview:** "I measured every truncated element at the smallest counter width, found the dashboard was hiding the stock numbers, and gave the grid one more breakpoint."
 - **Follow-ups to expect:** why not make the widgets scroll? (a counter dashboard is glanced at; numbers must be visible without interaction).
+
+### 2026-11-29 — Six columns in 396 pixels `#frontend` `#css` `#bug`
+- **What happened:** on `/bill` at 1024 px, item names wrapped onto three lines and the table scrolled sideways. Tailwind's `lg` starts at 1024 px, so the table shared the row with a 20rem side panel and got about 396 px for six padded columns. The fix (#91) narrows the panel to 17rem below 1280 px, hides the `#` and discount columns there (the discount moves under the amount), stops numbers wrapping and clamps names to two lines with a `title`. Measured in a 1024 px frame: table 442 px, no sideways scroll, even with a ₹3,20,000.00 line.
+- **Why / what I learned:** a breakpoint's lower edge is where layouts break, so that is the width to check. Hiding a column is fine when its information moves somewhere visible, not when it disappears.
+- **Say it in an interview:** "At the narrowest counter width I moved the discount under the amount instead of losing it, and proved the fit by measuring scroll width."
+- **Follow-ups to expect:** why not a card layout? (the cashier scans fast and reads down columns; a table is the right shape).
+
+### 2026-11-29 — A five-day-old deploy blocked every later one `#devops` `#ci` `#gotcha`
+- **What happened:** the live run's deploy sat in `pending` with no approval to give. The deploy job has `concurrency: deploy-demo` with `cancel-in-progress: false`, and a run from 2026-11-24 was still `waiting` for the environment approval nobody gave, so it held the group: every newer run queued behind it and replaced the one before. Cancelling the stale run (not approving it, which would have deployed an old commit) let today's run reach its approval step.
+- **Why / what I learned:** a required-reviewer environment plus a non-cancelling concurrency group means one forgotten approval blocks deploys forever. `pending_deployments` was empty for the stuck run, which pointed at the queue, not the approval.
+- **Say it in an interview:** "A deploy queue held by an unapproved run from days earlier: I found it by listing the workflow's runs by status, and cancelled rather than approved it, so old code never went live."
+- **Follow-ups to expect:** how to stop it happening? (a timeout on the environment wait, or a scheduled job that cancels deploy runs waiting more than a day).

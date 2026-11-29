@@ -4,7 +4,7 @@ Done: 2026-11-01 to 2026-11-29 (the fast track ran 2026-11-17 to 11-29), 80 squa
 
 **In one line:** a shop can sign up, log in, add items and stock, sell at the counter with GST, print the bill, put it on udhaar and see who is late, with staff, branches, alerts and attendance around it. The database keeps each shop's data apart and keeps its history from being edited. Salary, returns, purchases, the AI assistant and two DevOps stages are not built. They are listed in "Going to the backlog" at the end of this file, with the reason each one waits.
 
-**Still open on 2026-11-29:** #86 (demo data) and #89 (owner dashboard) are merging 2026-11-29, so this file describes them but does not count them in the numbers below. The live run (migrations 0013 to 0022 on RDS for the first time) had not happened when this was written.
+**Closed on 2026-11-29:** #86 (demo data), #89 (owner dashboard) and #91 (the bill table at 1024 px) merged on the last day; the numbers below were counted before them. The live run (migrations 0013 to 0022 on RDS for the first time) ran the same day: see `PROGRESS.md`.
 
 ## What we built
 
@@ -68,9 +68,9 @@ Done: 2026-11-01 to 2026-11-29 (the fast track ran 2026-11-17 to 11-29), 80 squa
   - **P1.15 printing PR 1 (#84):** 80/58 mm receipts and A4 invoices from the browser, the Bills page and printing settings per computer. The PDFs (PR 2) were not built.
   - Chrome checks found three bugs the tests had missed (focus stuck on the print frame, From advance taking the whole bill, bucket amounts overflowing at 1024 px). 2,854 tests on `main`.
   - **Sitting 3 (#81):** Modules 04, 08 and 09 were finalized, so every module for v1 is decided.
-- **Merging 2026-11-29 (#86 and #89):** both were still open when this was written.
+- **Merged 2026-11-29 (#86, #89, #91):** the last day.
   - **P1.20 demo data (#86, ADR 0016 note):** a seeded kirana shop with items, bills and udhaar, and one-click demo logins for the owner and a cashier. A review found two problems, both fixed test-first: a visitor could rename the cashier login and break the button for everyone, and the seed now adds today's bills up to the real time, none before 08:00 India time.
-  - **P2.9 owner dashboard (#89):** half days count as Present and services stay out of gross profit (the owner's answers). It is built on #86 and had not run CI when this was written.
+  - **P2.9 owner dashboard (#89):** half days count as Present and services stay out of gross profit (the owner's answers). Replayed on `main` after #86's squash merge; its Chrome check found the widgets cut short at 1024 px, fixed before merge.
 
 ## Stack choices vs alternatives
 
@@ -188,7 +188,7 @@ Every figure here comes from `INTERVIEW_LOG.md` (Numbers to remember), `PROGRESS
 | Hosting cost in Mumbai | $0.0372 per running hour plus $4.44 a month for disks; about $6.70 a month at about 60 hours, about $31.60 at 24/7 | ADR 0033 |
 | Server memory with the whole stack running | 773 MB used of 1.8 GB | Stage 5 part 3 |
 | Deploy script checks | 41, with fake `aws` and `curl`, in CI | Day 4 notes above |
-| Migrations on `main` | 0001 to 0020 (#86 and #89 add 0021 and 0022) | `packages/db/migrations` |
+| Migrations on `main` | 0001 to 0022 (0021 demo, 0022 dashboard layout) | `packages/db/migrations` |
 
 **Not measured yet:** the migrations 0013 to 0022 on RDS (the live run has not happened); a real barcode scanner; two counters at once in a browser; a live permission change; the Chrome check of #79 at 1024 px and in light mode. The bill-save time against the 1 second target is not recorded in the docs I read, so I do not give a number.
 
@@ -273,20 +273,20 @@ The cut did not remove the other open tasks below. They were planned for Days 9 
 
 ## Going to the backlog
 
-Not built in v1. Each row says what it is and why it waits. Their task texts stay in `docs/PROGRESS.md`. The last column says whether the item is already listed in `docs/requirements/ideas-backlog.md` (checked 2026-11-29): none of these ten is listed there yet. That file's first table only holds ideas, and its second table ("Deferred from v1") only holds the portfolio cut.
+Not built in v1. Each row says what it is and why it waits. Their task texts stay in `docs/PROGRESS.md`. The owner moved all ten to the "Deferred from v1" table of `docs/requirements/ideas-backlog.md` on 2026-11-29; the last column records that.
 
 | Item | What it is | Why it waits | In `ideas-backlog.md`? |
 | --- | --- | --- | --- |
-| P2.4 Salary and advances | Salary rules (monthly pay divided by the days in the month, daily wage, leave beyond quota counted as absent, overtime, bonus and fines, round-off line, locked finalized months) and one advance balance with a 50% recovery cap | The Day 9 lane for it was not reached. Attendance (P2.3) is built, so it is the next staff task. Needs tests for 28 to 31 day months, mid-month join and leave, and the cap | Not listed |
-| P1.16 Returns | Cancelling a bill, and credit notes, with a reason; a cancel of a bill that had udhaar or used an advance adds a reversing udhaar row | Not reached. Saved bills are append-only (ADR 0047), so a cancel is its own row; that is designed but not built | Not listed |
-| P2.5 Salary slips | A4 slip PDF, cash or UPI salary payments, part payment, a final settlement slip | Needs P2.4 first and the PDF path of P1.15 PR 2 | Not listed |
-| P1.17 GST summary export | The GST summary the owner gives the accountant, plus the purchase register sheet after P2.1 | Not reached. Quotations, its other half, are already in the backlog | Not listed (only "Quotations (part of P1.17)") |
-| P2.1 Purchase entries | Suppliers and stock coming in on a purchase bill | Not reached. Batch, expiry and IMEI fields wait for P1.10. P1.11 and P2.2 both need it. Stock can already be added with opening stock and adjustments | Not listed, though other rows say "Needs first: P2.1" |
-| P1.15 PR 2 | The PDFs (A4 invoice, udhaar statement) from the worker's own image with headless Chromium (ADR 0014). Browser printing (PR 1, #84) works | Not started. The udhaar statement PDF and salary slips depend on it | Not listed |
-| DevOps stage 9, observability | Structured logs, metrics, dashboards, uptime checks, an alert on a failed backup | Not reached. The server runs only for sessions and demos, so a live dashboard would have little to watch. The messages-only log rule and the backup check already exist | Not listed (only stage 11) |
-| DevOps stage 10, security review | Secrets, Trivy image scans, dependency audit, HTTPS, least privilege | Not reached. Parts of it already ran inside other tasks (the 2026-11-10 scan, the reviews, secret scanning, the `app_backup` role, OIDC with no stored key), but the formal review is still open | Not listed (only stage 11) |
-| P2.10 Staff dashboard and branches view | A dashboard for staff and one combined view across branches | Not reached. The owner dashboard (#89) was built first, and branches already work screen by screen | Not listed |
-| P3.x AI assistant (P3.1 to P3.5) | Demo data with enough history, a read-only tools layer, chat with the Claude API, an eval set, guardrails and a monthly cost cap | Module 09 is finalized, but the owner's API key is still to do (PROGRESS), and the tools layer needs the data behind it to be finished first | Not listed (only "Voice input for the assistant") |
+| P2.4 Salary and advances | Salary rules (monthly pay divided by the days in the month, daily wage, leave beyond quota counted as absent, overtime, bonus and fines, round-off line, locked finalized months) and one advance balance with a 50% recovery cap | The Day 9 lane for it was not reached. Attendance (P2.3) is built, so it is the next staff task. Needs tests for 28 to 31 day months, mid-month join and leave, and the cap | Added 2026-11-29 |
+| P1.16 Returns | Cancelling a bill, and credit notes, with a reason; a cancel of a bill that had udhaar or used an advance adds a reversing udhaar row | Not reached. Saved bills are append-only (ADR 0047), so a cancel is its own row; that is designed but not built | Added 2026-11-29 |
+| P2.5 Salary slips | A4 slip PDF, cash or UPI salary payments, part payment, a final settlement slip | Needs P2.4 first and the PDF path of P1.15 PR 2 | Added 2026-11-29 |
+| P1.17 GST summary export | The GST summary the owner gives the accountant, plus the purchase register sheet after P2.1 | Not reached. Quotations, its other half, are already in the backlog | Added 2026-11-29 |
+| P2.1 Purchase entries | Suppliers and stock coming in on a purchase bill | Not reached. Batch, expiry and IMEI fields wait for P1.10. P1.11 and P2.2 both need it. Stock can already be added with opening stock and adjustments | Added 2026-11-29 |
+| P1.15 PR 2 | The PDFs (A4 invoice, udhaar statement) from the worker's own image with headless Chromium (ADR 0014). Browser printing (PR 1, #84) works | Not started. The udhaar statement PDF and salary slips depend on it | Added 2026-11-29 |
+| DevOps stage 9, observability | Structured logs, metrics, dashboards, uptime checks, an alert on a failed backup | Not reached. The server runs only for sessions and demos, so a live dashboard would have little to watch. The messages-only log rule and the backup check already exist | Added 2026-11-29 |
+| DevOps stage 10, security review | Secrets, Trivy image scans, dependency audit, HTTPS, least privilege | Not reached. Parts of it already ran inside other tasks (the 2026-11-10 scan, the reviews, secret scanning, the `app_backup` role, OIDC with no stored key), but the formal review is still open | Added 2026-11-29 |
+| P2.10 Staff dashboard and branches view | A dashboard for staff and one combined view across branches | Not reached. The owner dashboard (#89) was built first, and branches already work screen by screen | Added 2026-11-29 |
+| P3.x AI assistant (P3.1 to P3.5) | Demo data with enough history, a read-only tools layer, chat with the Claude API, an eval set, guardrails and a monthly cost cap | Module 09 is finalized, but the owner's API key is still to do (PROGRESS), and the tools layer needs the data behind it to be finished first | Added 2026-11-29 |
 
 Also not built, and also not in `ideas-backlog.md`: P2.11 demo data v2 (purchases, staff, attendance and salary, which need P2.1 and P2.4), P3.1 demo data v3 (already counted in the row above), and the portfolio-polish task (README, architecture diagram, CI badge). The Phase 2 and Phase 3 journals do not exist yet.
 

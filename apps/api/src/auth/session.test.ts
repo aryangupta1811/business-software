@@ -429,16 +429,17 @@ describe('logins and sessions', () => {
   });
 
   describe('rate limits (#41)', () => {
-    it('makes one login wait after 10 wrong passwords, even with the right one', async () => {
+    it('makes one login wait after 10 wrong passwords from one computer, even with the right one', async () => {
       await signUp('limited@example.com');
+      const guesser = browser();
       for (let i = 0; i < 10; i += 1) {
-        const wrong = await browser().call('POST', '/login', {
+        const wrong = await guesser.call('POST', '/login', {
           email: 'limited@example.com',
           password: `wrong ${String(i)}`,
         });
         expect(wrong.status).toBe(401);
       }
-      const refused = await browser().call('POST', '/login', {
+      const refused = await guesser.call('POST', '/login', {
         email: 'limited@example.com',
         password: PASSWORD,
       });
@@ -446,8 +447,15 @@ describe('logins and sessions', () => {
         status: 429,
         body: { code: 'too_many_attempts', retryAt: expect.any(String) as unknown },
       });
+      // Owner, 2026-12-24: someone who knows the email can't lock the owner out of their own
+      // counter. Another computer still gets in.
+      const counter = await browser().call('POST', '/login', {
+        email: 'limited@example.com',
+        password: PASSWORD,
+      });
+      expect(counter.status).toBe(200);
       clock.advance(15 * MINUTE);
-      const later = await browser().call('POST', '/login', {
+      const later = await guesser.call('POST', '/login', {
         email: 'limited@example.com',
         password: PASSWORD,
       });
@@ -475,9 +483,10 @@ describe('logins and sessions', () => {
     // Each try is counted before its password is checked, so a burst can't slip past (#41).
     it('lets 10 of 22 simultaneous guesses at one login be checked', async () => {
       await signUp('burst@example.com');
+      const guesser = browser();
       const answers = await Promise.all(
         Array.from({ length: 22 }, (_, i) =>
-          browser().call('POST', '/login', {
+          guesser.call('POST', '/login', {
             email: 'burst@example.com',
             password: `wrong ${String(i)}`,
           }),

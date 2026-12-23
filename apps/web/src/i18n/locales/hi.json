@@ -972,6 +972,10 @@
       "amount": "रकम"
     },
     "quantityOf": "{{name}} की मात्रा",
+    "quantityLess": "{{name}} एक कम",
+    "quantityMore": "{{name}} एक और",
+    "quantityChange": "{{name}} की मात्रा बदलें: {{quantity}}",
+    "quantityChangeHint": "मात्रा लिखने के लिए क्लिक करें (F4)",
     "onlyInStock": "स्टॉक में सिर्फ़ {{quantity}}",
     "priceChanged": "दाम बदल गया",
     "problems": {
@@ -982,6 +986,7 @@
       "unknownCode": "कोड {{code}} का कोई आइटम नहीं है",
       "archived": "{{name}} आर्काइव है। बेचने के लिए आइटम पेज पर उसे वापस लाएँ।",
       "noGst": "पहले {{name}} की GST दर और HSN भरें।",
+      "discountOverLine": "{{name}} पर ₹ छूट लाइन से ज़्यादा हो जाएगी। पहले छूट कम करें (F6)।",
       "wholeUnits": "{{name}} सिर्फ़ पूरी इकाइयों में बिकता है।",
       "badQuantity": "शून्य से ज़्यादा मात्रा लिखें।",
       "discardFailed": "बिल साफ़ नहीं हो सका: कनेक्शन नहीं है। फिर से कोशिश करें।",

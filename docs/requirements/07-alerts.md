@@ -38,7 +38,7 @@
 9. **Daily summary to the owner:** sent at 21:30 IST by default (owner-settable). It covers everything since the last summary. Contents: sales total and bill count, split by payment mode (`02` #10), udhaar collected, items low or out of stock, batches expiring soon, entry-log flags, who was absent, and overdue udhaar by bucket (`03` #12). In the app it shows per branch with a total; on WhatsApp it carries fixed counts and totals plus "open the app for details".
 10. **Once a day, even when the server was off:** at most one summary per business per day, recorded so a restart never sends a second copy. When the worker starts, it sends only the latest missed summary, marked "late"; older missed ones are skipped (the next summary still covers everything since the last one sent).
 11. **Quiet hours:** no WhatsApp messages from 22:00 to 08:00 IST by default (owner can change both times). Automatic messages created then wait in the outbox until 08:00. A message a person chooses to send now (a bill, a statement, reminders just approved) goes at once. In-app alerts are not affected.
-12. **Language:** messages in the owner's chosen language (English, Hindi or Hinglish). Each language is a separate template for Meta to approve, so English comes first and the others once approved. Hinglish is its own template name, filed under English.
+12. **Language:** messages in the owner's chosen language (English or Hindi). Each language is a separate template for Meta to approve, so English comes first and Hindi once approved.
 
 ## Build notes
 
@@ -71,3 +71,4 @@ None. To check in P2.8 (not owner decisions): the dashboard's temporary WhatsApp
 - 2026-11-22 — Owner: a dismissed low-stock alert shows again when the item runs out (#19). No decided point changed.
 - 2026-11-22 — Portfolio cut (owner): WhatsApp (#8–12), expiring soon, suspicious activity and supplier dues deferred with their tasks. No decided point changed.
 - 2026-11-24 — Sitting 3: added #20, the supplier payments due alert #1 was waiting for. No decided point changed.
+- 2026-12-23 — Owner (session 39, v1 review): **Hinglish removed.** #12 now says English or Hindi; the Hinglish template is dropped.

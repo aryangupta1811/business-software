@@ -43,7 +43,7 @@ Full detail is in `00-business-setup-users-roles.md`. Summary:
 - **Many businesses can sign up.** Each sees only its own data. One owner can run several branches.
 - **Where it's used:** a counter computer at the shop. **No phone use.**
 - **No super-admin panel** in v1.
-- **Languages:** English, Hindi and Hinglish (Hindi in English letters).
+- **Languages:** English and Hindi (Hinglish removed by the owner on 2026-12-23).
 - **Owner alerts:** sent on WhatsApp.
 - **v1 delivery (owner's portfolio cut, 2026-11-22):** some decided features are built after v1 and wait in `ideas-backlog.md` ("Deferred from v1"). In v1, owner alerts are in the app's bell, and WhatsApp sharing is click-to-chat links the owner sends (ADR 0049). Each module's "v1 delivery" section says what ships.
 
@@ -76,7 +76,7 @@ Full detail is in `00-business-setup-users-roles.md`. Summary:
 4. **Exact money.** All amounts are exact to the paisa, with GST rounding done the way the rules require.
 5. **Fast billing.** A normal bill should take seconds at the counter.
 6. **Security.** Passwords, owner auto-lock, owner password for permission changes.
-7. **English, Hindi and Hinglish** throughout the app (Hinglish added by the owner on 2026-10-30).
+7. **English and Hindi** throughout the app (Hinglish added on 2026-10-30 and removed on 2026-12-23, both by the owner).
 
 **Measurable targets** (added 2026-10-29):
 
@@ -147,3 +147,4 @@ Full detail is in `00-business-setup-users-roles.md`. Summary:
 - 2026-10-30 — Owner (session 6, P0.5): Hinglish added as a third interface language (scope and NFR 7).
 - 2026-11-17 — Owner (fast-track sitting 1, D3): question 3 now names the model and cap, Claude Sonnet 5.5 with $15 a month (ADR 0015 dated note).
 - 2026-11-22 — Owner (portfolio cut): v1 delivery note added under Scope decisions. No decided point changed.
+- 2026-12-23 — Owner (session 39, v1 review): **Hinglish removed.** Scope "Languages" and NFR 7 now say English and Hindi.

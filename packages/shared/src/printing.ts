@@ -9,7 +9,7 @@ import type { BillDocument } from './invoice.js';
 import type { Paise } from './money.js';
 
 /** `02` #17: the language a business's bills print in. The same codes as the app's languages. */
-export const BILL_LANGUAGES = ['en', 'hi', 'hi-Latn'] as const;
+export const BILL_LANGUAGES = ['en', 'hi'] as const;
 export type BillLanguage = (typeof BILL_LANGUAGES)[number];
 
 /** `02` #29: the receipt paper at one counter, in millimetres. */

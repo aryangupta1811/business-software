@@ -701,15 +701,6 @@ describe("a customer's page", () => {
     renderAt(`/customers/${SUNITA}`);
     expect(await screen.findByText('No such customer')).toBeInTheDocument();
   });
-
-  test('speaks Hinglish', async () => {
-    await changeLanguage('hi-Latn');
-    fakeApi(OWNER_SESSION, { [route]: { body: LEDGER } });
-    renderAt(`/customers/${SUNITA}`);
-    expect(await screen.findByRole('heading', { name: 'Sunita Devi' })).toBeInTheDocument();
-    expect(screen.getByText('Aapka baaki')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Bhugtaan darj karein/ })).toBeInTheDocument();
-  });
 });
 
 describe('the overview and the reminders (P1.19)', () => {
@@ -876,7 +867,7 @@ describe('the overview and the reminders (P1.19)', () => {
     expect(await screen.findByTestId('overdue-total')).toBeInTheDocument();
   });
 
-  test('speaks Hindi and Hinglish', async () => {
+  test('speaks Hindi', async () => {
     await changeLanguage('hi');
     fakeApi(OWNER_SESSION, PAGE);
     renderAt('/customers');

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
-// English shows day first ("19 Nov"), as the shop writes it; Hinglish is English letters.
-const LOCALES: Record<string, string> = { en: 'en-IN', hi: 'hi-IN', 'hi-Latn': 'en-IN' };
+// English shows day first ("19 Nov"), as the shop writes it.
+const LOCALES: Record<string, string> = { en: 'en-IN', hi: 'hi-IN' };
 
 export interface DateWords {
   /** "19 Nov 2026" for `2026-11-19`. */

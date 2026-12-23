@@ -98,10 +98,16 @@ describe('the settings and the query, pinned', () => {
     expect(FOOTER_NOTE_MAX_LENGTH).toBe(200);
   });
 
-  it.each(['en', 'hi', 'hi-Latn'])('takes the bill language %s', (billLanguage) => {
+  it.each(['en', 'hi'])('takes the bill language %s', (billLanguage) => {
     expect(settingsPrintingSchema.parse({ billLanguage, footerNote: null }).billLanguage).toBe(
       billLanguage,
     );
+  });
+
+  it('refuses Hinglish, removed by the owner on 2026-12-23', () => {
+    expect(
+      settingsPrintingSchema.safeParse({ billLanguage: 'hi-Latn', footerNote: null }).success,
+    ).toBe(false);
   });
 
   it('takes a range of a single day', () => {

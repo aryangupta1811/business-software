@@ -23,8 +23,15 @@ import {
   type Database,
   type Transaction,
 } from '@business-software/db';
-import type { BranchInput, BranchRef, BranchView } from '@business-software/shared';
+import {
+  businessDate,
+  financialYear,
+  type BranchInput,
+  type BranchRef,
+  type BranchView,
+} from '@business-software/shared';
 import { CLOCK, type Clock } from '../auth/clock.js';
+import { refuseLabelTakenThisYear } from '../bills/invoice-labels.js';
 import { SESSION_SERVICE, type SessionService } from '../auth/session.service.js';
 import { DATABASE } from '../database.module.js';
 import { refuseDemoFor } from '../demo/demo-rules.js';
@@ -87,6 +94,7 @@ export class BranchesService {
     return inBusiness(this.database, caller, async (tx) => {
       await this.refuseGstinOutsideBusiness(tx, input);
       await this.refuseInvoicePrefix(tx, input.code);
+      await refuseLabelTakenThisYear(tx, input.code, this.year(), null);
       const [created] = await tx
         .insert(branches)
         .values({ businessId: caller.businessId, ...fieldsOf(input) })
@@ -110,6 +118,9 @@ export class BranchesService {
       const current = await this.lock(tx, id);
       await this.refuseGstinOutsideBusiness(tx, input);
       await this.refuseInvoicePrefix(tx, input.code);
+      if (input.code !== current.code) {
+        await refuseLabelTakenThisYear(tx, input.code, this.year(), id);
+      }
       const changed = changes(fieldsOf(current), fieldsOf(input));
       if (changed === null) return this.viewIn(tx, id);
       await tx
@@ -201,6 +212,11 @@ export class BranchesService {
   // ---------------------------------------------------------------------------------------
 
   /** The branch of this business, locked for a change; else 404. */
+  /** The financial year bills are being numbered in now. */
+  private year(): string {
+    return financialYear(businessDate(this.clock.now()));
+  }
+
   private async lock(tx: Transaction, id: string) {
     const [row] = await tx.select().from(branches).where(eq(branches.id, id)).for('update');
     if (row === undefined) throw new NotFoundException({ code: 'not_found' });

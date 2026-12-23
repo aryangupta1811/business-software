@@ -290,7 +290,8 @@
       },
       "invoicePrefix": {
         "invalid": "Use 1 to 4 capital letters or digits",
-        "branch_code": "A branch already uses this as its code. Choose another prefix."
+        "branch_code": "A branch already uses this as its code. Choose another prefix.",
+        "used_this_year": "Another branch's invoice numbers start with this this year. Choose another prefix."
       },
       "joiningDate": {
         "required": "Choose the joining date",
@@ -1189,6 +1190,7 @@
         "place_of_supply": "A business customer's bill is supplied in their state or at the counter. Change where it is sent (F3).",
         "held_bill_invalid": "The held bill this one came from isn't valid any more. Save again to go on without it.",
         "bill_not_priceable": "This bill can't be worked out as it stands. Check its discounts and the place of supply.",
+        "invoice_number_taken": "This bill's invoice number is already used. Nothing was saved. Ask the owner to check the branch codes in Settings.",
         "invalid_quantity": "A quantity on this bill doesn't fit its unit, like half a piece. Fix the quantity.",
         "payments_mismatch": "The payments don't match the total. Take payment again (F10).",
         "key_reused": "This bill was already saved with different contents, probably before the connection dropped. Start a new bill (Alt+N) and ask the owner to check.",
@@ -1468,6 +1470,7 @@
       "codeInvalid": "Use 1 to 4 capital letters or digits",
       "codeTaken": "Another branch already uses this code",
       "codePrefix": "This code is your invoice prefix. Use another code, or change the prefix in Settings.",
+      "codeUsedThisYear": "Another branch's invoice numbers start with this code this year. Choose another code.",
       "gstinHint": "A branch in another state needs its own GSTIN.",
       "add": "Add branch",
       "save": "Save"

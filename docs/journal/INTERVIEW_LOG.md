@@ -46,8 +46,8 @@ Update this as the project grows.
 | Modules | 10 (00–09) | `docs/requirements/` |
 | ADRs | 50 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 3,007 on `main` (2026-11-29, after #91): 1,219 shared, 131 print, 700 web, 370 db, 587 api | `pnpm test` |
-| Interface languages | 3: English, Hindi, Hinglish (`en`, `hi`, `hi-Latn`) | Module 00 #25, ADR 0023 |
+| Automated tests | 3,024 on `main` (2026-12-24, after #104): 1,225 shared, 127 print, 710 web, 371 db, 591 api | `pnpm test` |
+| Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
 | PostgreSQL version | 18, everywhere (newest RDS supports) | ADR 0005, `compose.yaml` |
@@ -67,7 +67,7 @@ Update this as the project grows.
 | Password hashing | Argon2id, 19 MiB, 2 passes, 1 lane (OWASP), ~30 ms and ~19 MiB per hash | ADR 0035 |
 | Recovery key | 160 random bits, 32 Crockford base32 characters, stored as SHA-256 | Module 00 #31 |
 | Backups | nightly at 22:45 IST (or at the next boot), kept 90 days + 30 days as old versions; can't be overwritten; under $0.10 a month | Stage 7, ADR 0037 |
-| Wrong-password limit | 10 per login per 15 minutes, 30 per computer; at most 2 Argon2 hashes at once | P1.4, ADR 0038 |
+| Wrong-password limit | 10 per login per computer per 15 minutes (per login alone until 2026-12-24), 30 per computer; owner-password checks 10 per person; at most 2 Argon2 hashes at once | P1.4, ADR 0038, `00` #41 |
 | Review findings before merge, Day 3 | 39 across 4 PRs (10 + 9 + 10 + 10), all fixed test-first; CI was green on every one | Fast track Day 3 |
 | Review findings before merge, Day 4 (first half) | 32 across 3 PRs (stage 6: 10 + 8 over two reviews; P1.4 PR 2: 10; P1.8 PR 1: 4); fixed test-first or answered with reasons | Fast track Day 4 |
 | Database timeouts | lock 3 s, statement 10 s, idle in transaction 15 s; a lock timeout answers `503` with `Retry-After: 1` | ADR 0041 |
@@ -75,7 +75,8 @@ Update this as the project grows.
 | Deploy role | 3 IAM resources (OIDC provider, role, policy), $0; one GitHub environment with a required reviewer and `main` only | Stage 6, ADR 0012 note |
 | First deploy and restore drill | 2026-11-21: release `794fd1f` live after the zone move and the OIDC fix; first backup 87 KB, drill OK on 18 tables (every row count matches); the first normal deploy (backup, deploy, live check) green the same hour | ADRs 0012, 0037, 0042 |
 | Demo shop | 43 days, about 1,535 bills, built through the API with a settable clock: 240 s on the laptop (with tests running beside it), about 5 minutes on the server against RDS | P1.20, ADR 0016 |
-| Migrations | 22 (0001–0022), all run on RDS on 2026-11-29 | `packages/db/migrations` |
+| Migrations | 23 (0001–0023); 0001–0022 run on RDS on 2026-11-29, 0023 with the next deploy | `packages/db/migrations` |
+| Pre-release audit | 3,075 bills recomputed (all exact), 31 tables with forced RLS, 60+ owner routes refused to staff; 10 findings, all fixed with tests (#100–#103) | Session 39 |
 | Fast track | 2026-11-17 to 11-29, 13 days, PRs #19 to #92, closed with the live run | `phase-1.md` |
 
 ---
@@ -245,6 +246,12 @@ Short answers; the Log entry has the full story.
   A: Renumbered the second one and rebuilt its Drizzle snapshot on top of the first one's (the `prevId` chain), then ran `drizzle-kit generate`: "No schema changes" proves the history matches the schema. Regenerating wasn't an option because the migration has hand-written `SECURITY DEFINER` functions.
 - Q: A deploy sat in "pending" with nothing to approve. What was it?
   A: The deploy job has a concurrency group that never cancels, and a run from five days earlier was still waiting for its approval, so it held the queue. I cancelled it rather than approving, because approving would have deployed old code.
+- Q: Why count failed logins per login *and* IP, not per login?
+  A: Per login alone, anyone who knows the owner's email can lock the owner out on purpose, again and again. Per login and IP stops that, and a separate per-IP limit (30 per 15 minutes) still caps a guesser on any one address.
+- Q: You merged six stacked PRs with squash merges. How did you know nothing was lost or doubled?
+  A: After merging `main` into each next branch (no force-push), I compared its diff against `main` with the diff of its own original commits. Only when they were identical did I push, wait for green CI, and merge.
+- Q: Your GST engine throws. How does that not crash the UI?
+  A: The user-facing failures are a typed `BillError` with a code and line. The screen catches it and shows a message with Pay disabled; the API maps it to 422. Real bugs still throw and surface as 500s.
 
 ---
 
@@ -255,6 +262,8 @@ Terms I learned on this project, in one line each.
 | Term | Meaning |
 | --- | --- |
 | Reflog | Git's local record of where each branch and HEAD pointed; how a deleted branch or a reset commit is found again (kept about 90 days) |
+| Stacked PRs | Pull requests built on top of each other, each targeting the one below; squash merges make git see their shared commits as new, so each needs `main` merged in |
+| Errors as values | Returning a failure as data (`{ bill, problem }`) instead of throwing, so render code can show it rather than crash |
 | Stacked PR | A pull request built on another open one; after the first is squash-merged, replay only the second's own commits on `main` |
 | Gapless numbering | Numbers with no holes even when saves fail: a locked counter row in the same transaction, instead of a database sequence (which never gives a number back) |
 | ACID | Transactions are Atomic (all or nothing), Consistent, Isolated (don't see each other's half-work), Durable (survive crashes) |
@@ -2447,3 +2456,15 @@ Entry format:
 - **Why / what I learned:** rerun a failure in isolation before calling it a bug, and look for two sources of time in the test. Noted for a later fix: take both times from the same clock.
 - **Say it in an interview:** "I separate flaky from real by rerunning in isolation, then look for hidden shared state like two clocks."
 - **Follow-ups to expect:** how would you fix it? (stamp `updated_at` from the app's clock in the test, or compare with the database's own `now()`).
+
+### 2026-12-24 — Stacked PRs and squash merges `#git` `#process` `#gotcha`
+- **What happened:** six PRs were built on top of each other, each targeting the branch below it. After squash-merging the first, the next branch still held the original commits while `main` held one new squashed commit, so git saw the same lines changed twice and stopped on four files.
+- **Why / what I learned:** a squash rewrites the work into a new commit, so git can't tell it's the same change. The branch already had everything `main` had for those files, so I kept the branch's version, then proved it: the diff against `main` had to equal the PR's own original commits exactly before I pushed. No force-push, no history rewrite.
+- **Say it in an interview:** "Squash merges break stacked branches. I merged `main` in, resolved toward the branch, and verified mechanically that each PR's diff was exactly its own change before merging."
+- **Follow-ups to expect:** how to avoid it? (merge stacked PRs with a merge commit, use a tool like `git rebase --onto`, or keep PRs independent).
+
+### 2026-12-24 — Check before you call it a bug `#debugging` `#gotcha`
+- **What happened:** after reseeding the demo at 00:38, "Today" was empty and I told the owner the seed probably used UTC. On reading the code, it used Indian time correctly; by the owner's own rule (2026-11-29) the shop has no "today" before 08:00.
+- **Why / what I learned:** a guess said confidently is a bug report someone may act on. Read the code and the decision records first; here the "fix" would have undone an owner decision.
+- **Say it in an interview:** "I reported a suspected timezone bug, then verified before fixing and found it was documented behaviour, so I corrected my report instead of changing the code."
+- **Follow-ups to expect:** how do you avoid timezone bugs generally? (one `businessDate()` helper with the offset, and tests that run near midnight).

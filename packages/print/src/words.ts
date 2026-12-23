@@ -1,5 +1,5 @@
 // An amount in words, the way an Indian invoice writes it (Indian numbering: thousand, lakh,
-// crore). English also serves Hinglish: the design allows the English words there.
+// crore), in English or Hindi.
 import type { BillLanguage, Paise } from '@business-software/shared';
 
 const EN_UNDER_TWENTY =

@@ -430,11 +430,9 @@ test('a login with only "See everyone\'s attendance" picks from the branch\'s pe
 
 // --- Languages --------------------------------------------------------------------------------
 
-test('the register speaks Hindi and Hinglish', async () => {
+test('the register speaks Hindi', async () => {
   openRegister();
   await changeLanguage('hi');
   expect(await screen.findByRole('heading', { level: 1, name: 'उपस्थिति' })).toBeInTheDocument();
-  await changeLanguage('hi-Latn');
-  expect(await screen.findByRole('heading', { level: 1, name: 'Hazri' })).toBeInTheDocument();
   await changeLanguage('en');
 });

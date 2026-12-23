@@ -1,14 +1,12 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from './locales/en.json';
-import hiLatn from './locales/hi-Latn.json';
 import hi from './locales/hi.json';
 
-/** BCP 47 codes. Hinglish is Hindi written in Latin letters: `hi-Latn`. */
+/** BCP 47 codes. Hinglish (`hi-Latn`) was removed on 2026-12-23 at the owner's request. */
 export const LANGUAGES = [
   { code: 'en', name: 'English' },
   { code: 'hi', name: 'हिन्दी' },
-  { code: 'hi-Latn', name: 'Hinglish' },
 ] as const;
 
 export type Language = (typeof LANGUAGES)[number]['code'];
@@ -46,12 +44,11 @@ void i18n.use(initReactI18next).init({
   resources: {
     en: { translation: en },
     hi: { translation: hi },
-    'hi-Latn': { translation: hiLatn },
   },
   lng: readSavedLanguage(),
   supportedLngs: LANGUAGES.map(({ code }) => code),
   fallbackLng: 'en',
-  // Without this, a missing hi-Latn string would fall back to hi (Devanagari) before en.
+  // Only the exact code: `hi-IN` from a browser must not load anything but what we list.
   load: 'currentOnly',
   // Resources are bundled, so start synchronously: the first render is already translated.
   initAsync: false,

@@ -359,7 +359,7 @@ describe('adding a customer', () => {
     expect(screen.queryByRole('button', { name: 'Add customer' })).not.toBeInTheDocument();
   });
 
-  test('the words are in Hindi and Hinglish too', async () => {
+  test('the words are in Hindi too', async () => {
     await changeLanguage('hi');
     const user = userEvent.setup();
     setup({}, { 'GET /api/customers?q=kaveri': { body: [] } });

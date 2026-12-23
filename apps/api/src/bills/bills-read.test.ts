@@ -256,11 +256,11 @@ describe('reading saved bills', () => {
       const before = (await call<BillDetailView>('GET', `/bills/${saved.id}`, owner)).body;
       expect(before).toMatchObject({ language: 'en', footerNote: null });
       await call('PUT', '/settings/printing', owner, {
-        billLanguage: 'hi-Latn',
+        billLanguage: 'hi',
         footerNote: 'Dhanyavaad',
       });
       expect((await call<BillDetailView>('GET', `/bills/${saved.id}`, owner)).body).toMatchObject({
-        language: 'hi-Latn',
+        language: 'hi',
         footerNote: 'Dhanyavaad',
       });
     });

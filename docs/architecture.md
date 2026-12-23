@@ -78,7 +78,7 @@ flowchart LR
 - One origin everywhere: the browser calls relative `/api` URLs. Vite's dev server proxies them in development; Caddy does it in Compose and on the server. So there's no CORS, no browser configuration and no `VITE_` variable [0011, 0023].
 - Caching: hashed `/assets/*` files for a year, `index.html` never, so a deploy shows on the next load. Unknown paths get `index.html` (the router decides); missing assets get a 404.
 - A strict Content-Security-Policy and other security headers on every response, errors included.
-- Languages: English, Hindi and Hinglish (`en`, `hi`, `hi-Latn`), chosen in the header and saved in the browser until logins exist (P1.4) [0023].
+- Languages: English and Hindi (`en`, `hi`), chosen in the header and saved in the browser [0023]. Hinglish (`hi-Latn`) was removed on 2026-12-23 (owner).
 - The top bar checks `/api/health/ready` every 30 s while the tab is visible, and shows connected, database down or server down [0001]. It waits up to 10 s, longer than the API's own 5 s wait for the database, so a database outage isn't mistaken for the server being down.
 - Look: design tokens are CSS variables in `src/styles.css` (light on `:root`, dark on `.dark`), mapped into Tailwind with `@theme inline`; Tailwind's default colours and text sizes are removed, so screens can only use tokens. A test checks every text and edge colour against WCAG contrast in both modes. IBM Plex (Latin + Devanagari) and Lucide icons are bundled [0025].
 - Layout: a sidebar (pages with their shortcut keys) and a top bar (the page's title from route `staticData`, connection, language, light/dark). Base components are shadcn/ui source in `src/components/ui/`, restyled. `/design` shows all of it, in the live app but not in the sidebar [0025].

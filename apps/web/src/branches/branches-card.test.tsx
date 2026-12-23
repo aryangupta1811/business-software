@@ -208,10 +208,8 @@ test('a wrong owner password in the archive dialog archives nothing', async () =
   expect((await card()).queryByRole('status')).toBeNull();
 });
 
-test('the branches card speaks Hindi and Hinglish', async () => {
+test('the branches card speaks Hindi', async () => {
   openBranches();
   await changeLanguage('hi');
   expect(await screen.findByRole('region', { name: 'ब्रांच' })).toBeInTheDocument();
-  await changeLanguage('hi-Latn');
-  expect(await screen.findByRole('region', { name: 'Branch' })).toBeInTheDocument();
 });

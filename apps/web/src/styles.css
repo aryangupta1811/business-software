@@ -105,8 +105,7 @@
 }
 
 /* Devanagari's marks above and below the line need more room. Every text-* class reads
-   its own line-height variable, so Hindi raises them all (src/theme/typography.test.ts).
-   Not :lang(hi), which also matches Hinglish (hi-Latn). */
+   its own line-height variable, so Hindi raises them all (src/theme/typography.test.ts). */
 html[lang='hi'] {
   --text-label--line-height: 1.6;
   --text-body--line-height: 1.6;

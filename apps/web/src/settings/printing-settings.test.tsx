@@ -87,7 +87,7 @@ test('sends an emptied note as none', async () => {
   const user = userEvent.setup();
   const api = openSettings({
     'GET /api/settings': {
-      body: { ...SETTINGS, printing: { billLanguage: 'hi-Latn', footerNote: 'Dhanyavaad' } },
+      body: { ...SETTINGS, printing: { billLanguage: 'hi', footerNote: 'Dhanyavaad' } },
     },
     'PUT /api/settings/printing': (body) => ({ body: { ...SETTINGS, printing: body } }),
   });
@@ -99,7 +99,7 @@ test('sends an emptied note as none', async () => {
     expect(api.sent('PUT', '/api/settings/printing')).toHaveLength(1);
   });
   expect(api.sent('PUT', '/api/settings/printing')[0]?.body).toEqual({
-    billLanguage: 'hi-Latn',
+    billLanguage: 'hi',
     footerNote: null,
   });
 });

@@ -371,12 +371,10 @@ test('a salary amount that is not above zero is refused before anything is sent'
 
 // --- Languages ----------------------------------------------------------------------------
 
-test('the staff form speaks Hindi and Hinglish', async () => {
+test('the staff form speaks Hindi', async () => {
   ownerWithStaff([]);
   await changeLanguage('hi');
   renderAt('/staff/new');
   expect(await screen.findByRole('checkbox', { name: 'लॉग इन कर सकते हैं' })).toBeInTheDocument();
-  await changeLanguage('hi-Latn');
-  expect(await screen.findByRole('checkbox', { name: 'Login kar sakte hain' })).toBeInTheDocument();
   await changeLanguage('en');
 });

@@ -102,7 +102,7 @@ Added 2026-11-19 from the P1.4 design answers (owner took every recommendation):
 
 ## Language & notifications
 
-25. The app runs in **English, Hindi and Hinglish** (Hindi words written in English letters, e.g. "Bill banao"), switchable at any time. Whether bills also print in Hindi is decided in Module 02.
+25. The app runs in **English and Hindi**, switchable at any time (Hinglish was removed by the owner on 2026-12-23). Whether bills also print in Hindi is decided in Module 02.
 26. Owner alerts are sent on **WhatsApp**. Details are decided in Module 07.
 
 ## v1 delivery (the owner's portfolio cut, 2026-11-22 (`docs/plans/2026-11-17-fast-track.md`, section 9))
@@ -132,3 +132,4 @@ None. The five raised while importing were answered on 2026-11-02 (see the Chang
 - 2026-11-22 — P1.6 design answers: the owner took all 7 recommendations in `docs/plans/2026-11-22-p1.6-branches-design.md` (section 9). Added #54–#60 under Branches (the computer decides the branch, choosing a new computer's branch, moving a computer, staff's extra branches, per-branch invoice series, archiving, one-branch businesses). No decided point changed.
 - 2026-11-22 — P1.14 design answers (`docs/plans/2026-11-22-p1.14-save-bill-design.md` §9). **#8 and #58 changed:** CGST Rule 46(b) caps an invoice number at 16 characters, and the old example `ABC/AND/2026-27/001` was 19. Owner chose option A: one label, the short year, the number (`ABC/26-27/42`; with 2+ branches the label is the branch code, `AND/26-27/42`). Added #61.
 - 2026-11-22 — Portfolio cut (owner): v1 delivery section added; #62 "Coming later" switches. No decided point changed.
+- 2026-12-23 — Owner (session 39, v1 review): **Hinglish removed.** #25 now says English and Hindi. A computer that had Hinglish saved starts in English.

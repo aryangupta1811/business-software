@@ -48,7 +48,7 @@
 14. **A saved bill is never edited and never deleted.** A mistake is fixed by cancelling the bill with a reason and billing again, or with a credit note.
 15. **Returns** go through credit notes.
 16. **Printing:** on the receipt printer and/or A4, and shared as a PDF on WhatsApp.
-17. **Bill language:** a per-business setting, English, Hindi or Hinglish. Item names print in Hindi where the item has a Hindi name. GSTIN, HSN and tax figures always appear as the law requires.
+17. **Bill language:** a per-business setting, English or Hindi. Item names print in Hindi where the item has a Hindi name. GSTIN, HSN and tax figures always appear as the law requires.
 18. **GST summary export** for the CA.
 
 ## Not in v1
@@ -97,3 +97,4 @@ None.
 - 2026-11-23 — P1.15 design answers (owner took every recommendation, `docs/plans/2026-11-23-p1.15-printing-design.md` §9): added #28–#34. They fill in #16 and #17; no earlier point changed.
 - 2026-11-24 — #30 and #31: the keys are `Alt+P` (receipt), `Alt+A` (A4) and `Alt+W` (Send on WhatsApp); the Bills page opens with `Alt+V` (owner). A plain `P` can't be a shortcut: ADR 0026 refuses letters because they would type into the search box.
 - 2026-11-24 — Sitting 3: #18's export gains a purchase register sheet (`04` #12). No earlier point changed.
+- 2026-12-23 — Owner (session 39, v1 review): **Hinglish removed.** #17 now offers English or Hindi. Migration 0023 moves any shop that printed in Hinglish to English; bills store no language, so old bills reprint in the shop's language.

@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
 import en from './locales/en.json';
-import hiLatn from './locales/hi-Latn.json';
 import hi from './locales/hi.json';
 
 const DEVANAGARI = /\p{Script=Devanagari}/u;
@@ -17,10 +16,7 @@ function leaves(tree: object, prefix = ''): [string, unknown][] {
 
 const keysOf = (tree: object) => leaves(tree).map(([key]) => key);
 
-describe.each([
-  ['hi', hi],
-  ['hi-Latn', hiLatn],
-])('%s', (_code, locale) => {
+describe.each([['hi', hi]])('%s', (_code, locale) => {
   test('has exactly the keys of English', () => {
     expect(keysOf(locale).sort()).toEqual(keysOf(en).sort());
   });
@@ -41,11 +37,5 @@ test('English has no empty values', () => {
 test('Hindi is written in Devanagari', () => {
   for (const [key, value] of leaves(hi)) {
     expect(DEVANAGARI.test(String(value)), key).toBe(true);
-  }
-});
-
-test('Hinglish is written in English letters only', () => {
-  for (const [key, value] of leaves(hiLatn)) {
-    expect(DEVANAGARI.test(String(value)), key).toBe(false);
   }
 });

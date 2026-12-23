@@ -105,6 +105,7 @@ export {
   discountShares,
   discountWithinLimit,
   holdBillSchema,
+  lineQuantityProblem,
   linePrice,
   MAX_BILL_PAISE,
   MONEY_PAYMENT_MODES,
@@ -164,8 +165,10 @@ export {
   type CustomerView,
 } from './customers.js';
 export {
+  BillError,
   calculateBill,
   type Bill,
+  type BillErrorCode,
   type BillInput,
   type BillLine,
   type BillLineInput,
@@ -269,6 +272,7 @@ export {
   type StateCode,
 } from './states.js';
 export {
+  MAX_THOUSANDTHS,
   barcode,
   barcodeSchema,
   categorySchema,

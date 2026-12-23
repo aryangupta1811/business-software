@@ -971,6 +971,13 @@
       "discount": "Disc.",
       "amount": "Amount"
     },
+    "priceProblems": {
+      "line_discount_too_big": "The ₹ discount on {{name}} is more than the line. Lower it (F6).",
+      "bill_discount_too_big": "The ₹ discount on the bill is more than the bill. Lower it (F7).",
+      "other_state": "Your shop's GST status doesn't allow selling to another state. Set the place of supply to your own state (F3).",
+      "too_large": "This bill is too large to work out. Check the quantities and prices.",
+      "cant_price": "This bill can't be worked out. Check its lines and discounts."
+    },
     "quantityOf": "Quantity of {{name}}",
     "quantityLess": "One less {{name}}",
     "quantityMore": "One more {{name}}",
@@ -987,6 +994,8 @@
       "archived": "{{name}} is archived. Restore it on the Items page to sell it.",
       "noGst": "Set the GST rate and HSN for {{name}} first.",
       "discountOverLine": "The ₹ discount on {{name}} would be more than the line. Lower the discount first (F6).",
+      "discountOverBill": "The ₹ discount on the bill would be more than the bill. Lower it first (F7).",
+      "tooMuch": "That's more than one bill can take. Check the quantity.",
       "wholeUnits": "{{name}} is sold in whole units only.",
       "badQuantity": "Type a quantity above zero.",
       "discardFailed": "The bill couldn't be cleared: no connection. Try again.",
@@ -1027,6 +1036,10 @@
       "invalid": {
         "percent": "Type a percent from 0 to 100, up to two decimals",
         "amount": "Type an amount in rupees"
+      },
+      "tooBig": {
+        "line": "That's more than the line's amount.",
+        "bill": "That's more than the bill's amount."
       },
       "hint": "Empty or 0 takes the discount away.",
       "apply": "Apply"
@@ -1135,6 +1148,7 @@
         "cgstSgst": "CGST + SGST",
         "igst": "IGST, supplied to {{state}}",
         "counter": "Delivered at the counter",
+        "ownStateOnly": "Under its GST status, this shop sells only within {{state}}.",
         "counterHint": "Goods handed over at the shop are taxed as CGST + SGST, not IGST.",
         "sentTo": "Sent to",
         "sentToHint": "Pick another state only if the goods are sent there. The bill then uses IGST.",
@@ -1174,6 +1188,7 @@
         "wholesale_off": "Wholesale prices are switched off in Settings. Switch the bill to retail (F8).",
         "place_of_supply": "A business customer's bill is supplied in their state or at the counter. Change where it is sent (F3).",
         "held_bill_invalid": "The held bill this one came from isn't valid any more. Save again to go on without it.",
+        "bill_not_priceable": "This bill can't be worked out as it stands. Check its discounts and the place of supply.",
         "invalid_quantity": "A quantity on this bill doesn't fit its unit, like half a piece. Fix the quantity.",
         "payments_mismatch": "The payments don't match the total. Take payment again (F10).",
         "key_reused": "This bill was already saved with different contents, probably before the connection dropped. Start a new bill (Alt+N) and ask the owner to check.",

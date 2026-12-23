@@ -46,16 +46,22 @@ export function approvalNeeded(
     supplierStateCode: context.branchStateCode,
     catalogue: copy.entries,
   });
-  if (discountWithinLimit(input, limit)) return null;
-  if (
-    approval !== null &&
-    approval.billKey === bill.billKey &&
-    Date.parse(approval.expiresAt) > now &&
-    discountWithinLimit(input, approval)
-  ) {
-    return null;
+  try {
+    if (discountWithinLimit(input, limit)) return null;
+    if (
+      approval !== null &&
+      approval.billKey === bill.billKey &&
+      Date.parse(approval.expiresAt) > now &&
+      discountWithinLimit(input, approval)
+    ) {
+      return null;
+    }
+    return discountShares(input);
+  } catch (error) {
+    // A bill the engine refuses can't be saved anyway, and the counter already says why.
+    if (error instanceof RangeError) return null;
+    throw error;
   }
-  return discountShares(input);
 }
 
 const PERCENT = /^\s*(\d{1,3})(?:\.(\d{1,2}))?\s*%?\s*$/;

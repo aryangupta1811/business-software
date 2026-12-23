@@ -210,6 +210,63 @@ describe('the billing counter', () => {
     expect(rows()[0]).toHaveTextContent('2 piece');
   });
 
+  test('a ₹ discount bigger than the line or the bill is refused in the dialog, not crashed on', async () => {
+    const user = userEvent.setup();
+    counter();
+    await user.type(await search(), '8901234567890{Enter}');
+    await user.keyboard('{F6}');
+    await user.click(await screen.findByRole('radio', { name: 'Rupees (₹)' }));
+    await user.type(screen.getByRole('textbox', { name: 'Rupees off' }), '100{Enter}');
+    expect(screen.getByText("That's more than the line's amount.")).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(rows()[0]).not.toHaveTextContent('−');
+
+    await user.keyboard('{F7}');
+    await user.click(await screen.findByRole('radio', { name: 'Rupees (₹)' }));
+    await user.type(screen.getByRole('textbox', { name: 'Rupees off' }), '100{Enter}');
+    expect(screen.getByText("That's more than the bill's amount.")).toBeInTheDocument();
+    await user.clear(screen.getByRole('textbox', { name: 'Rupees off' }));
+    await user.type(screen.getByRole('textbox', { name: 'Rupees off' }), '8{Enter}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(total()).toHaveTextContent('20.00');
+  });
+
+  test('a bill the GST engine refuses shows why and can’t be paid; the page doesn’t fall over', async () => {
+    // A bill left open to another state, then the shop turned out to be a composition shop.
+    sessionStorage.setItem(
+      `bill:${OWNER_SESSION.user.id}`,
+      JSON.stringify({
+        billKey: '00000000-0000-4000-8000-0000000000e3',
+        priceList: 'retail',
+        customerId: null,
+        placeOfSupplyStateCode: '29',
+        lines: [
+          { itemId: salt.id, packId: null, quantityThousandths: 1_000, shownUnitPricePaise: 2_800 },
+        ],
+      }),
+    );
+    counter(OWNER_SESSION, {
+      'GET /api/billing/context': { body: { ...CONTEXT, scheme: 'composition' } },
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Your shop's GST status doesn't allow selling to another state",
+    );
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Pay/ })).toBeDisabled();
+  });
+
+  test('a quantity past what a bill can take is refused with its own reason', async () => {
+    const user = userEvent.setup();
+    counter();
+    await user.type(await search(), 'rice{Enter}');
+    const weight = screen.getByRole('textbox', { name: 'Quantity of Basmati rice' });
+    await user.clear(weight);
+    await user.type(weight, '9999999999{Enter}');
+    expect(
+      screen.getByText("That's more than one bill can take. Check the quantity."),
+    ).toBeInTheDocument();
+  });
+
   test('Ctrl+Delete removes the line even while its quantity box is open', async () => {
     const user = userEvent.setup();
     counter();

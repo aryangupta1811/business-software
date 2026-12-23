@@ -41,11 +41,13 @@ import {
 } from '@business-software/db';
 import {
   businessDate,
+  BillError,
   calculateBill,
   cartToBillInput,
   creditLimitVerdict,
   discountShares,
   discountWithinLimit,
+  lineQuantityProblem,
   documentFor,
   effectiveDiscountLimit,
   financialYear,
@@ -92,6 +94,29 @@ function stockAnswer(error: StockRuleError): HttpException | StockRuleError {
       });
     default:
       return error;
+  }
+}
+
+/**
+ * The engine's sums, or `422 bill_not_priceable` for a bill a person could ask for but the law or
+ * the arithmetic refuses: a ₹ discount bigger than its line or the bill, a composition or
+ * unregistered shop selling to another state, a total too large to count. Any other RangeError
+ * is a bug and stays a 500.
+ */
+function priceOrRefuse(
+  input: Parameters<typeof calculateBill>[0],
+): ReturnType<typeof calculateBill> {
+  try {
+    return calculateBill(input);
+  } catch (error) {
+    if (error instanceof BillError) {
+      throw new UnprocessableEntityException({
+        code: 'bill_not_priceable',
+        reason: error.code,
+        line: error.line,
+      });
+    }
+    throw error;
   }
 }
 
@@ -211,6 +236,18 @@ export class BillsService {
     if (unavailable.length > 0) {
       throw new ConflictException({ code: 'items_unavailable', lines: unavailable });
     }
+    // Whole packs and pieces (`01`): the counter refuses half a bag, and so must the server.
+    for (const [index, line] of draft.lines.entries()) {
+      const reason = lineQuantityProblem(live(line.itemId), line.packId, line.quantityThousandths);
+      if (reason !== null) {
+        throw new UnprocessableEntityException({
+          code: 'invalid_quantity',
+          itemId: line.itemId,
+          line: index + 1,
+          reason,
+        });
+      }
+    }
 
     // 5. The server's own prices and sums; the cashier must have seen the same.
     const input = cartToBillInput(
@@ -224,7 +261,7 @@ export class BillsService {
       },
       { scheme, supplierStateCode: branch.stateCode, catalogue },
     );
-    const bill = calculateBill(input);
+    const bill = priceOrRefuse(input);
     const changed = input.lines.flatMap((line, index) =>
       line.unitPricePaise === draft.lines[index]?.shownUnitPricePaise
         ? []

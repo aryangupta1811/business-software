@@ -112,11 +112,15 @@ export class BillingService {
     const since = query.since === undefined ? null : new Date(query.since);
     const changed = since === null ? undefined : sql`${items.updatedAt} >= ${since}`;
     return inBusiness(this.database, caller, async (tx) => {
-      const [rows, packs, codes] = await Promise.all([
-        tx.select().from(items).where(changed).orderBy(asc(items.name), asc(items.id)),
-        this.packs(tx, changed),
-        this.barcodes(tx, changed),
-      ]);
+      // One after another: a transaction is one connection, which runs one query at a time
+      // (pg warns about overlapping ones today and will refuse them in pg 9).
+      const rows = await tx
+        .select()
+        .from(items)
+        .where(changed)
+        .orderBy(asc(items.name), asc(items.id));
+      const packs = await this.packs(tx, changed);
+      const codes = await this.barcodes(tx, changed);
       const entries = rows.map((item): CatalogueEntry => {
         const barcodes = codes.get(item.id) ?? [];
         if (item.archivedAt !== null) {

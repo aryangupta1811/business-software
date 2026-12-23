@@ -52,6 +52,7 @@
 59. **Archiving a branch:** any branch except the head office (the first branch), once no active staff have it as their home branch. Its computers are logged out and forgotten, its stock and history stay readable, and it can be brought back. Never deleted.
 60. **A business with one branch** sees nothing about branches (no picker, no branch column, no code in invoice numbers) until it adds a second.
 61. **Invoice number format** (P1.14, owner 2026-11-22, option A): `label/yy-yy/number`, no zero padding, at most 16 characters (CGST Rule 46(b): letters, digits, `-` and `/`). With one branch the label is the business's invoice prefix (optional, up to 4 characters; without one: `26-27/42`); with 2+ branches it is the branch code, so a branch code used in numbers is 1 to 4 characters. A number is built when the bill is saved and never changes after.
+63. **A label is one branch's for the year** (owner, 2026-12-24, after the v1 audit): a branch code, or the one-branch prefix, that another branch already started invoice numbers with in this financial year is refused ("Another branch's invoice numbers start with this code this year"). Each branch counts its own series, so two branches sharing a label would hand out numbers already taken. Going back to a label the same branch used is fine.
 
 ## Users, roles & access
 
@@ -133,3 +134,4 @@ None. The five raised while importing were answered on 2026-11-02 (see the Chang
 - 2026-11-22 — P1.14 design answers (`docs/plans/2026-11-22-p1.14-save-bill-design.md` §9). **#8 and #58 changed:** CGST Rule 46(b) caps an invoice number at 16 characters, and the old example `ABC/AND/2026-27/001` was 19. Owner chose option A: one label, the short year, the number (`ABC/26-27/42`; with 2+ branches the label is the branch code, `AND/26-27/42`). Added #61.
 - 2026-11-22 — Portfolio cut (owner): v1 delivery section added; #62 "Coming later" switches. No decided point changed.
 - 2026-12-23 — Owner (session 39, v1 review): **Hinglish removed.** #25 now says English and Hindi. A computer that had Hinglish saved starts in English.
+- 2026-12-24 — Owner (session 39, v1 audit): added #63. The audit found that changing the prefix and then giving a new branch the old prefix as its code left that branch unable to save a second bill for the rest of the year. The owner chose to refuse such a label (rather than continue the numbering). No earlier point changed.

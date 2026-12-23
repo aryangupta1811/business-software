@@ -591,7 +591,10 @@ function InvoicesCard({
     (view) => {
       form.reset({ invoicePrefix: view.invoices.invoicePrefix ?? '' });
     },
-    { prefix_is_branch_code: { field: 'invoicePrefix', message: 'branch_code' } },
+    {
+      prefix_is_branch_code: { field: 'invoicePrefix', message: 'branch_code' },
+      label_used_this_year: { field: 'invoicePrefix', message: 'used_this_year' },
+    },
   );
   const all = branches.data ?? [];
   const typed = useWatch({ control: form.control, name: 'invoicePrefix' });

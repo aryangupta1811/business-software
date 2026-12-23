@@ -19,6 +19,9 @@ const CONFLICTS: Record<string, string> = {
   // Shop holidays: one live holiday per branch (or for every branch) per date (P2.3).
   shop_holidays_live_all_unique: 'holiday_exists',
   shop_holidays_live_branch_unique: 'holiday_exists',
+  // A safety net: the branch and prefix guards keep two branches off one label in a year, so
+  // this answers 409 rather than 500 if a number is still taken (invoice-labels.ts).
+  bills_number_unique: 'invoice_number_taken',
 };
 
 /**

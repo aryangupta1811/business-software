@@ -1,6 +1,6 @@
 # Progress
 
-**Current focus:** the **fast track** (`docs/plans/2026-11-17-fast-track.md`), now with the owner's **portfolio cut** (2026-11-22, section 9 of that plan): finish **2026-11-29**, same checks, up to four tasks in parallel. **The fast track ended on 2026-11-29 and everything in it is closed** (session 36: #86, #89, #91, the live run, the Phase 1 journal, the backlog list). Deferred features wait in `docs/requirements/ideas-backlog.md` ("Deferred from v1") and can be brought back at any time. **Since then (session 37):** the README rewritten for the portfolio (#94: live demo, the five correctness problems, feature table, Mermaid architecture, stack with ADR links, badges).
+**Current focus:** the **fast track** (`docs/plans/2026-11-17-fast-track.md`), now with the owner's **portfolio cut** (2026-11-22, section 9 of that plan): finish **2026-11-29**, same checks, up to four tasks in parallel. **The fast track ended on 2026-11-29 and everything in it is closed** (session 36: #86, #89, #91, the live run, the Phase 1 journal, the backlog list). Deferred features wait in `docs/requirements/ideas-backlog.md` ("Deferred from v1") and can be brought back at any time. **Since then (session 37):** the README rewritten for the portfolio (#94: live demo, the five correctness problems, feature table, Mermaid architecture, stack with ADR links, badges). **Session 38 (2026-12-03):** v1 run locally for the owner's own review (demo shop reseeded); the owner will send the changes they want after reviewing it. No code changed.
 
 **Day 1 is done:**
 - the plan (#19);
@@ -131,9 +131,9 @@
 
 The live server runs `6101cad` (#91) with migrations to 0022 and the demo shop; EC2 and RDS are stopped.
 
-**Next step:** the README screenshots (needs Docker Desktop, the local stack and `pnpm seed:demo`), a LICENSE if the owner wants one, or the owner picks the next item from `ideas-backlog.md` ("Deferred from v1"). `docs/HANDOFF.md` has the details.
+**Next step:** the owner reviews v1 locally and lists the changes they want; plan those first. The README screenshots and a LICENSE are on hold (owner, 2026-12-03). `docs/HANDOFF.md` has the details.
 
-**Last updated:** 2026-11-29 (session 37)
+**Last updated:** 2026-12-03 (session 38)
 
 Each task below is sized for **one session** when worked alone. DevOps stages (from `docs/devops/DEVOPS_PLAN.md`) are woven in where they're first needed. Tasks for DRAFT modules are provisional: re-cut them after `/finalize-module NN`.
 

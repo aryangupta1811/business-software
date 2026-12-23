@@ -97,6 +97,11 @@ function counter(
 
 const search = () => screen.findByRole('combobox', { name: 'Search or scan' });
 const rows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1);
+/** The quantity a line shows: counted goods show the bare number, no "piece". */
+const quantityOf = (row: HTMLElement | undefined) => {
+  if (row === undefined) throw new Error('No such bill line');
+  return within(row).getByRole('button', { name: /^Change quantity of/ }).textContent;
+};
 const total = () => screen.getByRole('status', { name: 'Total' });
 
 describe('the billing counter', () => {
@@ -106,7 +111,7 @@ describe('the billing counter', () => {
     await user.type(await search(), '8901234567890{Enter}');
     await user.type(await search(), '3*8901234567890{Enter}');
     expect(rows()).toHaveLength(1);
-    expect(rows()[0]).toHaveTextContent('4 piece');
+    expect(quantityOf(rows()[0])).toBe('4');
     expect(rows()[0]).toHaveTextContent('Only 3 piece in stock');
 
     // A loose item asks for its weight at once; Enter goes back to the search box.
@@ -164,12 +169,12 @@ describe('the billing counter', () => {
     expect(less).toBeDisabled();
     await user.click(more);
     await user.click(more);
-    expect(rows()[0]).toHaveTextContent('3 piece');
+    expect(quantityOf(rows()[0])).toBe('3');
     expect(less).toBeEnabled();
     await user.click(less);
-    expect(rows()[0]).toHaveTextContent('2 piece');
+    expect(quantityOf(rows()[0])).toBe('2');
     await user.click(less);
-    expect(rows()[0]).toHaveTextContent('1 piece');
+    expect(quantityOf(rows()[0])).toBe('1');
     expect(less).toBeDisabled();
   });
 
@@ -180,7 +185,7 @@ describe('the billing counter', () => {
     await user.click(screen.getByRole('button', { name: 'One more Tata Salt 1 kg' }));
     expect(await search()).toHaveFocus();
     await user.keyboard('{Enter}');
-    expect(rows()[0]).toHaveTextContent('2 piece');
+    expect(quantityOf(rows()[0])).toBe('2');
   });
 
   test('− stops before a line is worth less than its ₹ discount', async () => {
@@ -192,10 +197,10 @@ describe('the billing counter', () => {
     await user.type(screen.getByRole('textbox', { name: 'Rupees off' }), '50{Enter}');
     const less = screen.getByRole('button', { name: 'One less Tata Salt 1 kg' });
     await user.click(less);
-    expect(rows()[0]).toHaveTextContent('2 piece');
+    expect(quantityOf(rows()[0])).toBe('2');
     // 1 × ₹28 is less than ₹50 off: refused, with the reason, and the page still works.
     await user.click(less);
-    expect(rows()[0]).toHaveTextContent('2 piece');
+    expect(quantityOf(rows()[0])).toBe('2');
     expect(
       screen.getByText(/The ₹ discount on Tata Salt 1 kg would be more than the line/),
     ).toBeInTheDocument();
@@ -207,7 +212,7 @@ describe('the billing counter', () => {
     // Refused: the box stays open with the reason; Esc leaves the line as it was.
     expect(box).toHaveFocus();
     await user.keyboard('{Escape}');
-    expect(rows()[0]).toHaveTextContent('2 piece');
+    expect(quantityOf(rows()[0])).toBe('2');
   });
 
   test('a ₹ discount bigger than the line or the bill is refused in the dialog, not crashed on', async () => {
@@ -287,16 +292,14 @@ describe('the billing counter', () => {
     await user.type(weight, '0');
     await user.click(screen.getByRole('button', { name: 'One more Tata Salt 1 kg' }));
     expect(screen.getByText('Type a quantity above zero.')).toBeInTheDocument();
-    expect(rows()[0]).toHaveTextContent('2 piece');
+    expect(quantityOf(rows()[0])).toBe('2');
   });
 
   test('a click on the quantity opens its box; clicking away saves and Esc does not', async () => {
     const user = userEvent.setup();
     counter();
     await user.type(await search(), '8901234567890{Enter}');
-    await user.click(
-      screen.getByRole('button', { name: 'Change quantity of Tata Salt 1 kg: 1 piece' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Change quantity of Tata Salt 1 kg: 1' }));
     const box = screen.getByRole('textbox', { name: 'Quantity of Tata Salt 1 kg' });
     expect(box).toHaveFocus();
     await user.clear(box);
@@ -304,14 +307,14 @@ describe('the billing counter', () => {
     // Clicking somewhere else keeps what was typed, and doesn't pull the focus back.
     await user.click(total());
     expect(await search()).not.toHaveFocus();
-    expect(rows()[0]).toHaveTextContent('5 piece');
+    expect(quantityOf(rows()[0])).toBe('5');
     expect(screen.queryByRole('textbox', { name: /Quantity of/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Change quantity of Tata Salt 1 kg/ }));
     const again = screen.getByRole('textbox', { name: 'Quantity of Tata Salt 1 kg' });
     await user.clear(again);
     await user.type(again, '9{Escape}');
-    expect(rows()[0]).toHaveTextContent('5 piece');
+    expect(quantityOf(rows()[0])).toBe('5');
     expect(await search()).toHaveFocus();
   });
 
@@ -325,7 +328,7 @@ describe('the billing counter', () => {
     await user.type(box, '1.5');
     await user.click(total());
     expect(screen.getByText('Tata Salt 1 kg is sold in whole units only.')).toBeInTheDocument();
-    expect(rows()[0]).toHaveTextContent('1 piece');
+    expect(quantityOf(rows()[0])).toBe('1');
     expect(screen.queryByRole('textbox', { name: /Quantity of/ })).not.toBeInTheDocument();
   });
 
@@ -397,7 +400,7 @@ describe('the billing counter', () => {
     document.body.innerHTML = '';
     counter();
     await screen.findByRole('table');
-    expect(rows()[0]).toHaveTextContent('2 piece');
+    expect(quantityOf(rows()[0])).toBe('2');
   });
 
   test("a cashier's discount above the limit asks the owner, and the OK clears it", async () => {
@@ -502,7 +505,7 @@ describe('the billing counter', () => {
     await user.keyboard('{Enter}');
     await screen.findByRole('table');
     // It was held at ₹26.00; the copy now says ₹28.00, so the line says so.
-    expect(rows()[0]).toHaveTextContent('2 piece');
+    expect(quantityOf(rows()[0])).toBe('2');
     expect(rows()[0]).toHaveTextContent('Price changed');
     expect(rows()[0]).toHaveTextContent('28.00');
   });
@@ -704,7 +707,7 @@ describe('saving the bill at the counter', () => {
     expect(await screen.findByRole('button', { name: /Saving/ })).toBeDisabled();
     // The bill can't change while it is on its way.
     await user.type(await search(), '8901234567890{Enter}');
-    expect(rows()[0]).toHaveTextContent('1 piece');
+    expect(quantityOf(rows()[0])).toBe('1');
     release();
     await screen.findByText('Bill saved, ABC/26-27/42');
     expect(api.sent('POST', '/api/bills')).toHaveLength(1);
@@ -736,7 +739,7 @@ describe('saving the bill at the counter', () => {
     // a changed bill under the same key would be refused, and a new key would sell it twice.
     await user.type(await search(), '8901234567890{Enter}');
     expect(rows()).toHaveLength(1);
-    expect(rows()[0]).toHaveTextContent('1 piece');
+    expect(quantityOf(rows()[0])).toBe('1');
     await user.keyboard('{Enter}');
     await screen.findByText('Bill saved, ABC/26-27/42');
     expect(keysSent(api)).toHaveLength(4);

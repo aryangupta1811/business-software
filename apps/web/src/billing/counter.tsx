@@ -1417,6 +1417,12 @@ function Lines({
                   : pack.unitCode === null
                     ? (pack.unitName ?? '')
                     : unitName(t, pack.unitCode);
+            // Counted goods show the bare number ("2", not "2 pieces"); kg, litres and packs keep
+            // their unit, where "0.5" alone would be unclear (owner, 2026-12-24).
+            const counted = (pack === undefined ? item?.stockUnit : pack.unitCode) === 'piece';
+            const quantityText = counted
+              ? formatQuantity(line.quantityThousandths)
+              : `${formatQuantity(line.quantityThousandths)} ${unit}`;
             const problem = lineProblem(line, copy, context.scheme);
             const available = short.get(line.itemId);
             const worked = priced?.lines[index];
@@ -1483,14 +1489,14 @@ function Lines({
                         }}
                         className="w-20 rounded-md border border-primary bg-background px-2 py-1 text-right"
                       />
-                      <span className="text-muted">{unit}</span>
+                      {!counted && <span className="text-muted">{unit}</span>}
                     </span>
                   ) : item === null ? (
-                    `${formatQuantity(line.quantityThousandths)} ${unit}`
+                    quantityText
                   ) : (
                     <QuantityControl
                       name={item.name}
-                      shown={`${formatQuantity(line.quantityThousandths)} ${unit}`}
+                      shown={quantityText}
                       // Weighed and measured goods are typed in, not stepped (design §3).
                       stepped={!isLoose(item, line.packId)}
                       atOne={line.quantityThousandths <= 1_000}

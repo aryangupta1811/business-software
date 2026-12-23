@@ -1,6 +1,6 @@
 # Progress
 
-**Current focus:** the **fast track** (`docs/plans/2026-11-17-fast-track.md`), now with the owner's **portfolio cut** (2026-11-22, section 9 of that plan): finish **2026-11-29**, same checks, up to four tasks in parallel. **The fast track ended on 2026-11-29 and everything in it is closed** (session 36: #86, #89, #91, the live run, the Phase 1 journal, the backlog list). Deferred features wait in `docs/requirements/ideas-backlog.md` ("Deferred from v1") and can be brought back at any time. **Since then (session 37):** the README rewritten for the portfolio (#94: live demo, the five correctness problems, feature table, Mermaid architecture, stack with ADR links, badges). **Session 38 (2026-12-03):** v1 run locally for the owner's own review (demo shop reseeded); the owner will send the changes they want after reviewing it. No code changed.
+**Current focus:** the **fast track** (`docs/plans/2026-11-17-fast-track.md`), now with the owner's **portfolio cut** (2026-11-22, section 9 of that plan): finish **2026-11-29**, same checks, up to four tasks in parallel. **The fast track ended on 2026-11-29 and everything in it is closed** (session 36: #86, #89, #91, the live run, the Phase 1 journal, the backlog list). Deferred features wait in `docs/requirements/ideas-backlog.md` ("Deferred from v1") and can be brought back at any time. **Since then (session 37):** the README rewritten for the portfolio (#94: live demo, the five correctness problems, feature table, Mermaid architecture, stack with ADR links, badges). **Session 38 (2026-12-03):** v1 run locally for the owner's own review (demo shop reseeded); the owner will send the changes they want after reviewing it. No code changed. **Session 39 (2026-12-23 to 24):** the owner's v1 review and a pre-release audit, eight PRs merged (#97 to #104): Hinglish removed, quantity controls on bill lines, the counter can't crash on a bill the GST engine refuses, invoice label clashes refused, login limits per computer, counted goods shown as a bare number.
 
 **Day 1 is done:**
 - the plan (#19);
@@ -131,9 +131,14 @@
 
 The live server runs `6101cad` (#91) with migrations to 0022 and the demo shop; EC2 and RDS are stopped.
 
-**Next step:** the owner reviews v1 locally and lists the changes they want; plan those first. The README screenshots and a LICENSE are on hold (owner, 2026-12-03). `docs/HANDOFF.md` has the details.
+**Session 39 (2026-12-23 to 24, the owner's v1 review):**
+- **Owner's changes:** Hinglish removed (#99, migration `0023` moves `hi-Latn` shops to English); − / + and click-to-type quantity on bill lines (#100); counted goods show "1", not "1 piece" (#104).
+- **Audit agent** (owner's request): end-to-end through the API as owner, cashier and a second shop; GST exact on all 3,075 bills, RLS forced on 31 tables. 10 findings, all fixed with tests: the counter crash and 500s (#101), invoice label clash (#102, `00` #63), login limits (#103, `00` #41), and regressions in #100.
+- #98 fixed the date-based seed test that turned CI red.
 
-**Last updated:** 2026-12-03 (session 38)
+**Next step:** approve the deploy for `5374612` (everything from session 39), then the owner's next round of review changes. Open: #96 (Dependabot), 3 Dependabot alerts on `main` (2 high). `docs/HANDOFF.md` has the details.
+
+**Last updated:** 2026-12-24 (session 39)
 
 Each task below is sized for **one session** when worked alone. DevOps stages (from `docs/devops/DEVOPS_PLAN.md`) are woven in where they're first needed. Tasks for DRAFT modules are provisional: re-cut them after `/finalize-module NN`.
 

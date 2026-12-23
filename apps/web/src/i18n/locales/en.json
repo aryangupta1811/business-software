@@ -972,6 +972,10 @@
       "amount": "Amount"
     },
     "quantityOf": "Quantity of {{name}}",
+    "quantityLess": "One less {{name}}",
+    "quantityMore": "One more {{name}}",
+    "quantityChange": "Change quantity of {{name}}: {{quantity}}",
+    "quantityChangeHint": "Click to type a quantity (F4)",
     "onlyInStock": "Only {{quantity}} in stock",
     "priceChanged": "Price changed",
     "problems": {

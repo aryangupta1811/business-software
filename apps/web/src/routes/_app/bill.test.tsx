@@ -155,6 +155,79 @@ describe('the billing counter', () => {
     expect(total()).toHaveTextContent(formatPaise(expected.grandTotalPaise));
   });
 
+  test('− and + change a counted line by one, never below one', async () => {
+    const user = userEvent.setup();
+    counter();
+    await user.type(await search(), '8901234567890{Enter}');
+    const less = screen.getByRole('button', { name: 'One less Tata Salt 1 kg' });
+    const more = screen.getByRole('button', { name: 'One more Tata Salt 1 kg' });
+    expect(less).toBeDisabled();
+    await user.click(more);
+    await user.click(more);
+    expect(rows()[0]).toHaveTextContent('3 piece');
+    expect(less).toBeEnabled();
+    await user.click(less);
+    expect(rows()[0]).toHaveTextContent('2 piece');
+    await user.click(less);
+    expect(rows()[0]).toHaveTextContent('1 piece');
+    expect(less).toBeDisabled();
+  });
+
+  test('a click on the quantity opens its box; clicking away saves and Esc does not', async () => {
+    const user = userEvent.setup();
+    counter();
+    await user.type(await search(), '8901234567890{Enter}');
+    await user.click(
+      screen.getByRole('button', { name: 'Change quantity of Tata Salt 1 kg: 1 piece' }),
+    );
+    const box = screen.getByRole('textbox', { name: 'Quantity of Tata Salt 1 kg' });
+    expect(box).toHaveFocus();
+    await user.clear(box);
+    await user.type(box, '5');
+    // Clicking somewhere else keeps what was typed, and doesn't pull the focus back.
+    await user.click(total());
+    expect(await search()).not.toHaveFocus();
+    expect(rows()[0]).toHaveTextContent('5 piece');
+    expect(screen.queryByRole('textbox', { name: /Quantity of/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Change quantity of Tata Salt 1 kg/ }));
+    const again = screen.getByRole('textbox', { name: 'Quantity of Tata Salt 1 kg' });
+    await user.clear(again);
+    await user.type(again, '9{Escape}');
+    expect(rows()[0]).toHaveTextContent('5 piece');
+    expect(await search()).toHaveFocus();
+  });
+
+  test('clicking away from a quantity that can’t be sold keeps the old one and says why', async () => {
+    const user = userEvent.setup();
+    counter();
+    await user.type(await search(), '8901234567890{Enter}');
+    await user.click(screen.getByRole('button', { name: /Change quantity of Tata Salt 1 kg/ }));
+    const box = screen.getByRole('textbox', { name: 'Quantity of Tata Salt 1 kg' });
+    await user.clear(box);
+    await user.type(box, '1.5');
+    await user.click(total());
+    expect(screen.getByText('Tata Salt 1 kg is sold in whole units only.')).toBeInTheDocument();
+    expect(rows()[0]).toHaveTextContent('1 piece');
+    expect(screen.queryByRole('textbox', { name: /Quantity of/ })).not.toBeInTheDocument();
+  });
+
+  test('a loose item is typed in, with its unit beside the box, and has no − or +', async () => {
+    const user = userEvent.setup();
+    counter();
+    await user.type(await search(), 'rice{Enter}');
+    const weight = screen.getByRole('textbox', { name: 'Quantity of Basmati rice' });
+    expect(weight.parentElement).toHaveTextContent('kg');
+    await user.clear(weight);
+    await user.type(weight, '2.25{Enter}');
+    expect(rows()[0]).toHaveTextContent('2.25 kg');
+    expect(screen.queryByRole('button', { name: /One (less|more) Basmati rice/ })).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: 'Change quantity of Basmati rice: 2.25 kg' }),
+    );
+    expect(screen.getByRole('textbox', { name: 'Quantity of Basmati rice' })).toHaveValue('2.25');
+  });
+
   test('says why a code adds nothing', async () => {
     const user = userEvent.setup();
     counter();

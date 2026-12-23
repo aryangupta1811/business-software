@@ -972,6 +972,10 @@
       "amount": "रकम"
     },
     "quantityOf": "{{name}} की मात्रा",
+    "quantityLess": "{{name}} एक कम",
+    "quantityMore": "{{name}} एक और",
+    "quantityChange": "{{name}} की मात्रा बदलें: {{quantity}}",
+    "quantityChangeHint": "मात्रा लिखने के लिए क्लिक करें (F4)",
     "onlyInStock": "स्टॉक में सिर्फ़ {{quantity}}",
     "priceChanged": "दाम बदल गया",
     "problems": {

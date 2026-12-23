@@ -14,7 +14,16 @@ import {
   type SavedBillView,
 } from '@business-software/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleCheck, FileText, MessageCircle, Printer, Search, ShieldAlert } from 'lucide-react';
+import {
+  CircleCheck,
+  FileText,
+  MessageCircle,
+  Minus,
+  Plus,
+  Printer,
+  Search,
+  ShieldAlert,
+} from 'lucide-react';
 import {
   useDeferredValue,
   useEffect,
@@ -329,13 +338,35 @@ export function Counter({
     }
   }, [editing?.index]); // eslint-disable-line react-hooks/exhaustive-deps -- only when it opens
 
-  function saveQuantity() {
-    if (editing === null || locked) return;
+  /** Opens a line's quantity box: a click on its quantity, or F4 on the selected line. */
+  function openQuantity(index: number) {
+    if (locked) return;
+    const line = bill.lines[index];
+    if (line === undefined) return;
+    setSelected(index);
+    setEditing({ index, typed: formatQuantity(line.quantityThousandths) });
+  }
+
+  /**
+   * Enter saves and goes back to the search box. Clicking away (`leaving`) saves too, but leaves
+   * the focus where the click put it; a quantity that can't be sold is then dropped, with a notice.
+   */
+  function saveQuantity(leaving = false) {
+    if (editing === null) return;
+    const close = leaving
+      ? () => {
+          setEditing(null);
+        }
+      : focusSearch;
+    if (locked) {
+      if (leaving) close();
+      return;
+    }
     const line = bill.lines[editing.index];
     const item = line === undefined ? undefined : copy.get(line.itemId);
     const quantity = parseQuantity(editing.typed);
     if (line === undefined || item === undefined || item.archived) {
-      focusSearch();
+      close();
       return;
     }
     if (quantity === null || quantityProblem(item, line.packId, quantity) !== null) {
@@ -344,6 +375,7 @@ export function Counter({
           ? { kind: 'wholeUnits', name: item.name }
           : { kind: 'badQuantity' },
       );
+      if (leaving) close();
       return;
     }
     setBill({
@@ -353,7 +385,25 @@ export function Counter({
       ),
     });
     setNotice(null);
-    focusSearch();
+    close();
+  }
+
+  /** The − and + beside a counted line: one whole unit (or pack) less or more, never below one. */
+  function stepQuantity(index: number, by: 1 | -1) {
+    if (locked) return;
+    const line = bill.lines[index];
+    const item = line === undefined ? undefined : copy.get(line.itemId);
+    if (line === undefined || item === undefined || item.archived) return;
+    const quantity = line.quantityThousandths + by * 1_000;
+    if (quantity < 1_000 || quantityProblem(item, line.packId, quantity) !== null) return;
+    setBill({
+      ...bill,
+      lines: bill.lines.map((current, at) =>
+        at === index ? { ...current, quantityThousandths: quantity } : current,
+      ),
+    });
+    setSelected(index);
+    setNotice(null);
   }
 
   function remove(index: number) {
@@ -673,11 +723,7 @@ export function Counter({
     description: 'shortcuts.billQuantity',
     group: 'general',
     action: () => {
-      if (locked) return;
-      const line = bill.lines[selected];
-      if (line !== undefined) {
-        setEditing({ index: selected, typed: formatQuantity(line.quantityThousandths) });
-      }
+      openQuantity(selected);
     },
   });
   useShortcut({
@@ -896,11 +942,14 @@ export function Counter({
           changed={changed}
           short={short}
           editing={editing}
+          locked={locked}
           quantityRef={quantityRef}
           onSelect={setSelected}
           onTyped={(typed) => {
             if (editing !== null) setEditing({ ...editing, typed });
           }}
+          onEditQuantity={openQuantity}
+          onStepQuantity={stepQuantity}
           onSaveQuantity={saveQuantity}
           onCancelQuantity={focusSearch}
         />
@@ -1228,9 +1277,12 @@ function Lines({
   changed,
   short,
   editing,
+  locked,
   quantityRef,
   onSelect,
   onTyped,
+  onEditQuantity,
+  onStepQuantity,
   onSaveQuantity,
   onCancelQuantity,
 }: {
@@ -1242,13 +1294,18 @@ function Lines({
   changed: ReadonlySet<number>;
   short: ReadonlyMap<string, number>;
   editing: { index: number; typed: string } | null;
+  locked: boolean;
   quantityRef: React.RefObject<HTMLInputElement | null>;
   onSelect: (index: number) => void;
   onTyped: (typed: string) => void;
-  onSaveQuantity: () => void;
+  onEditQuantity: (index: number) => void;
+  onStepQuantity: (index: number, by: 1 | -1) => void;
+  onSaveQuantity: (leaving?: boolean) => void;
   onCancelQuantity: () => void;
 }) {
   const { t } = useTranslation();
+  // Esc moves the focus to the search box, which blurs the box: that blur must not save.
+  const cancelling = useRef(false);
   if (bill.lines.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-border px-6 py-12 text-center text-muted">
@@ -1333,28 +1390,53 @@ function Lines({
                 </td>
                 <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap xl:px-3">
                   {editing?.index === index ? (
-                    <input
-                      ref={quantityRef}
-                      aria-label={t('billing.quantityOf', { name: entry?.name ?? '' })}
-                      inputMode="decimal"
-                      value={editing.typed}
-                      onChange={(event) => {
-                        onTyped(event.target.value);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                          event.preventDefault();
-                          onSaveQuantity();
-                        } else if (event.key === 'Escape') {
-                          event.preventDefault();
-                          onCancelQuantity();
-                        }
-                      }}
-                      onBlur={onCancelQuantity}
-                      className="w-24 rounded-md border border-primary bg-background px-2 py-1 text-right"
-                    />
-                  ) : (
+                    <span className="inline-flex items-center justify-end gap-1.5">
+                      <input
+                        ref={quantityRef}
+                        aria-label={t('billing.quantityOf', { name: entry?.name ?? '' })}
+                        inputMode="decimal"
+                        value={editing.typed}
+                        onChange={(event) => {
+                          onTyped(event.target.value);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault();
+                            onSaveQuantity();
+                          } else if (event.key === 'Escape') {
+                            event.preventDefault();
+                            cancelling.current = true;
+                            onCancelQuantity();
+                          }
+                        }}
+                        onBlur={() => {
+                          if (cancelling.current) {
+                            cancelling.current = false;
+                            return;
+                          }
+                          onSaveQuantity(true);
+                        }}
+                        className="w-20 rounded-md border border-primary bg-background px-2 py-1 text-right"
+                      />
+                      <span className="text-muted">{unit}</span>
+                    </span>
+                  ) : item === null ? (
                     `${formatQuantity(line.quantityThousandths)} ${unit}`
+                  ) : (
+                    <QuantityControl
+                      name={item.name}
+                      shown={`${formatQuantity(line.quantityThousandths)} ${unit}`}
+                      // Weighed and measured goods are typed in, not stepped (design §3).
+                      stepped={!isLoose(item, line.packId)}
+                      atOne={line.quantityThousandths <= 1_000}
+                      locked={locked}
+                      onEdit={() => {
+                        onEditQuantity(index);
+                      }}
+                      onStep={(by) => {
+                        onStepQuantity(index, by);
+                      }}
+                    />
                   )}
                 </td>
                 <td
@@ -1384,6 +1466,72 @@ function Lines({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/**
+ * A line's quantity as a button that opens its box, with − and + for counted goods. The row's
+ * own click (select the line) still runs, so the line being changed is the selected one.
+ */
+function QuantityControl({
+  name,
+  shown,
+  stepped,
+  atOne,
+  locked,
+  onEdit,
+  onStep,
+}: {
+  name: string;
+  shown: string;
+  stepped: boolean;
+  atOne: boolean;
+  locked: boolean;
+  onEdit: () => void;
+  onStep: (by: 1 | -1) => void;
+}) {
+  const { t } = useTranslation();
+  const step =
+    'inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40';
+  return (
+    <span className="inline-flex items-center justify-end gap-0.5">
+      {stepped && (
+        <button
+          type="button"
+          aria-label={t('billing.quantityLess', { name })}
+          disabled={locked || atOne}
+          onClick={() => {
+            onStep(-1);
+          }}
+          className={step}
+        >
+          <Minus aria-hidden className="size-4" />
+        </button>
+      )}
+      <button
+        type="button"
+        aria-label={t('billing.quantityChange', { name, quantity: shown })}
+        title={t('billing.quantityChangeHint')}
+        disabled={locked}
+        onClick={onEdit}
+        className="min-w-14 rounded-md border border-border bg-background px-2 py-1 text-right tabular-nums hover:border-primary disabled:opacity-50"
+      >
+        {shown}
+      </button>
+      {stepped && (
+        <button
+          type="button"
+          aria-label={t('billing.quantityMore', { name })}
+          disabled={locked}
+          onClick={() => {
+            onStep(1);
+          }}
+          className={step}
+        >
+          <Plus aria-hidden className="size-4" />
+        </button>
+      )}
+    </span>
   );
 }
 

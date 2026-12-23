@@ -97,6 +97,7 @@ const PLAIN = [
   'place_of_supply',
   'held_bill_invalid',
   'invalid_quantity',
+  'bill_not_priceable',
   'payments_mismatch',
   'key_reused',
   'udhaar_needs_customer',

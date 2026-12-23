@@ -63,12 +63,14 @@ function toBillCustomer(view: CustomerView): BillCustomer {
 
 /**
  * Where a customer's bill is supplied by default (design §7, question 9 A): a business customer
- * from another state gets IGST, so their state; everyone else, the shop's own state.
+ * from another state gets IGST, so their state; everyone else, the shop's own state. A
+ * composition or unregistered shop can't sell to another state at all (CGST Act s. 10(2)(c),
+ * s. 24(i)), so its bills are always in its own state.
  */
-function defaultPlaceOfSupply(customer: BillCustomer, branchStateCode: string): string {
-  return customer.gstin !== null && customer.stateCode !== null
+function defaultPlaceOfSupply(customer: BillCustomer, context: BillingContext): string {
+  return context.scheme === 'regular' && customer.gstin !== null && customer.stateCode !== null
     ? customer.stateCode
-    : branchStateCode;
+    : context.branchStateCode;
 }
 
 /** The state's name in the chosen language. */
@@ -215,10 +217,9 @@ function Body({
 }) {
   const { t } = useTranslation();
   const [adding, setAdding] = useState<string | null>(null);
-  const { branchStateCode } = context;
 
   function choose(picked: BillCustomer) {
-    onChange(picked, defaultPlaceOfSupply(picked, branchStateCode));
+    onChange(picked, defaultPlaceOfSupply(picked, context));
     onClose();
   }
 
@@ -475,7 +476,11 @@ function OnThisBill({
         </Button>
       </div>
 
-      {customer !== null && theirState !== null ? (
+      {context.scheme !== 'regular' ? (
+        <p className="text-label text-muted">
+          {t('billing.customer.tax.ownStateOnly', { state: stateName(branchStateCode) })}
+        </p>
+      ) : customer !== null && theirState !== null ? (
         <div className="flex items-start gap-3">
           <input
             id={switchId}

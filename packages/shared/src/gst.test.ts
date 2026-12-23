@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { calculateBill, type BillInput, type BillLineInput, type Discount } from './gst.js';
+import {
+  BillError,
+  calculateBill,
+  type BillInput,
+  type BillLineInput,
+  type Discount,
+} from './gst.js';
 
 /** A line of ₹100 tax-exclusive at 18%, quantity 1, unless overridden. */
 function line(overrides: Partial<BillLineInput> = {}): BillLineInput {
@@ -870,4 +876,48 @@ describe('calculateBill: invariants over generated carts', () => {
       }
     },
   );
+});
+
+describe('calculateBill: what a person can ask for but the engine refuses (BillError)', () => {
+  function refusal(input: BillInput): BillError {
+    try {
+      calculateBill(input);
+    } catch (error) {
+      if (error instanceof BillError) return error;
+      throw error;
+    }
+    throw new Error('Expected a BillError');
+  }
+
+  it('names the line whose ₹ discount is more than the line', () => {
+    const error = refusal(bill([line(), line({ discount: { kind: 'amount', paise: 10001 } })]));
+    expect(error).toBeInstanceOf(RangeError);
+    expect(error).toMatchObject({ code: 'line_discount_too_big', line: 2 });
+  });
+
+  it('says when a ₹ bill discount is more than the bill', () => {
+    const billDiscount = { kind: 'amount', paise: 11801 } as const;
+    expect(refusal(bill([line()], { billDiscount }))).toMatchObject({
+      code: 'bill_discount_too_big',
+      line: null,
+    });
+  });
+
+  it.each(['composition', 'unregistered'] as const)(
+    'says a %s business can’t sell to another state',
+    (scheme) => {
+      expect(refusal(bill([line()], { scheme, ...INTER_STATE })).code).toBe('other_state');
+    },
+  );
+
+  it('says when a total is too large to count', () => {
+    const big = line({ unitPricePaise: 2 ** 52, rateBasisPoints: 0 });
+    expect(refusal(bill([big, big, big])).code).toBe('too_large');
+  });
+
+  it('keeps a plain RangeError for a caller’s bug, such as an unknown scheme', () => {
+    const input = { ...bill([line()]), scheme: 'exempt' } as unknown as BillInput;
+    expect(() => calculateBill(input)).toThrow(RangeError);
+    expect(() => calculateBill(input)).not.toThrow(BillError);
+  });
 });

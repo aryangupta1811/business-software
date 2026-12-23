@@ -98,15 +98,34 @@ type Notice =
   | { kind: 'noGst'; name: string }
   | { kind: 'wholeUnits'; name: string }
   | { kind: 'discountOverLine'; name: string }
+  | { kind: 'discountOverBill' }
+  | { kind: 'tooMuch' }
   | { kind: 'badQuantity' }
   | { kind: 'discardFailed' }
   | { kind: 'holdFailed' }
   | { kind: 'heldGone' };
 
+/** What the counter says about a quantity it refuses. */
+function quantityNotice(
+  problem: 'invalid' | 'whole_units_only' | 'too_much',
+  name: string,
+): Notice {
+  if (problem === 'whole_units_only') return { kind: 'wholeUnits', name };
+  return problem === 'too_much' ? { kind: 'tooMuch' } : { kind: 'badQuantity' };
+}
+
 const HELD_KEY = ['billing', 'held'] as const;
 
 /** What the printing and sharing buttons of a saved bill are doing. */
 type SavedAction = 'idle' | 'busy' | 'printFailed' | 'noPhone' | 'whatsAppFailed';
+
+/**
+ * The time now, for event handlers. React's purity lint can't tell that `applyDiscount` (which
+ * returns its answer to the dialog) only ever runs from a click, so it flags `Date.now()` there.
+ */
+function clockNow(): number {
+  return Date.now();
+}
 
 /** The clock, for an owner's OK running out while the bill is on screen. */
 function useNow(everyMs: number): number {
@@ -246,10 +265,11 @@ export function Counter({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the copy changes in place; `version` says when
   }, [copy, deferredQuery, version]);
 
-  const priced: Bill | null = useMemo(() => {
+  const pricing = useMemo(() => {
     return priceOpenBill(bill, context, copy);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the copy changes in place; `version` says when
   }, [bill, context, copy, version]);
+  const priced: Bill | null = pricing.bill;
   const short = useMemo(() => {
     return context.canViewStock ? shortOfStock(bill.lines, copy) : new Map<string, number>();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the copy changes in place; `version` says when
@@ -281,8 +301,9 @@ export function Counter({
       return;
     }
     const amount = quantity ?? 1_000;
-    if (quantityProblem(item, packId, amount) !== null) {
-      setNotice({ kind: 'wholeUnits', name: item.name });
+    const refused = quantityProblem(item, packId, amount);
+    if (refused !== null) {
+      setNotice(quantityNotice(refused, item.name));
       return;
     }
     let lines: CartLine[];
@@ -382,18 +403,16 @@ export function Counter({
       close();
       return;
     }
-    if (quantity === null || quantityProblem(item, line.packId, quantity) !== null) {
-      setNotice(
-        quantity !== null && quantity > 0
-          ? { kind: 'wholeUnits', name: item.name }
-          : { kind: 'badQuantity' },
-      );
+    const refused = quantity === null ? 'invalid' : quantityProblem(item, line.packId, quantity);
+    if (quantity === null || refused !== null) {
+      setNotice(quantityNotice(refused ?? 'invalid', item.name));
       if (leaving) close();
       return;
     }
     const next = withQuantity(editing.index, quantity);
-    if (!priceable(next)) {
-      setNotice({ kind: 'discountOverLine', name: item.name });
+    const overDiscount = discountRefusal(next);
+    if (overDiscount !== null) {
+      setNotice(overDiscount);
       if (leaving) close();
       return;
     }
@@ -412,7 +431,8 @@ export function Counter({
     if (quantity < 1_000 || quantityProblem(item, line.packId, quantity) !== null) return;
     const next = withQuantity(index, quantity);
     // A ₹ discount can't be more than its line: fewer units would leave nothing to take it from.
-    if (!priceable(next)) setNotice({ kind: 'discountOverLine', name: item.name });
+    const overDiscount = discountRefusal(next);
+    if (overDiscount !== null) setNotice(overDiscount);
     else {
       setBill(next);
       setSelected(index);
@@ -430,14 +450,20 @@ export function Counter({
     };
   }
 
-  /** Whether the GST engine can work the bill out (a ₹ discount no bigger than what it's off). */
-  function priceable(next: OpenBill): boolean {
-    try {
-      priceOpenBill(next, context, copy);
-      return true;
-    } catch {
-      return false;
+  /** The notice when `next` would leave a ₹ discount bigger than its line or the bill, or null. */
+  function discountRefusal(next: OpenBill): Notice | null {
+    const { problem } = priceOpenBill(next, context, copy);
+    if (problem?.code === 'line_discount_too_big') {
+      return { kind: 'discountOverLine', name: lineName(next, problem.line) };
     }
+    if (problem?.code === 'bill_discount_too_big') return { kind: 'discountOverBill' };
+    return null;
+  }
+
+  /** The item name on line `line` (from 1), for a message about it. */
+  function lineName(of: OpenBill, line: number | null): string {
+    const at = line === null ? undefined : of.lines[line - 1];
+    return at === undefined ? '' : (copy.get(at.itemId)?.name ?? '');
   }
 
   function remove(index: number) {
@@ -510,19 +536,24 @@ export function Counter({
     }
   }
 
-  /** A discount given (or taken away); above the limit, the owner is asked at once (design §6). */
-  function applyDiscount(discount: Discount | null) {
+  /**
+   * A discount given (or taken away); above the limit, the owner is asked at once (design §6).
+   * False when a ₹ discount is more than its line or the bill: the dialog stays open and says so.
+   */
+  function applyDiscount(discount: Discount | null): boolean {
     const next =
       discountFor === 'bill'
         ? withBillDiscount(bill, discount)
         : withLineDiscount(bill, selected, discount);
+    if (discountRefusal(next) !== null) return false;
     setBill(next);
     setDiscountFor(null);
-    if (approvalNeeded(next, context, copy, limit, approval, Date.now()) !== null) {
+    if (approvalNeeded(next, context, copy, limit, approval, clockNow()) !== null) {
       setAsking(true);
     } else {
       focusSearch();
     }
+    return true;
   }
 
   function approved(given: Approval) {
@@ -967,6 +998,13 @@ export function Counter({
         <p id={noticeId} role="status" className="min-h-6 text-danger">
           {notice !== null && t(`billing.notices.${notice.kind}`, notice)}
         </p>
+        {pricing.problem !== null && (
+          <p role="alert" className="rounded-lg border border-danger px-4 py-3 text-danger">
+            {t(`billing.priceProblems.${pricing.problem.code}`, {
+              name: lineName(bill, pricing.problem.line),
+            })}
+          </p>
+        )}
         <Lines
           bill={bill}
           priced={priced}

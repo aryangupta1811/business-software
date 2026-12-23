@@ -430,6 +430,63 @@ describe('saving a bill', () => {
     ).toMatchObject({ status: 422, body: { code: 'wholesale_off' } });
   });
 
+  it('refuses (422, not 500) what the engine can’t price, and half a bag', async () => {
+    const a = await shop();
+    const rice = await item(a, {
+      packs: [
+        {
+          id: null,
+          unitCode: 'bag',
+          unitId: null,
+          size: 25_000,
+          sellingPrice: 280_000,
+          mrp: null,
+          soldAsPack: true,
+          boughtAsPack: true,
+        },
+      ],
+    });
+    const bag = rice.packs[0]?.id ?? '';
+    const unpaid = { payments: [], shownGrandTotalPaise: 0 };
+    expect(
+      await save(a, {
+        ...cart([{ item: rice, discount: { kind: 'amount', paise: 12_001 } }]),
+        ...unpaid,
+      }),
+    ).toMatchObject({
+      status: 422,
+      body: { code: 'bill_not_priceable', reason: 'line_discount_too_big', line: 1 },
+    });
+    expect(
+      await save(a, {
+        ...cart([{ item: rice }], { billDiscount: { kind: 'amount', paise: 12_001 } }),
+        ...unpaid,
+      }),
+    ).toMatchObject({
+      status: 422,
+      body: { code: 'bill_not_priceable', reason: 'bill_discount_too_big', line: null },
+    });
+    // `01`: a bag is whole. The counter refuses a quarter bag, and now so does the server.
+    expect(
+      await save(a, {
+        ...cart([{ item: rice, packId: bag, quantity: 250, price: 280_000 }]),
+        ...unpaid,
+      }),
+    ).toMatchObject({
+      status: 422,
+      body: { code: 'invalid_quantity', reason: 'whole_units_only', line: 1 },
+    });
+
+    // CGST Act s. 10(2)(c): a composition shop can't sell to another state.
+    await admin.pool.query(`update businesses set gst_status = 'composition' where id = $1`, [
+      a.businessId,
+    ]);
+    expect(
+      await save(a, { ...cart([{ item: rice }], { placeOfSupplyStateCode: '29' }), ...unpaid }),
+    ).toMatchObject({ status: 422, body: { code: 'bill_not_priceable', reason: 'other_state' } });
+    expect(await billCount(a)).toBe(0);
+  });
+
   it('names the buyer from ₹50,000 of taxable value (Rule 46), not below', async () => {
     const a = await shop();
     const big = (sellingPrice: number) =>

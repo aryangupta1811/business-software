@@ -1,10 +1,13 @@
 import {
+  BillError,
   billCartSchema,
   calculateBill,
   cartToBillInput,
+  lineQuantityProblem,
   linePrice,
-  stockQuantityProblem,
+  MAX_THOUSANDTHS,
   type Bill,
+  type BillErrorCode,
   type BillCart,
   type BillingContext,
   type BuiltInUnit,
@@ -91,15 +94,17 @@ export function isLoose(item: CatalogueItem, packId: string | null): boolean {
   return packId === null && LOOSE_UNITS.has(item.stockUnit);
 }
 
-/** Why `quantityThousandths` can't be sold on a line, or null. An owner's own unit is whole. */
+/**
+ * Why `quantityThousandths` can't be sold on a line, or null: the server's own rule (whole packs
+ * and pieces), and no more than a bill can take (`too_much`, the save's own limit).
+ */
 export function quantityProblem(
   item: CatalogueItem,
   packId: string | null,
   quantityThousandths: number,
-): 'invalid' | 'whole_units_only' | null {
-  const pack = item.packs.find((candidate) => candidate.id === packId);
-  const unit = pack === undefined ? item.stockUnit : (pack.unitCode ?? 'pack');
-  return stockQuantityProblem(unit, quantityThousandths);
+): 'invalid' | 'whole_units_only' | 'too_much' | null {
+  if (quantityThousandths > MAX_THOUSANDTHS) return 'too_much';
+  return lineQuantityProblem(item, packId, quantityThousandths);
 }
 
 /**
@@ -142,23 +147,46 @@ export function lineProblem(
 }
 
 /**
- * The bill as the GST engine works it out (design §5: the screen shows exactly this), or null
- * while it is empty or a line can't be priced.
+ * Why the engine refused the bill: a ₹ discount bigger than what it's off (with its line, from
+ * 1), a non-regular shop selling to another state, a total too large; `cant_price` for anything
+ * else, so the counter says so instead of failing.
+ */
+export interface PriceProblem {
+  code: BillErrorCode | 'cant_price';
+  line: number | null;
+}
+
+/**
+ * The bill as the GST engine works it out (design §5: the screen shows exactly this). `bill` is
+ * null while it is empty, while a line can't be priced (each line says why), or when the engine
+ * refuses it (`problem` says why). Never throws: the counter must never fall over.
  */
 export function priceOpenBill(
   bill: OpenBill,
   context: BillingContext,
   copy: CatalogueCopy,
-): Bill | null {
-  if (bill.lines.length === 0) return null;
-  if (bill.lines.some((line) => lineProblem(line, copy, context.scheme) !== null)) return null;
-  return calculateBill(
-    cartToBillInput(bill, {
-      scheme: context.scheme,
-      supplierStateCode: context.branchStateCode,
-      catalogue: copy.entries,
-    }),
-  );
+): { bill: Bill | null; problem: PriceProblem | null } {
+  if (bill.lines.length === 0) return { bill: null, problem: null };
+  if (bill.lines.some((line) => lineProblem(line, copy, context.scheme) !== null)) {
+    return { bill: null, problem: null };
+  }
+  try {
+    const priced = calculateBill(
+      cartToBillInput(bill, {
+        scheme: context.scheme,
+        supplierStateCode: context.branchStateCode,
+        catalogue: copy.entries,
+      }),
+    );
+    return { bill: priced, problem: null };
+  } catch (error) {
+    if (error instanceof BillError) {
+      return { bill: null, problem: { code: error.code, line: error.line } };
+    }
+    if (error instanceof RangeError)
+      return { bill: null, problem: { code: 'cant_price', line: null } };
+    throw error;
+  }
 }
 
 // The open bill survives a reload in this tab (design §5), and goes when Chrome closes or the

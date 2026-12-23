@@ -187,6 +187,28 @@ describe('finding a customer', () => {
     expect(onChange).toHaveBeenCalledWith(KARNATAKA_BILL, '29');
   });
 
+  test.each(['composition', 'unregistered'] as const)(
+    'a %s shop bills an out-of-state business in its own state, with no state picker',
+    async (scheme) => {
+      const user = userEvent.setup();
+      const { onChange } = setup(
+        { context: { scheme } },
+        { 'GET /api/customers?q=kaveri': { body: [KARNATAKA] } },
+      );
+      await user.type(entry(), 'kaveri');
+      await findResult({ name: /Kaveri Agencies/ });
+      await user.keyboard('{Enter}');
+      expect(onChange).toHaveBeenCalledWith(KARNATAKA_BILL, '27');
+    },
+  );
+
+  test('a composition shop’s box offers no other state for a business customer', () => {
+    setup({ context: { scheme: 'composition' }, customer: KARNATAKA_BILL });
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /Sent to/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/this shop sells only within Maharashtra/)).toBeInTheDocument();
+  });
+
   test('a business customer from the shop’s own state keeps CGST + SGST', async () => {
     const user = userEvent.setup();
     const pune = { ...KARNATAKA, gstin: '27ABCDE1234F1Z0', stateCode: '27' };

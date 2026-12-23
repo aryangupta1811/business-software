@@ -97,6 +97,7 @@ type Notice =
   | { kind: 'archived'; name: string }
   | { kind: 'noGst'; name: string }
   | { kind: 'wholeUnits'; name: string }
+  | { kind: 'discountOverLine'; name: string }
   | { kind: 'badQuantity' }
   | { kind: 'discardFailed' }
   | { kind: 'holdFailed' }
@@ -261,7 +262,14 @@ export function Counter({
     [bill, context, copy, limit, approval, now, version],
   );
 
+  /**
+   * Set while the focus is moved off an open quantity box on purpose (Enter already saved, Esc,
+   * a removed line): the box's blur must not save then. Clicking away is the only blur that saves.
+   */
+  const leavingOnPurpose = useRef(false);
+
   const focusSearch = () => {
+    if (editing !== null) leavingOnPurpose.current = true;
     setEditing(null);
     searchRef.current?.focus();
   };
@@ -333,6 +341,7 @@ export function Counter({
 
   useEffect(() => {
     if (editing !== null) {
+      leavingOnPurpose.current = false;
       quantityRef.current?.focus();
       quantityRef.current?.select();
     }
@@ -353,6 +362,10 @@ export function Counter({
    */
   function saveQuantity(leaving = false) {
     if (editing === null) return;
+    if (leaving && leavingOnPurpose.current) {
+      leavingOnPurpose.current = false;
+      return;
+    }
     const close = leaving
       ? () => {
           setEditing(null);
@@ -378,12 +391,13 @@ export function Counter({
       if (leaving) close();
       return;
     }
-    setBill({
-      ...bill,
-      lines: bill.lines.map((current, at) =>
-        at === editing.index ? { ...current, quantityThousandths: quantity } : current,
-      ),
-    });
+    const next = withQuantity(editing.index, quantity);
+    if (!priceable(next)) {
+      setNotice({ kind: 'discountOverLine', name: item.name });
+      if (leaving) close();
+      return;
+    }
+    setBill(next);
     setNotice(null);
     close();
   }
@@ -396,14 +410,34 @@ export function Counter({
     if (line === undefined || item === undefined || item.archived) return;
     const quantity = line.quantityThousandths + by * 1_000;
     if (quantity < 1_000 || quantityProblem(item, line.packId, quantity) !== null) return;
-    setBill({
+    const next = withQuantity(index, quantity);
+    // A ₹ discount can't be more than its line: fewer units would leave nothing to take it from.
+    if (!priceable(next)) setNotice({ kind: 'discountOverLine', name: item.name });
+    else {
+      setBill(next);
+      setSelected(index);
+    }
+    // Back to the search box (ADR 0026), so the next Enter or scan doesn't press − or + again.
+    searchRef.current?.focus();
+  }
+
+  function withQuantity(index: number, quantity: number): OpenBill {
+    return {
       ...bill,
       lines: bill.lines.map((current, at) =>
         at === index ? { ...current, quantityThousandths: quantity } : current,
       ),
-    });
-    setSelected(index);
-    setNotice(null);
+    };
+  }
+
+  /** Whether the GST engine can work the bill out (a ₹ discount no bigger than what it's off). */
+  function priceable(next: OpenBill): boolean {
+    try {
+      priceOpenBill(next, context, copy);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function remove(index: number) {
@@ -1304,8 +1338,6 @@ function Lines({
   onCancelQuantity: () => void;
 }) {
   const { t } = useTranslation();
-  // Esc moves the focus to the search box, which blurs the box: that blur must not save.
-  const cancelling = useRef(false);
   if (bill.lines.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-border px-6 py-12 text-center text-muted">
@@ -1405,15 +1437,10 @@ function Lines({
                             onSaveQuantity();
                           } else if (event.key === 'Escape') {
                             event.preventDefault();
-                            cancelling.current = true;
                             onCancelQuantity();
                           }
                         }}
                         onBlur={() => {
-                          if (cancelling.current) {
-                            cancelling.current = false;
-                            return;
-                          }
                           onSaveQuantity(true);
                         }}
                         className="w-20 rounded-md border border-primary bg-background px-2 py-1 text-right"

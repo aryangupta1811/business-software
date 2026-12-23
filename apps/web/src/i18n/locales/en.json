@@ -986,6 +986,7 @@
       "unknownCode": "No item with code {{code}}",
       "archived": "{{name}} is archived. Restore it on the Items page to sell it.",
       "noGst": "Set the GST rate and HSN for {{name}} first.",
+      "discountOverLine": "The ₹ discount on {{name}} would be more than the line. Lower the discount first (F6).",
       "wholeUnits": "{{name}} is sold in whole units only.",
       "badQuantity": "Type a quantity above zero.",
       "discardFailed": "The bill couldn't be cleared: no connection. Try again.",

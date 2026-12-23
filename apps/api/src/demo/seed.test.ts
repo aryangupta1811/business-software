@@ -254,7 +254,10 @@ describe('the demo seed', () => {
   describe('the reset', () => {
     it('keeps a young demo shop and builds nothing', async () => {
       const before = await one<{ count: string }>('select count(*) from businesses');
-      const outcome = await ensureDemoShop({ databaseUrl: server.runtimeUrl, now: NOW });
+      // The shop's age comes from businesses.created_at, which the database sets from the real
+      // clock, so the reset tests count from the real time, not from the fixed NOW.
+      const soon = new Date(Date.now() + 24 * 60 * 60_000);
+      const outcome = await ensureDemoShop({ databaseUrl: server.runtimeUrl, now: soon });
       expect(outcome.action).toBe('kept');
       expect(await one('select count(*) from businesses')).toEqual(before);
     });
@@ -266,7 +269,7 @@ describe('the demo seed', () => {
                 (select count(*) from entry_log)::text as entries`,
       );
       const current = await findDemoBusiness(createDatabase(server.runtimeUrl, () => undefined));
-      const later = new Date(NOW.getTime() + 9 * 24 * 60 * 60_000);
+      const later = new Date(Date.now() + 9 * 24 * 60 * 60_000);
       const outcome = await ensureDemoShop({ databaseUrl: server.runtimeUrl, now: later, days: 2 });
       if (outcome.action !== 'created') throw new Error('Expected a new shop');
       expect(outcome.archived).toBeGreaterThan(0);

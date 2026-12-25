@@ -1,4 +1,4 @@
-// The demo shop's seed (P1.20, ADR 0016 option C): a fictional kirana store built entirely through
+// The demo shop's seed (P1.20, P2.11; ADR 0016 option C): a fictional kirana store built entirely through
 // the app's own HTTP routes, so the data obeys every rule the real counter does. Stock matches its
 // movements, every bill has its number and its log entries, GST and udhaar balances are the
 // services' own. Nothing is inserted into a table directly.
@@ -12,18 +12,31 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { createDatabase, type Database } from '@business-software/db';
 import {
+  addMonth,
   businessDate,
   calculateBill,
   cartToBillInput,
   DEMO_CASHIER_USERNAME,
   DEMO_PASSWORD,
   linePrice,
+  priceCreditNote,
+  pricePurchase,
+  purchaseTaxKind,
+  type AttendanceMarkInput,
   type BillDraft,
   type CartLine,
   type CatalogueEntry,
   type CatalogueItem,
   type CatalogueView,
   type ItemView,
+  type PurchaseDraft,
+  type PurchaseView,
+  type ReturnOptionsView,
+  type ReturnReason,
+  type SalaryMonthView,
+  type SavedBillView,
+  type StaffView,
+  type SupplierView,
 } from '@business-software/shared';
 import { createApp } from '../app.js';
 import type { Clock } from '../auth/clock.js';
@@ -38,8 +51,10 @@ import {
   SERVICE,
   SHOP,
   STAFF,
+  SUPPLIERS,
   type DemoCustomer,
   type DemoItem,
+  type DemoSupplier,
 } from './shop.js';
 
 const MINUTE = 60_000;
@@ -165,13 +180,38 @@ const HOUR_WEIGHTS: readonly [number, number][] = [
 ];
 
 /**
- * What the shelves hold on the first day. The numbers in `shop.ts` are for 42 days, sized so that
- * a few items end the history below their low-stock level and one is out; a shorter history
- * starts with proportionally less, in whole units.
+ * What an item brings into the shop over the whole history. The numbers in `shop.ts` are for 42
+ * days, sized so that a few items end the history below their low-stock level and one is out; a
+ * shorter history gets proportionally less, in whole units.
  */
-export function openingStock(item: DemoItem, days: number): number {
+export function totalSupply(item: DemoItem, days: number): number {
   const scaled = Math.round((item.opening * days) / DEFAULT_HISTORY_DAYS / 1_000) * 1_000;
   return Math.max(1_000, scaled);
+}
+
+const isDeliveryDay = (index: number) => index % 7 === 1;
+/** The share of the supply on the shelf on day one; the suppliers bring the rest. */
+const OPENING_SHARE = 0.6;
+
+/**
+ * How much of an item arrives in each delivery, first to last. The first entry of the answer is
+ * the opening stock; all of them add up to `totalSupply`, so deliveries don't change what the
+ * history ends with.
+ */
+export function supplyPlan(item: DemoItem, days: number): number[] {
+  const total = totalSupply(item, days);
+  const deliveries = Array.from({ length: days }, (_, index) => index).filter(isDeliveryDay).length;
+  if (deliveries === 0) return [total];
+  const upTo = (delivery: number) =>
+    Math.max(
+      1_000,
+      Math.round(
+        (total * (OPENING_SHARE + ((1 - OPENING_SHARE) * delivery) / deliveries)) / 1_000,
+      ) * 1_000,
+    );
+  return Array.from({ length: deliveries + 1 }, (_, delivery) =>
+    delivery === 0 ? upTo(0) : upTo(delivery) - upTo(delivery - 1),
+  );
 }
 
 /** How many bills a day brings: weekends busy, festival weeks much busier. */
@@ -201,6 +241,16 @@ interface Shop {
   serviceId: string;
   customers: { demo: DemoCustomer; id: string; balance: number; lastPaidOn: string | null }[];
   businessCustomerId: string;
+  suppliers: { demo: DemoSupplier; id: string }[];
+  cashierId: string;
+  helperId: string;
+}
+
+/** A walk-in's cash bill that can still be cancelled or come back. */
+interface CashBill {
+  id: string;
+  date: string;
+  lines: Line[];
 }
 
 export interface SeedOptions {
@@ -227,6 +277,12 @@ export interface SeedResult {
   billedPaise: number;
   udhaarPayments: number;
   stockAdjustments: number;
+  /** Supplier bills that count, without the one that was cancelled. */
+  purchases: number;
+  returns: number;
+  cancelledBills: number;
+  /** People times months whose pay was finalized. */
+  salaryMonths: number;
   /** Items at or below their low-stock level when the history ends. */
   lowStockItems: number;
   seconds: number;
@@ -280,7 +336,22 @@ class Seeding {
   private udhaarPayments = 0;
   private stockAdjustments = 0;
   private catalogue = new Map<string, CatalogueEntry>();
-  private shop: Shop = { items: [], serviceId: '', customers: [], businessCustomerId: '' };
+  private purchases = 0;
+  private returns = 0;
+  private cancelledBills = 0;
+  private salaryMonths = 0;
+  private lastCashBill: CashBill | null = null;
+  /** The cashier has the day off, or didn't come. */
+  private cashierAway = false;
+  private shop: Shop = {
+    items: [],
+    serviceId: '',
+    customers: [],
+    businessCustomerId: '',
+    suppliers: [],
+    cashierId: '',
+    helperId: '',
+  };
   private nextPayment = new Map<string, string>();
   /** When both sessions last said "still here" (or logged in). */
   private lastPing = 0;
@@ -366,6 +437,10 @@ class Seeding {
       billedPaise: this.billedPaise,
       udhaarPayments: this.udhaarPayments,
       stockAdjustments: this.stockAdjustments,
+      purchases: this.purchases,
+      returns: this.returns,
+      cancelledBills: this.cancelledBills,
+      salaryMonths: this.salaryMonths,
       lowStockItems: this.shop.items.filter(
         ({ demo }) => (this.stock.get(demo.name) ?? 0) <= demo.low,
       ).length,
@@ -461,28 +536,42 @@ class Seeding {
   private async addPeople(): Promise<void> {
     const { owner } = this;
     const { branch } = await owner.ok<{ branch: { id: string } }>('GET', '/session');
-    await owner.ok('POST', '/staff', {
+    // Both worked here before the shop got the app: from the 1st, so the first month is a whole one.
+    const joiningDate = `${this.firstDay.slice(0, 7)}-01`;
+    const cashier = await owner.ok<StaffView>('POST', '/staff', {
       name: STAFF.cashier.name,
       homeBranchId: branch.id,
       phone: STAFF.cashier.phone,
       weeklyOffDay: STAFF.cashier.weeklyOffDay,
       paidLeavesPerMonth: 2,
-      joiningDate: this.firstDay,
+      joiningDate,
       salary: { kind: 'monthly', amountPaise: STAFF.cashier.salary },
       username: DEMO_CASHIER_USERNAME,
       password: DEMO_PASSWORD,
       ownerPassword: DEMO_PASSWORD,
     });
-    // A person with no login (`00` #19): on the staff list and, from the next version, the register.
-    await owner.ok('POST', '/staff', {
+    // A person with no login (`00` #19): on the staff list and the register.
+    const helper = await owner.ok<StaffView>('POST', '/staff', {
       name: STAFF.helper.name,
       homeBranchId: branch.id,
       phone: STAFF.helper.phone,
       weeklyOffDay: STAFF.helper.weeklyOffDay,
       paidLeavesPerMonth: 1,
-      joiningDate: this.firstDay,
+      overtimeRatePaise: STAFF.helper.overtime,
+      joiningDate,
       salary: { kind: 'monthly', amountPaise: STAFF.helper.salary },
     });
+    this.shop.cashierId = cashier.id;
+    this.shop.helperId = helper.id;
+
+    for (const demo of SUPPLIERS) {
+      const { name, phone, gstin, stateCode, creditDays } = demo;
+      const made = await owner.ok<SupplierView>('POST', '/suppliers', {
+        ...{ name, phone, stateCode, creditDays },
+        gstin: gstin === null ? null : gstinWith(gstin),
+      });
+      this.shop.suppliers.push({ demo, id: made.id });
+    }
 
     for (const demo of CUSTOMERS) {
       const made = await owner.ok<{ id: string }>('POST', '/customers', {
@@ -525,7 +614,7 @@ class Seeding {
 
   private async openStock(): Promise<void> {
     for (const { demo, id } of this.shop.items) {
-      const opening = openingStock(demo, this.days);
+      const [opening = 1_000] = supplyPlan(demo, this.days);
       await this.owner.ok('POST', `/items/${id}/stock/opening`, {
         quantity: opening,
         unitCost: null,
@@ -573,6 +662,10 @@ class Seeding {
       password: DEMO_PASSWORD,
     });
 
+    // The register first: who is in decides who can ring up a bill.
+    await this.markAttendance(date, index);
+    if (index > 0 && date.endsWith('-01')) await this.paySalaries(addMonth(date.slice(0, 7), -1));
+
     const count = billsForDay(date, this.random);
     const times = Array.from({ length: count }, () => this.billTime(date)).sort((a, b) => a - b);
     const events = [
@@ -584,6 +677,14 @@ class Seeding {
       ...(weekday(date) === 1 || weekday(date) === 4
         ? [{ time: istInstant(date, 11, 15), kind: 'business' as const }]
         : []),
+      ...(isDeliveryDay(index) && index < this.days
+        ? [{ time: istInstant(date, 10, 20), kind: 'delivery' as const }]
+        : []),
+      ...(index in ADVANCES ? [{ time: istInstant(date, 13, 30), kind: 'advance' as const }] : []),
+      ...(CANCEL_DAYS.includes(index)
+        ? [{ time: istInstant(date, 18, 45), kind: 'cancel' as const }]
+        : []),
+      ...(index in RETURNS ? [{ time: istInstant(date, 19, 50), kind: 'return' as const }] : []),
     ]
       .filter((event) => event.time <= cutoff)
       .sort((a, b) => a.time - b.time);
@@ -593,6 +694,10 @@ class Seeding {
       if (event.kind === 'bill') await this.sellOne(date);
       else if (event.kind === 'payment') await this.takePayments(date);
       else if (event.kind === 'adjust') await this.adjustStock(index);
+      else if (event.kind === 'delivery') await this.receiveGoods(date, index);
+      else if (event.kind === 'advance') await this.giveAdvance(index);
+      else if (event.kind === 'cancel') await this.cancelLast(date);
+      else if (event.kind === 'return') await this.takeBack(index);
       else await this.sellToBusiness();
     }
   }
@@ -666,6 +771,204 @@ class Seeding {
     this.stockAdjustments += 1;
   }
 
+  // ---- Suppliers ----
+
+  /** The week's deliveries: one bill from each supplier, for the shelves it fills. */
+  private async receiveGoods(date: string, index: number): Promise<void> {
+    const delivery = (index - 1) / 7 + 1;
+    for (const { demo, id } of this.shop.suppliers) {
+      const arriving = this.shop.items
+        .filter((item) => demo.categories.includes(item.demo.category))
+        .map((item) => ({ item, stock: supplyPlan(item.demo, this.days)[delivery] ?? 0 }))
+        .filter(({ stock }) => stock > 0);
+      if (arriving.length === 0) continue;
+      const draft = this.supplierBill(demo, id, arriving, date, delivery);
+      // The dairy's second bill is typed with a wrong number first, then cancelled (`04` #11).
+      if (demo.gstin === null && delivery === 2) {
+        const wrong = { ...draft, requestKey: this.random.uuid(), billNumber: `${demo.prefix}20` };
+        const saved = await this.owner.ok<PurchaseView>('POST', '/purchases', wrong);
+        await this.owner.ok('POST', `/purchases/${saved.id}/cancel`, {
+          requestKey: this.random.uuid(),
+          reason: 'Wrong bill number',
+        });
+      }
+      await this.owner.ok('POST', '/purchases', draft);
+      this.purchases += 1;
+      for (const { item, stock } of arriving) {
+        this.stock.set(item.demo.name, (this.stock.get(item.demo.name) ?? 0) + stock);
+      }
+    }
+  }
+
+  private supplierBill(
+    demo: DemoSupplier,
+    supplierId: string,
+    arriving: { item: Shop['items'][number]; stock: number }[],
+    date: string,
+    delivery: number,
+  ): PurchaseDraft {
+    const discount =
+      demo.discount === undefined
+        ? undefined
+        : { kind: 'percent' as const, basisPoints: demo.discount };
+    const lines = arriving.map(({ item, stock }) => {
+      const free = item.demo.name === demo.free ? Math.floor(stock / 11_000) * 1_000 : 0;
+      return {
+        itemId: item.id,
+        packId: null,
+        quantityThousandths: stock - free,
+        freeThousandths: free,
+        // A supplier's price moves a little from week to week, and the average cost with it.
+        unitCostPaise: Math.round((item.demo.cost * this.random.int(97, 103)) / 100),
+        ...(discount !== undefined && { discount }),
+        rateBasisPoints: item.demo.gst,
+      };
+    });
+    const { calculatedPaise } = pricePurchase({
+      scheme: 'regular',
+      tax: purchaseTaxKind({
+        supplierGstin: demo.gstin,
+        supplierStateCode: demo.stateCode,
+        branchStateCode: SHOP.stateCode,
+      }),
+      pricesIncludeTax: false,
+      lines: lines.map((line) => ({
+        ...line,
+        stockQuantity: line.quantityThousandths + line.freeThousandths,
+      })),
+      otherCharges: null,
+      billTotalPaise: 0,
+    });
+    const billTotalPaise = Math.round(calculatedPaise / 100) * 100;
+    const share = { all: 1, half: 0.5, every_other: delivery % 2 }[demo.pays];
+    const paid = Math.round((billTotalPaise * share) / 100) * 100;
+    return {
+      requestKey: this.random.uuid(),
+      supplierId,
+      billNumber: `${demo.prefix}${String(100 + delivery)}`,
+      billDate: date,
+      pricesIncludeTax: false,
+      lines,
+      otherCharges: null,
+      billTotalPaise,
+      payments:
+        paid === 0
+          ? []
+          : [{ mode: demo.pays === 'all' ? 'cash' : 'bank', amountPaise: paid, reference: null }],
+    };
+  }
+
+  // ---- Staff ----
+
+  /** Only days that differ from the usual are marked (`05` #29), as an owner would. */
+  private async markAttendance(date: string, index: number): Promise<void> {
+    this.cashierAway = weekday(date) === STAFF.cashier.weeklyOffDay;
+    for (const { who, ...mark } of REGISTER[index] ?? []) {
+      // A weekly off stays one, unless they were asked in for extra work.
+      if (weekday(date) === STAFF[who].weeklyOffDay && mark.overtimeMinutes === undefined) continue;
+      await this.owner.ok('PUT', `/attendance/${this.staffId(who)}/${date}`, {
+        version: null,
+        ...mark,
+      });
+      if (who === 'cashier' && mark.status !== 'present') this.cashierAway = true;
+    }
+  }
+
+  private staffId(who: 'cashier' | 'helper'): string {
+    return who === 'cashier' ? this.shop.cashierId : this.shop.helperId;
+  }
+
+  private async giveAdvance(index: number): Promise<void> {
+    const advance = ADVANCES[index];
+    if (advance === undefined) return;
+    const { who, ...money } = advance;
+    await this.owner.ok('POST', `/salary/people/${this.staffId(who)}/advances`, {
+      requestKey: this.random.uuid(),
+      ...money,
+    });
+  }
+
+  /** The 1st: last month is finalized. The cashier is paid in full, the helper half for now. */
+  private async paySalaries(month: string): Promise<void> {
+    if (FESTIVALS.some(({ name, date }) => name === 'Diwali' && date.startsWith(month))) {
+      await this.owner.ok('POST', `/salary/people/${this.shop.cashierId}/adjustments`, {
+        requestKey: this.random.uuid(),
+        month,
+        kind: 'addition',
+        amountPaise: 100_000,
+        reason: 'Diwali bonus',
+      });
+    }
+    const { people } = await this.owner.ok<SalaryMonthView>('GET', `/salary/months/${month}`);
+    for (const { userId, slip, block } of people) {
+      if (block !== null) throw new Error(`Seed: ${month} can't be finalized: ${block}`);
+      const base = `/salary/people/${userId}`;
+      const { payablePaise } = slip;
+      await this.owner.ok('POST', `${base}/months/${month}/finalize`, {
+        requestKey: this.random.uuid(),
+        payablePaise,
+      });
+      this.salaryMonths += 1;
+      const inFull = userId === this.shop.cashierId;
+      await this.owner.ok('POST', `${base}/payments`, {
+        requestKey: this.random.uuid(),
+        amountPaise: inFull ? payablePaise : Math.floor(payablePaise / 20_000) * 10_000,
+        mode: inFull ? 'upi' : 'cash',
+      });
+    }
+  }
+
+  // ---- Bills that don't stand ----
+
+  /** Puts a line's goods back on the shelf the seed keeps count of. */
+  private backOnShelf(line: Line): void {
+    if (line.demo === null) return;
+    this.stock.set(line.demo.name, (this.stock.get(line.demo.name) ?? 0) + line.stock);
+  }
+
+  /** A bill rung up by mistake, cancelled the same day (`02` #13). */
+  private async cancelLast(date: string): Promise<void> {
+    const bill = this.lastCashBill;
+    if (bill?.date !== date) return;
+    await this.owner.ok('POST', `/bills/${bill.id}/cancel`, {
+      requestKey: this.random.uuid(),
+      reason: 'Customer left without the goods',
+    });
+    bill.lines.forEach((line) => {
+      this.backOnShelf(line);
+    });
+    this.lastCashBill = null;
+    this.cancelledBills += 1;
+  }
+
+  /** The first line of the last cash bill comes back, for cash, on a credit note (`02` #15). */
+  private async takeBack(index: number): Promise<void> {
+    const plan = RETURNS[index];
+    const bill = this.lastCashBill;
+    const [first] = bill?.lines ?? [];
+    if (plan === undefined || bill === null || first === undefined) return;
+    const options = await this.owner.ok<ReturnOptionsView>(
+      'GET',
+      `/bills/${bill.id}/return-options`,
+    );
+    const { refundPaise } = priceCreditNote(
+      options.lines,
+      new Map([[1, first.quantityThousandths]]),
+    );
+    await this.owner.ok('POST', `/bills/${bill.id}/credit-notes`, {
+      requestKey: this.random.uuid(),
+      lines: [{ lineNo: 1, quantityThousandths: first.quantityThousandths, toShelf: plan.toShelf }],
+      reason: plan.reason,
+      note: null,
+      restMode: 'cash',
+      reference: null,
+      shownRefundPaise: refundPaise,
+    });
+    if (plan.toShelf) this.backOnShelf(first);
+    this.lastCashBill = null;
+    this.returns += 1;
+  }
+
   // ---- One bill ----
 
   /** A counter sale: walk-in or a known customer, cash, UPI or udhaar. */
@@ -681,19 +984,21 @@ class Seeding {
     const input = this.price(lines);
     const total = calculateBill(input).grandTotalPaise;
     const payments = this.payFor(total, customer);
-    // Only the owner gives udhaar by default (`03` #10); the cashier is off on Sundays.
+    // Only the owner gives udhaar by default (`03` #10).
     const udhaar = payments.some((payment) => payment.mode === 'udhaar');
-    const cashierWorks = weekday(date) !== STAFF.cashier.weeklyOffDay;
-    const byCashier = !udhaar && cashierWorks && random.chance(0.55);
+    const byCashier = !udhaar && !this.cashierAway && random.chance(0.55);
     // A discount above a cashier's limit needs the owner, so only the owner gives one.
     const discount = !byCashier && !udhaar && random.chance(0.05);
-    await this.save(
+    const saved = await this.save(
       byCashier ? this.cashier : this.owner,
       lines,
       customer?.id ?? null,
       payments,
       discount,
     );
+    if (customer === null && payments.length === 1 && payments[0]?.mode === 'cash') {
+      this.lastCashBill = { id: saved.id, date, lines };
+    }
     if (udhaar && customer !== null) {
       customer.balance += payments.find((payment) => payment.mode === 'udhaar')?.amountPaise ?? 0;
     }
@@ -823,7 +1128,7 @@ class Seeding {
     customerId: string | null,
     payments: BillDraft['payments'],
     discount = false,
-  ): Promise<void> {
+  ): Promise<SavedBillView> {
     // A discount changes the total, so the payments are worked out again for it.
     const input = this.price(lines, discount);
     const total = calculateBill(input).grandTotalPaise;
@@ -837,9 +1142,10 @@ class Seeding {
       payments: paid,
       shownGrandTotalPaise: total,
     };
-    const saved = await client.ok<{ grandTotalPaise: number }>('POST', '/bills', draft);
+    const saved = await client.ok<SavedBillView>('POST', '/bills', draft);
     this.bills += 1;
     this.billedPaise += saved.grandTotalPaise;
+    return saved;
   }
 
   /** The same payment methods for a new total: the last one takes the difference. */
@@ -852,3 +1158,37 @@ class Seeding {
 
 /** Days (counted from the first) when the owner writes something off or recounts. */
 const ADJUSTMENT_DAYS = [9, 17, 26, 34];
+
+type Who = keyof typeof STAFF;
+
+/** What the owner marks on the register, by day counted from the first; other days are as usual. */
+const REGISTER: Readonly<
+  Record<number, readonly ({ who: Who } & Omit<Partial<AttendanceMarkInput>, 'version'>)[]>
+> = {
+  1: [{ who: 'cashier', status: 'present', late: true }],
+  2: [{ who: 'helper', status: 'present', overtimeMinutes: 120 }],
+  6: [{ who: 'helper', status: 'absent' }],
+  11: [{ who: 'cashier', status: 'paid_leave' }],
+  15: [{ who: 'helper', status: 'half_day' }],
+  20: [{ who: 'helper', status: 'present', overtimeMinutes: 90 }],
+  23: [{ who: 'cashier', status: 'half_day' }],
+  29: [{ who: 'helper', status: 'paid_leave' }],
+  33: [{ who: 'cashier', status: 'present', late: true }],
+  37: [{ who: 'cashier', status: 'absent' }],
+};
+
+const ADVANCES: Readonly<
+  Record<number, { who: Who; amountPaise: number; mode: 'cash' | 'upi' } | undefined>
+> = {
+  1: { who: 'helper', amountPaise: 300_000, mode: 'cash' },
+  25: { who: 'cashier', amountPaise: 500_000, mode: 'upi' },
+};
+
+const CANCEL_DAYS = [1, 16, 31];
+
+const RETURNS: Readonly<Record<number, { reason: ReturnReason; toShelf: boolean } | undefined>> = {
+  2: { reason: 'changed_mind', toShelf: true },
+  12: { reason: 'faulty', toShelf: false },
+  22: { reason: 'wrong_item', toShelf: true },
+  36: { reason: 'changed_mind', toShelf: true },
+};

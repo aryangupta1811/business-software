@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session. Older handoffs are in git history: `git log -p docs/HANDOFF.md`.
 
-**Session:** 41 — v2: suppliers and purchases, the GST summary, salaries, dashboards and PDFs finished (2026-12-25).
+**Session:** 41 — v2: suppliers and purchases, the GST summary, salaries, dashboards, PDFs and demo data finished (2026-12-25).
 
 **How the owner wants v2 run:** finish it without asking about small details. Take the recommended choice, write it down, and merge a PR once it is reviewed, tried in the running app and green. Ask first only for: AWS or anything that costs money, anything that could lose data, changing one of the owner's decisions, and sign-ins or keys only the owner has. The list and the order: `docs/plans/2026-12-25-v2-roadmap.md`.
 
@@ -16,11 +16,15 @@ Overwritten at the end of every session. Older handoffs are in git history: `git
 
 **Done: P2.10 Staff home page and branches side by side** (no migration, #116). Staff see their own sales, held bills, low stock and attendance; the owner can switch on shop sales, profit or udhaar totals per person. Owners with several branches see them next to each other, and there is a card for salaries and advances. Five dashboard numbers that disagreed with their own pages now agree.
 
-**Done: P1.15 PR 2 PDFs** (ADR 0055, migration `0028`; the PR this file came with). Bills, credit notes and udhaar statements download as A4 PDFs in the bill language. The API stores the request, the worker draws it with headless Chromium in its own image, and the same paper is made once.
+**Done: P1.15 PR 2 PDFs** (ADR 0055, migration `0028`, #117). Bills, credit notes and udhaar statements download as A4 PDFs in the bill language. The API stores the request, the worker draws it with headless Chromium in its own image, and the same paper is made once.
 
-**Done: P2.5 Salary slips** (migration `0029`). A finalized month downloads as an A4 slip in the bill language, for the owner, a manager with "See salaries" at that branch, and the person themselves. Drawn and checked in English and Hindi.
+**Done: P2.5 Salary slips** (migration `0029`, #118). A finalized month downloads as an A4 slip in the bill language, for the owner, a manager with "See salaries" at that branch, and the person themselves. Drawn and checked in English and Hindi.
 
-**Next step:** demo data (purchases, returns, salary months), then journals and README. DevOps stages 9–10 and the AI assistant wait for the owner.
+**Fixed: the last purchase price after several mistakes** (#119). A random-history test failed on `main` and was right: with one wrong entry cancelled before the next was typed, the price stayed wrong.
+
+**Done: P2.11 Demo data v2** (no migration; the PR this file came with). The demo shop buys from three suppliers, cancels and takes back a few bills, marks its register and pays November. Also the Phase 2 journal and the README.
+
+**Next step:** DevOps stages 9–10 (AWS sign-in and an OK for the deploy) and the AI assistant (a Claude API key with a spend limit in `.env`). Both need the owner.
 
 **Watch out for:**
 - **`pnpm` doesn't work in the main checkout.** OneDrive blocks the links in `node_modules` ("Access is denied"). Work in a git worktree outside OneDrive and install there. The lasting fix is moving the repo out of OneDrive (owner's OK first).

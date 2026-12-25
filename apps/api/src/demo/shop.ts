@@ -681,8 +681,70 @@ export const BUSINESS_CUSTOMER = {
 
 export const STAFF = {
   cashier: { name: 'Demo Cashier', phone: '1000000201', weeklyOffDay: 0, salary: 1_400_000 },
-  helper: { name: 'Ganesh (shop helper)', phone: '1000000202', weeklyOffDay: 3, salary: 1_100_000 },
+  helper: {
+    name: 'Ganesh (shop helper)',
+    phone: '1000000202',
+    weeklyOffDay: 3,
+    salary: 1_100_000,
+    /** Paise an hour. */
+    overtime: 6_000,
+  },
 } as const;
+
+export interface DemoSupplier {
+  name: string;
+  phone: string;
+  /** The first 14 characters, on the placeholder PAN pattern; null: a supplier without GST. */
+  gstin: string | null;
+  stateCode: string;
+  creditDays: number;
+  categories: readonly Category[];
+  /** Off every line, in basis points. */
+  discount?: number;
+  /** An item that comes with one free in ten. */
+  free?: string;
+  /** Bill numbers look like the supplier's own: `AT/101`. */
+  prefix: string;
+  /** What is paid on the day: everything, half, or nothing on every second bill. */
+  pays: 'all' | 'half' | 'every_other';
+}
+
+/** Together they deliver every category once. */
+export const SUPPLIERS: readonly DemoSupplier[] = [
+  {
+    name: 'Annapurna Grain Traders',
+    phone: '1000000301',
+    gstin: '27AAAAA0000A1Z',
+    stateCode: '27',
+    creditDays: 15,
+    categories: ['Grains and flour', 'Dals', 'Spices'],
+    prefix: 'AT',
+    pays: 'every_other',
+  },
+  {
+    // From Gujarat, so its bills carry IGST.
+    name: 'Sabarmati Wholesale Agency',
+    phone: '1000000302',
+    gstin: '24AAAAA0000A1Z',
+    stateCode: '24',
+    creditDays: 30,
+    categories: ['Oils and ghee', 'Snacks and biscuits', 'Drinks', 'Personal care', 'Household'],
+    discount: 200,
+    free: 'Crunchy Glucose Biscuits 100 g',
+    prefix: 'SWA-',
+    pays: 'half',
+  },
+  {
+    name: 'Shivneri Dairy',
+    phone: '1000000303',
+    gstin: null,
+    stateCode: '27',
+    creditDays: 0,
+    categories: ['Dairy and eggs'],
+    prefix: 'D',
+    pays: 'all',
+  },
+];
 
 /** Dates Indian shops are busy before. Peaks apply to the `lead` days up to and on the date. */
 export const FESTIVALS: readonly { date: string; name: string; lead: number; boost: number }[] = [

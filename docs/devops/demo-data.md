@@ -1,6 +1,6 @@
 # Demo data: building and resetting the demo shop
 
-The public demo is one shared kirana shop that a visitor opens with a click ("Try as the owner" or "Try as a cashier"). Decisions: ADR 0016 and its dated note of 2026-11-24 (owner's decision D5). Code: `apps/api/src/demo/`. Task: P1.20.
+The public demo is one shared kirana shop that a visitor opens with a click ("Try as the owner" or "Try as a cashier"). Decisions: ADR 0016 and its dated note of 2026-11-24 (owner's decision D5). Code: `apps/api/src/demo/`. Tasks: P1.20 and P2.11.
 
 ## What the seed makes
 
@@ -9,10 +9,14 @@ The public demo is one shared kirana shop that a visitor opens with a click ("Tr
 | What | How much |
 | --- | --- |
 | Items | 31 goods (GST 0, 5, 18 and 40 %, HSN codes, MRPs, Hindi names, packs such as a 25 kg bag, a box of 48, a dozen, barcodes `DM001`...) in 9 categories, plus a delivery service |
-| Opening stock | on the first day, sized so that 5 items end the history low and 1 is out of stock |
-| Bills | 42 full days of history before today (Indian time), plus today's bills up to the moment the seed runs (none before 08:00), about 1,450 bills: busier weekends, a Diwali week at twice the normal rate, morning and evening rushes, cash / UPI / card / split / udhaar |
+| Stock coming in | 60% of what the history needs is opening stock on the first day; the suppliers bring the rest in weekly deliveries. Together they are sized so that a few items end the history low and one is out of stock |
+| Suppliers and purchases | three suppliers with a bill each a week: a grain trader from Maharashtra (CGST + SGST, every second bill on credit), a wholesaler from Gujarat (IGST, 2% discount, free biscuits, half paid) and a dairy without GST (always paid). Prices move up to 3%, so average costs do too. One dairy bill is typed with a wrong number, cancelled and entered again |
+| Bills | 42 full days of history before today (Indian time), plus today's bills up to the moment the seed runs (none before 08:00), about 1,300 to 1,500 bills, more when Diwali is inside the 42 days: busier weekends, a Diwali week at twice the normal rate, morning and evening rushes, cash / UPI / card / split / udhaar |
 | Customers | 12, plus a tiffin centre with a (made-up) GSTIN that gets tax invoices; 6 owe udhaar, 2 of them overdue; regular ones pay part every 10 to 16 days; one has an opening balance from "the old notebook" |
-| Staff | the owner, a cashier with a login (`cashier`), and a helper with no login; the cashier has the usual switches and is off on Sundays |
+| Cancelled bills and returns | 3 bills cancelled on their own day; 4 credit notes, one of them for faulty goods that are written off |
+| Staff | the owner, a cashier with a login (`cashier`), and a helper with no login; the cashier has the usual switches and is off on Sundays. Both joined on the 1st of the history's first month |
+| Attendance | only days that differ are marked, as an owner would: late, absent, half day, paid leave, overtime. A day the cashier is away has no bills by the cashier |
+| Salaries | on the 1st, last month is finalized: the cashier is paid in full, the helper in part. The helper's advance comes back in the first month, the cashier's is still open. A Diwali bonus when the month has Diwali |
 | Stock changes | a few write-offs (expired bread, wet biscuits) and a recount |
 
 Everything is fictional. Brands are invented. **Every phone number starts with `1`**, which no Indian mobile number does, so a WhatsApp link opens no real chat (D5). Passwords are the public `DEMO_PASSWORD` in `packages/shared/src/auth.ts`, shown in the demo banner (the lock screen and the owner's-OK boxes ask for one).
@@ -57,7 +61,9 @@ The app has no DELETE and the entry log is append-only (ADR 0007), so a reset **
 
 **When:** the worker checks at every start (`apps/api/src/demo/worker-reset.ts`): if the newest demo is 7 days old or more it builds a new one in the background. The server is off most of the time (ADR 0032), so there is no nightly job; "worker starts" is the schedule. By hand: `--force` above.
 
-**Size** (measured at P1.20, as D5 asked): 42 days, 1,452 bills, 3,600 bill lines, 3,600 stock movements and 1,700 log entries took **7.5 MB** (5.2 KB a bill) and about 90 seconds on a laptop. Weekly, that is about 400 MB a year against RDS's 20 GB, far under D5's estimate of 2 to 3 GB. The ADR's "two Diwalis need more than a year of history, so older months get fewer bills" belongs to Demo data v3 (P3.1) and was not built here.
+**Size today** (P2.11, 2026-12-25): 43 days, 1,293 bills, 3,175 bill lines, 3,393 stock movements and 1,625 log entries in 130 seconds on a laptop with other work running.
+
+**Size when it was first built** (measured at P1.20, as D5 asked): 42 days, 1,452 bills, 3,600 bill lines, 3,600 stock movements and 1,700 log entries took **7.5 MB** (5.2 KB a bill) and about 90 seconds on a laptop. Weekly, that is about 400 MB a year against RDS's 20 GB, far under D5's estimate of 2 to 3 GB. The ADR's "two Diwalis need more than a year of history, so older months get fewer bills" belongs to Demo data v3 (P3.1) and was not built here.
 
 ## What a visitor may not do
 

@@ -2453,6 +2453,7 @@
       "udhaar": "Udhaar",
       "stock": "Low stock",
       "attendance": "Attendance today",
+      "salary": "Salaries and advances",
       "top_items": "Top sellers"
     },
     "allHidden": "Every widget is hidden. Open Widgets to show some.",
@@ -2542,6 +2543,17 @@
       "months": "See everyone’s month",
       "empty": "No staff added yet.",
       "addStaff": "Add staff"
+    },
+    "salary": {
+      "owed": "still to pay",
+      "people_one": "{{count}} person",
+      "people_other": "{{count}} people",
+      "toFinalize_one": "{{count}} salary for {{month}} not finalized yet",
+      "toFinalize_other": "{{count}} salaries for {{month}} not finalized yet",
+      "advances": "Advances to come back",
+      "top": "Who is owed the most",
+      "see": "Open salaries",
+      "empty": "No salary or advance is pending."
     },
     "top": {
       "by": "Rank by",

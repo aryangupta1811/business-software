@@ -6,6 +6,7 @@ import {
   type PaymentsWidget,
   type ProfitWidget,
   type RangeView,
+  type SalaryWidget,
   type SalesWidget,
   type StockWidget,
   type TopItemsWidget,
@@ -327,6 +328,70 @@ export function AttendanceBody({ data, canMark }: { data: AttendanceWidget; canM
           {t('dashboard.attendance.months')}
         </Link>
       )}
+    </div>
+  );
+}
+
+// ---- Salaries and advances (08 #9) ----
+
+export function SalaryBody({ data }: { data: SalaryWidget }) {
+  const { t } = useTranslation();
+  const dates = useDateWords();
+  const keepBranch = useKeepBranch();
+  const nothing = data.duePaise === 0 && data.advancePaise === 0 && data.toFinalize === 0;
+  return (
+    <div className="flex flex-col gap-3">
+      {nothing ? (
+        <Empty>{t('dashboard.salary.empty')}</Empty>
+      ) : (
+        <>
+          <Figure
+            value={rupees(data.duePaise)}
+            caption={
+              data.peopleDue === 0
+                ? t('dashboard.salary.owed')
+                : `${t('dashboard.salary.owed')} · ${t('dashboard.salary.people', { count: data.peopleDue })}`
+            }
+          />
+          {data.toFinalize > 0 && (
+            <p className="font-medium text-warning">
+              {t('dashboard.salary.toFinalize', {
+                count: data.toFinalize,
+                month: dates.month(data.month),
+              })}
+            </p>
+          )}
+          <dl>
+            <Row label={t('dashboard.salary.advances')} value={rupees(data.advancePaise)} />
+          </dl>
+          {data.topDue.length > 0 && (
+            <section aria-label={t('dashboard.salary.top')} className="flex flex-col gap-1">
+              <h3 className="text-label font-medium text-muted">{t('dashboard.salary.top')}</h3>
+              <ol className="divide-y divide-border">
+                {data.topDue.slice(0, 3).map((person) => (
+                  <li
+                    key={person.userId}
+                    className="flex items-center justify-between gap-3 py-1.5"
+                  >
+                    <Link
+                      to="/salary/$id"
+                      params={{ id: person.userId }}
+                      title={person.name}
+                      className="truncate hover:text-accent"
+                    >
+                      {person.name}
+                    </Link>
+                    <span className="font-medium tabular-nums">{rupees(person.duePaise)}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+        </>
+      )}
+      <Link className={PAGE_LINK} to="/salary" onClick={keepBranch}>
+        {t('dashboard.salary.see')}
+      </Link>
     </div>
   );
 }

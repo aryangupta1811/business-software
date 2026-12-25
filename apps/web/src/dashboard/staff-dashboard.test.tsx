@@ -79,6 +79,7 @@ const MONTH: MonthView = {
     overtimeMinutes: 0,
     holidaysTaken: 4,
   },
+  locked: false,
 };
 
 const PAYMENTS: PaymentsWidget = {

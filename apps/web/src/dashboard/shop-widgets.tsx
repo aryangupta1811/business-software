@@ -7,6 +7,7 @@ import type {
   DashboardWidget,
   PaymentsWidget,
   ProfitWidget,
+  SalaryWidget,
   SalesWidget,
   StockWidget,
   TopItemsWidget,
@@ -22,6 +23,7 @@ import {
   AttendanceBody,
   PaymentsBody,
   ProfitBody,
+  SalaryBody,
   SalesBody,
   StockBody,
   TopItemsBody,
@@ -48,7 +50,7 @@ export function ShopWidgets({
   };
   const has = (widget: DashboardWidget) => shown.includes(widget);
   const inPeriod = (widget: DashboardWidget) => has(widget) && period.ready;
-  // Udhaar, stock and attendance are always "now": the period doesn't change them.
+  // Udhaar, stock, attendance and salaries are always "now": the period doesn't change them.
   const nowParams: DashboardParams = { range: 'today', branch: scope.param };
 
   const sales = useWidget<SalesWidget>('sales', params, inPeriod('sales'));
@@ -58,6 +60,7 @@ export function ShopWidgets({
   const udhaar = useWidget<UdhaarWidget>('udhaar', nowParams, has('udhaar'));
   const stock = useWidget<StockWidget>('stock', nowParams, has('stock'));
   const attendance = useWidget<AttendanceWidget>('attendance', nowParams, has('attendance'));
+  const salary = useWidget<SalaryWidget>('salary', nowParams, has('salary'));
   const top = useWidget<TopItemsWidget>('top-items', params, inPeriod('top_items'));
 
   return (
@@ -108,6 +111,11 @@ export function ShopWidgets({
           {(data) => (
             <AttendanceBody data={data} canMark={session.permissions.includes('attendance.mark')} />
           )}
+        </WidgetFrame>
+      )}
+      {has('salary') && (
+        <WidgetFrame title={t('dashboard.widgets.salary')} query={salary}>
+          {(data) => <SalaryBody data={data} />}
         </WidgetFrame>
       )}
       {has('top_items') && (

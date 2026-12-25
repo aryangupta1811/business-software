@@ -32,12 +32,14 @@ import {
   type Transaction,
 } from '@business-software/db';
 import {
+  addMonth,
   businessDate,
   collectedFrom,
   dayStatus,
   grossProfit,
   isLow,
   resolveRange,
+  salaryTotals,
   sameTimeYesterday,
   unpaidEntries,
   type AttendanceStatus,
@@ -57,6 +59,7 @@ import {
   type ProfitWidget,
   type RangeView,
   type ResolvedRange,
+  type SalaryWidget,
   type SalesWidget,
   type StockWidget,
   type TopItem,
@@ -70,6 +73,7 @@ import { branchScope } from '../branches/scope.js';
 import { DATABASE } from '../database.module.js';
 import type { Caller } from '../http/session.js';
 import { inBusiness } from '../items/conflicts.js';
+import { SalaryService } from '../salary/salary.service.js';
 
 /** How many rows a ranked list shows (the widget links to the page for the rest). */
 const LIST_SIZE = 5;
@@ -100,6 +104,7 @@ export class DashboardService {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(SalaryService) private readonly salaries: SalaryService,
   ) {}
 
   /** Net sales, with and without GST, for the range and the days it is compared with. */
@@ -445,6 +450,24 @@ export class DashboardService {
       }
       return { date: today, ...counts };
     });
+  }
+
+  /**
+   * Salaries still to pay and advances still to come back (08 #9), from the Salary page's own list
+   * for the last finished month, so the card and the page can't differ.
+   */
+  async salary(caller: Caller, query: DashboardQuery): Promise<SalaryWidget> {
+    const month = addMonth(businessDate(this.clock.now()).slice(0, 7), -1);
+    const { people } = await this.salaries.month(caller, month, { branch: query.branch });
+    return {
+      month,
+      ...salaryTotals(people),
+      topDue: people
+        .filter((row) => row.duePaise > 0)
+        .sort((a, b) => b.duePaise - a.duePaise)
+        .slice(0, LIST_SIZE)
+        .map(({ userId, name, duePaise }) => ({ userId, name, duePaise })),
+    };
   }
 
   /**

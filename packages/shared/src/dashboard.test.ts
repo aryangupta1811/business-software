@@ -259,6 +259,8 @@ describe('who may see which widget (08 #10, #11)', () => {
     expect(staff(['dashboard.sales'], ['items.view'])).toEqual(['sales', 'payments']);
     expect(staff(['dashboard.udhaar'])).toEqual(['udhaar', 'stock']);
     expect(staff(['attendance.view_all'])).toEqual(['stock', 'attendance']);
+    expect(staff(['salary.view'])).toEqual(['stock', 'salary']);
+    expect(staff(['salary.pay'])).toEqual(['stock']);
     // Profit says more than sales, so it can't be on alone; nor sales without the Bills page.
     expect(staff(['dashboard.profit'])).toEqual(['stock']);
     expect(staff(['dashboard.sales', 'dashboard.profit'], ['billing.sell'])).toEqual(['stock']);

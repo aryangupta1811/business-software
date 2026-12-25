@@ -14,6 +14,7 @@ import {
   DASHBOARD_WIDGETS,
   linePrice,
   priceCreditNote,
+  salaryTotals,
   STAFF_SWITCHES,
   type AttendancePerson,
   type AttendanceWidget,
@@ -28,6 +29,8 @@ import {
   type PaymentsWidget,
   type ProfitWidget,
   type ReturnOptionsView,
+  type SalaryMonthView,
+  type SalaryWidget,
   type SalesWidget,
   type StockWidget,
   type TopItemsWidget,
@@ -632,6 +635,7 @@ describe('the owner dashboard', () => {
           'udhaar',
           'branches',
           'top-items',
+          'salary',
           'layout',
         ]) {
           const answer = await cashier.call('GET', `/dashboard/${path}`);
@@ -1119,6 +1123,108 @@ describe('the owner dashboard', () => {
     });
   });
 
+  describe('pending salaries and advances (08 #5, #9)', () => {
+    let shop: Shop;
+    let second: string;
+    const people = new Map<string, string>();
+    const post = async (path: string, body: object) => {
+      const answer = await shop.owner.call('POST', path, {
+        requestKey: crypto.randomUUID(),
+        ...body,
+      });
+      expect(answer.status, `${path} ${JSON.stringify(answer.body)}`).toBe(201);
+    };
+    const id = (name: string) => people.get(name) ?? '';
+    const salary = (query = '') => widget<SalaryWidget>(shop, 'salary', query);
+
+    beforeAll(async () => {
+      shop = await open('salaries', 'unregistered');
+      await at(shop, '2026-10-01T05:00:00Z');
+      second = (await addBranch(shop, 'Second shop', 'S2')).id;
+      for (const [name, branchId, rupees] of [
+        ['Asha', shop.branchId, 12_000],
+        ['Bala', second, 9_000],
+        ['Chitra', shop.branchId, 6_000],
+      ] as const) {
+        const made = await shop.owner.call('POST', '/staff', {
+          name,
+          homeBranchId: branchId,
+          joiningDate: '2026-10-01',
+        });
+        expect(made.status, JSON.stringify(made.body)).toBe(201);
+        people.set(name, (made.body as unknown as { id: string }).id);
+        const rate = await shop.owner.call('POST', `/staff/${id(name)}/salary-rates`, {
+          kind: 'monthly',
+          amountPaise: rupees * 100,
+          fromMonth: '2026-10',
+        });
+        expect(rate.status, JSON.stringify(rate.body)).toBe(201);
+      }
+      await at(shop, NOW);
+    });
+
+    it('counts a finished month nobody finalized yet, and owes nothing for it', async () => {
+      expect(await salary()).toEqual({
+        month: '2026-10',
+        duePaise: 0,
+        peopleDue: 0,
+        advancePaise: 0,
+        peopleWithAdvance: 0,
+        toFinalize: 3,
+        topDue: [],
+      });
+    });
+
+    it('adds up what is still to pay and to come back, most owed first, branch by branch', async () => {
+      await post(`/salary/people/${id('Chitra')}/advances`, { amountPaise: 500_000, mode: 'cash' });
+      for (const [name, payablePaise] of [
+        ['Asha', 1_200_000],
+        ['Bala', 900_000],
+      ] as const) {
+        await post(`/salary/people/${id(name)}/months/2026-10/finalize`, { payablePaise });
+      }
+      await post(`/salary/people/${id('Asha')}/payments`, { amountPaise: 1_000_000, mode: 'upi' });
+      const all = await salary();
+      expect(all).toEqual({
+        month: '2026-10',
+        duePaise: 1_100_000,
+        peopleDue: 2,
+        advancePaise: 500_000,
+        peopleWithAdvance: 1,
+        toFinalize: 1,
+        topDue: [
+          { userId: id('Bala'), name: 'Bala', duePaise: 900_000 },
+          { userId: id('Asha'), name: 'Asha', duePaise: 200_000 },
+        ],
+      });
+      expect(await salary(`?branch=${second}`)).toMatchObject({ duePaise: 900_000, toFinalize: 0 });
+      // The page it opens says the same.
+      const page = await read<SalaryMonthView>(shop.owner, '/salary/months/2026-10');
+      expect(salaryTotals(page.people)).toMatchObject({ duePaise: 1_100_000, toFinalize: 1 });
+      // Always now, whatever period the page shows (#1).
+      expect(await salary('?range=last_month')).toEqual(all);
+    });
+
+    it('keeps someone who left, until they are paid', async () => {
+      const left = await shop.owner.call('POST', `/staff/${id('Bala')}/deactivate`, {});
+      expect(left.status, JSON.stringify(left.body)).toBeLessThan(300);
+      expect(await salary()).toMatchObject({ duePaise: 1_100_000, peopleDue: 2 });
+      await post(`/salary/people/${id('Bala')}/payments`, { amountPaise: 900_000, mode: 'cash' });
+      expect(await salary()).toMatchObject({ duePaise: 200_000, peopleDue: 1 });
+    });
+
+    it('shows nothing of another business', async () => {
+      const other = await open('salaries-other', 'unregistered');
+      await at(other, NOW);
+      expect(await widget<SalaryWidget>(other, 'salary')).toMatchObject({
+        duePaise: 0,
+        toFinalize: 0,
+        topDue: [],
+      });
+      await at(shop, NOW);
+    });
+  });
+
   describe('branches (08 #4)', () => {
     let shop: Shop;
     let second: string;
@@ -1444,7 +1550,16 @@ describe('the owner dashboard', () => {
       'items.view',
       'stock.view',
     ];
-    const ROUTES = ['sales', 'profit', 'payments', 'udhaar', 'stock', 'attendance', 'top-items'];
+    const ROUTES = [
+      'sales',
+      'profit',
+      'payments',
+      'udhaar',
+      'stock',
+      'attendance',
+      'salary',
+      'top-items',
+    ];
 
     /** Sets the cashier's switches; answers which widgets the open login may read right after. */
     async function openedWith(permissions: string[]) {
@@ -1495,6 +1610,7 @@ describe('the owner dashboard', () => {
         'stock',
         'attendance',
       ]);
+      expect(await openedWith([...DEFAULTS, 'salary.view'])).toEqual(['stock', 'salary']);
       expect(await openedWith(DEFAULTS)).toEqual(['stock']);
     });
 

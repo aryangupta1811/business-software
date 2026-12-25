@@ -59,6 +59,7 @@ Gaps the points above left open, filled on 2026-12-25 (`docs/plans/2026-12-25-p2
 - **Branches next to each other (`00` #13)** is a widget with net sales, the change, bills and gross profit per branch, best seller first. It shows while all branches are shown; pressing a branch switches to it. An archived branch shows only if it sold in the period. Hiding gross profit hides it here too.
 - **"Udhaar collected this week" (#5)** is the last seven days, as `03` #12 decided and the Customers page counts, not since Monday.
 - **Low stock over all branches** counts an item once, as the Items page does; the rows stay one per branch.
+- **Pending salaries (#9)** counts finalized salaries not fully paid. A finished month nobody finalized yet is shown as a number of people, not an amount, because its amount can still change. Staff see the card with "See salaries".
 - **A link to another page takes the branch choice along (#14)**, so the number there is the number here.
 
 ## Open questions
@@ -69,4 +70,4 @@ None.
 
 - 2026-10-29 — Draft created from the planning chat on claude.ai.
 - 2026-11-24 — Finalized in fast-track sitting 3 (`docs/plans/2026-11-20-sitting-3.md`, items 6–10): the owner took every recommendation, including those added at the sitting: today against yesterday to the same time and custom-range comparison (#2), credit notes on their own day (#6), unknown costs (#8), what pending means (#9), widgets bounded by their pages (#11).
-- 2026-12-25 — Built the staff home page and the branches side by side (P2.10); gaps filled by Claude are in "Filled in while building". No decided point changed.
+- 2026-12-25 — Built the staff home page, the branches side by side and the salaries and advances card (P2.10); gaps filled by Claude are in "Filled in while building". No decided point changed.

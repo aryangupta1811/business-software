@@ -10,6 +10,7 @@ import {
   type MySalesWidget,
   type PaymentsWidget,
   type ProfitWidget,
+  type SalaryWidget,
   type SalesWidget,
   type StockWidget,
   type TopItemsWidget,
@@ -95,6 +96,15 @@ export class DashboardController {
     @Query(new ZodBodyPipe(dashboardQuerySchema)) query: DashboardQuery,
   ): Promise<AttendanceWidget> {
     return this.dashboard.attendance(caller, query);
+  }
+
+  @Permission(...WIDGET_PERMISSIONS.salary)
+  @Get('salary')
+  salary(
+    @CurrentCaller() caller: Caller,
+    @Query(new ZodBodyPipe(dashboardQuerySchema)) query: DashboardQuery,
+  ): Promise<SalaryWidget> {
+    return this.dashboard.salary(caller, query);
   }
 
   @Permission(...WIDGET_PERMISSIONS.top_items)

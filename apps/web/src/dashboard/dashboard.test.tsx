@@ -6,6 +6,7 @@ import type {
   BranchesWidget,
   PaymentsWidget,
   ProfitWidget,
+  SalaryWidget,
   SalesWidget,
   StockWidget,
   TopItemsWidget,
@@ -112,6 +113,19 @@ const ATTENDANCE: AttendanceWidget = {
   people: 5,
 };
 
+const SALARY: SalaryWidget = {
+  month: '2026-10',
+  duePaise: 1_100_000,
+  peopleDue: 2,
+  advancePaise: 500_000,
+  peopleWithAdvance: 1,
+  toFinalize: 1,
+  topDue: [
+    { userId: 'u2', name: 'Bala', duePaise: 900_000 },
+    { userId: 'u1', name: 'Asha', duePaise: 200_000 },
+  ],
+};
+
 const TOP: TopItemsWidget = {
   range: RANGE,
   byMoney: [
@@ -162,6 +176,7 @@ function dashboardApi(
     'GET /api/dashboard/udhaar': { body: UDHAAR },
     'GET /api/dashboard/stock': { body: STOCK },
     'GET /api/dashboard/attendance': { body: ATTENDANCE },
+    'GET /api/dashboard/salary': { body: SALARY },
     'GET /api/dashboard/top-items': { body: TOP },
     'GET /api/dashboard/layout': { body: { hidden: [] } },
     ...overrides,
@@ -312,6 +327,18 @@ test('counts the staff in, out and off today, and links to the register', async 
   );
 });
 
+test('shows salaries still to pay, months to finalize and advances, and opens each page', async () => {
+  dashboardApi();
+  renderAt('/');
+  const salary = await card('Salaries and advances');
+  expect(await salary.findByText('₹11,000')).toBeInTheDocument();
+  expect(salary.getByText('still to pay · 2 people')).toBeInTheDocument();
+  expect(salary.getByText('1 salary for October 2026 not finalized yet')).toBeInTheDocument();
+  expect(salary.getByText('Advances to come back').parentElement).toHaveTextContent('₹5,000');
+  expect(salary.getByRole('link', { name: 'Bala' })).toHaveAttribute('href', '/salary/u2');
+  expect(salary.getByRole('link', { name: 'Open salaries' })).toHaveAttribute('href', '/salary');
+});
+
 test('ranks the best sellers by money, and by quantity on a click', async () => {
   dashboardApi();
   renderAt('/');
@@ -343,6 +370,17 @@ test('a new shop sees a sentence and a link to Billing, not zeros', async () => 
     },
     'GET /api/dashboard/stock': { body: { lowCount: 0, outCount: 0, rows: [] } },
     'GET /api/dashboard/attendance': { body: { ...ATTENDANCE, people: 0 } },
+    'GET /api/dashboard/salary': {
+      body: {
+        ...SALARY,
+        duePaise: 0,
+        peopleDue: 0,
+        advancePaise: 0,
+        peopleWithAdvance: 0,
+        toFinalize: 0,
+        topDue: [],
+      },
+    },
   });
   renderAt('/');
   const sales = await card('Net sales');
@@ -356,6 +394,8 @@ test('a new shop sees a sentence and a link to Billing, not zeros', async () => 
   const attendance = await card('Attendance today');
   expect(await attendance.findByText('No staff added yet.')).toBeInTheDocument();
   expect(attendance.getByRole('link', { name: 'Add staff' })).toHaveAttribute('href', '/staff');
+  const salary = await card('Salaries and advances');
+  expect(await salary.findByText('No salary or advance is pending.')).toBeInTheDocument();
 });
 
 test('a widget that fails shows its own error and Try again; the others keep working', async () => {

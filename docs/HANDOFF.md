@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session. Older handoffs are in git history: `git log -p docs/HANDOFF.md`.
 
-**Session:** 41 — v2: suppliers and purchases, the GST summary and salaries finished (2026-12-25).
+**Session:** 41 — v2: suppliers and purchases, the GST summary, salaries and dashboards finished (2026-12-25).
 
 **How the owner wants v2 run:** finish it without asking about small details. Take the recommended choice, write it down, and merge a PR once it is reviewed, tried in the running app and green. Ask first only for: AWS or anything that costs money, anything that could lose data, changing one of the owner's decisions, and sign-ins or keys only the owner has. The list and the order: `docs/plans/2026-12-25-v2-roadmap.md`.
 
@@ -12,11 +12,13 @@ Overwritten at the end of every session. Older handoffs are in git history: `git
 
 **Fixed: a mistaken purchase now leaves no wrong cost at other branches** (ADR 0052). A branch with no cost of its own borrows the item's last purchase price; cancelling the purchase now corrects that too.
 
-**Done: P2.4 Salary and advances** (ADR 0054, migration `0027`; the PR this file came with). A month is worked out from the register, with bonuses, fines and overtime; finalizing locks it. Advances come back at most 50% a month, salaries can be paid in parts, and someone who left gets a final settlement. Staff see their own finalized months. Tried in the running app in English and Hindi, light and dark, and at 1024 px: advance, bonus, finalize, part payment.
+**Done: P2.4 Salary and advances** (ADR 0054, migration `0027`, #115). A month is worked out from the register, with bonuses, fines and overtime; finalizing locks it. Advances come back at most 50% a month, salaries can be paid in parts, and someone who left gets a final settlement. Staff see their own finalized months. Tried in the running app in English and Hindi, light and dark, and at 1024 px: advance, bonus, finalize, part payment.
 
-**In progress, on local branches in worktrees, not pushed yet:** **P1.15 PR 2 PDFs** (`feat/p1.15-pdfs`, migration `0028`, ADR 0055) and **P2.10 Staff dashboard and branches view** (`feat/p2.10-staff-dashboard`).
+**Done: P2.10 Staff home page and branches side by side** (no migration; the PR this file came with). Staff see their own sales, held bills, low stock and attendance; the owner can switch on shop sales, profit or udhaar totals per person. Owners with several branches see them next to each other, and there is a card for salaries and advances. Five dashboard numbers that disagreed with their own pages now agree.
 
-**Next step:** review each, merge `main` into it, run the full suites, try it in the app and merge it. Then P2.5 salary slips and the rest of the roadmap.
+**In progress, on a local branch in a worktree, not pushed yet:** **P1.15 PR 2 PDFs** (`feat/p1.15-pdfs`, migration `0028`, ADR 0055): built and tested, not reviewed. Regenerate the snapshot of migration `0028` when merging `main` (it was made before `0027`).
+
+**Next step:** review the PDFs, merge `main` into the branch, run the full suites, try it in the app and merge it. Then P2.5 salary slips and the rest of the roadmap.
 
 **Watch out for:**
 - **`pnpm` doesn't work in the main checkout.** OneDrive blocks the links in `node_modules` ("Access is denied"). Work in a git worktree outside OneDrive and install there. The lasting fix is moving the repo out of OneDrive (owner's OK first).
@@ -29,6 +31,7 @@ Overwritten at the end of every session. Older handoffs are in git history: `git
 **Open, smaller:**
 - For the owner to confirm (Module 04 #9): the item's last purchase price is stored as the cost of one stock unit after free goods and discount, not the price printed on the supplier's bill.
 - Not tried on purchases: the internet dropping during a save, in the real app (tests cover it); a real scanner.
+- For the owner to confirm (Module 08): the Customers page shows udhaar totals to staff with "Find customers", which is on by default, while #10 hides them on the dashboard; and #7 says profit is the owner's only, while #10 lets the owner switch it on for a person (built as #10 says).
 - A CA should confirm: cancelling only on the same day, the 30 November limit for GST credit notes, and the seven points in section 10 of the GST export design.
 - A CA or labour consultant should confirm the salary warnings (deductions above 50%, fines above 3%), and that an absent day isn't counted as a deduction (salary design, section 3).
 - Rare and harmless: one salary request key used at the same instant for two people answers a server error; nothing is saved.

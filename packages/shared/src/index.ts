@@ -318,6 +318,7 @@ export {
   salaryMoneySchema,
   salaryMonthQuerySchema,
   salaryReversalSchema,
+  salaryTotals,
   type AdvanceWriteOffInput,
   type FinalizeMonthInput,
   type SalaryAdjustmentInput,
@@ -333,6 +334,7 @@ export {
   type SalaryRow,
   type SalarySlip,
   type SalaryStanding,
+  type SalaryTotals,
 } from './salary-requests.js';
 export {
   basisPointsToPercent,
@@ -615,4 +617,5 @@ export {
   type TopItem,
   type TopItemsWidget,
   type UdhaarWidget,
+  type SalaryWidget,
 } from './dashboard.js';

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { daysInMonth, isCalendarDate, weekdayOf } from './attendance.js';
 import { branchScope } from './fields.js';
 import type { Permission } from './business.js';
+import type { SalaryTotals } from './salary-requests.js';
 import type { BuiltInUnit } from './units.js';
 import { movementValue } from './stock.js';
 import { addDays } from './udhaar.js';
@@ -33,6 +34,7 @@ export const DASHBOARD_WIDGETS = [
   'udhaar',
   'stock',
   'attendance',
+  'salary',
   'top_items',
 ] as const;
 export type DashboardWidget = (typeof DASHBOARD_WIDGETS)[number];
@@ -51,6 +53,7 @@ export const WIDGET_PERMISSIONS = {
   udhaar: ['dashboard.udhaar'],
   stock: ['stock.view', 'items.view'],
   attendance: ['attendance.view_all'],
+  salary: ['salary.view'],
   top_items: ['dashboard.sales', 'items.view'],
 } as const satisfies Record<DashboardWidget, readonly [Permission, ...Permission[]]>;
 
@@ -397,6 +400,14 @@ export interface AttendanceWidget {
   /** Weekly off or a shop holiday. */
   off: number;
   people: number;
+}
+
+/** `GET /api/dashboard/salary` (08 #9): now, not a range. As the Salary page shows it. */
+export interface SalaryWidget extends SalaryTotals {
+  /** The last finished month, `YYYY-MM`: the one `toFinalize` is about. */
+  month: string;
+  /** Who is owed the most, largest first. */
+  topDue: { userId: string; name: string; duePaise: number }[];
 }
 
 export interface TopItem {

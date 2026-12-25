@@ -44,7 +44,7 @@ Update this as the project grows.
 | Largest exact amount in JavaScript | ≈ ₹90 lakh crore in paise (2^53) | ADR 0008 |
 | Business types in v1 | 5 | Module 00 |
 | Modules | 10 (00–09) | `docs/requirements/` |
-| ADRs | 50 (16 at kickoff) | `docs/decisions/` |
+| ADRs | 51 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
 | Automated tests | 3,024 on `main` (2026-12-24, after #104): 1,225 shared, 127 print, 710 web, 371 db, 591 api | `pnpm test` |
 | Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
@@ -2504,3 +2504,33 @@ Entry format:
 - **Why / what I learned:** a PR is a unit of review and of undoing. Splitting by layer (database, then API, then screens) gives PRs that do nothing useful alone; splitting by working slice gives PRs I can ship or revert. Risky changes stay separate because reverting one shouldn't take a feature with it. I left the old history alone: rewriting it breaks links and clones, and gains nothing.
 - **Say it in an interview:** "I counted my pull requests, found a third were only docs, and changed the rule to one per feature, except for risky changes, which stay small so they can be reverted alone."
 - **Follow-ups to expect:** aren't small PRs better? (small and complete is best; small and useless alone isn't); when would you split a feature? (when a reviewer can't hold it in their head, and then into slices that each work).
+
+### 2026-12-25 — Cancelling a bill without touching the bill `#architecture` `#database` `#money`
+- **What happened:** a cancelled bill is a new row in `bill_cancellations`; the bill never changes (ADR 0051). One transaction writes that row, brings the stock back at the cost it left at, takes the bill's udhaar and advance off the customer's account, and logs it. In the real app I cancelled a cash bill, a split cash, UPI and udhaar bill, and an advance bill: stock, balances, sales and profit came back to exactly what they were.
+- **Why / what I learned:** the app's database user may not update `bills`, and PostgreSQL asks for that right even to lock a row with `SELECT … FOR UPDATE`. So both cancels take an advisory lock on the bill's id, and look for an earlier cancellation only after they hold it. A unique key on the bill stands behind that.
+- **Say it in an interview:** "A saved bill is a legal document, so undoing it is a new record, not an edit. Two people can press Cancel together: an advisory lock makes them queue, and a unique constraint is the backstop."
+- **Follow-ups to expect:** why check after the lock? (before it, you can't see what the other transaction is about to commit); what protects an advisory lock? (only convention, so every correction calls the same function).
+
+### 2026-12-25 — A cancelled bill is not a payment `#money` `#mistake`
+- **What happened:** udhaar payments clear the oldest bill first. If a cancellation were just a negative entry, it would act like a payment: a customer with an old unpaid ₹600 bill and a new, cancelled ₹600 bill would be shown owing the new one, and the old one's overdue date would vanish. The rule now leaves out every entry of a cancelled bill.
+- **Why / what I learned:** a balance can be right while the story behind it is wrong. Test what the ledger says is owed, not only the total.
+- **Say it in an interview:** "The sum was correct either way. The bug would have been in which bill counted as overdue, so I tested that."
+- **Follow-ups to expect:** why compute it instead of storing it? (ADR 0050: a stored allocation can drift from the ledger).
+
+### 2026-12-25 — A barcode scanner is a keyboard that presses Enter `#frontend` `#gotcha`
+- **What happened:** the cancel box asks for a reason. In a normal form, Enter submits, so one stray scan would have cancelled a bill for good. Enter in that field now does nothing; only the red button does it. Each opening of the box has one request key, so pressing again after a lost connection gets the first answer instead of a second cancellation.
+- **Why / what I learned:** know the devices on the counter, not only the browser. And no reply doesn't mean nothing happened.
+- **Say it in an interview:** "For an action you can't undo, I removed the convenient shortcut on purpose, because the scanner would have used it."
+- **Follow-ups to expect:** is it still usable without a mouse? (yes: Tab to the button, then Enter).
+
+### 2026-12-25 — The generated migration silently missed two rules `#database` `#gotcha`
+- **What happened:** the migration generator reads our shared package from its built output, not its source. The build was old, so the new stock and udhaar kinds were missing from the generated database checks. Building first fixed it.
+- **Why / what I learned:** generated SQL is a draft. Build what it reads, then read what it wrote.
+- **Say it in an interview:** "I review generated migrations line by line, and this time that is how a missing constraint was found."
+- **Follow-ups to expect:** what would have caught it otherwise? (the first cancellation in the tests: the old check refuses the new kind).
+
+### 2026-12-25 — The backup test that failed only on a busy computer `#testing` `#devops`
+- **What happened:** the restore drill failed in full test runs and passed alone. The error was the 30-second limit, not a wrong count: the test starts a second PostgreSQL, which is slow when other test suites are running. That file now allows 180 seconds.
+- **Why / what I learned:** read the error before calling a test flaky, above all one that guards your data. A time limit should catch a hang, not measure how busy the computer is.
+- **Say it in an interview:** "I raised a timeout only after checking that no assertion had failed."
+- **Follow-ups to expect:** how do you tell slow from broken? (run it alone, and read which line gave up).

@@ -24,6 +24,7 @@ import {
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { hashToken } from '../auth/tokens.js';
+import { createRandom } from '../demo/prng.js';
 import type { Caller, SessionResolver } from '../http/session.js';
 import { FakeClock } from '../testing/browser.js';
 
@@ -129,11 +130,11 @@ describe('suppliers and purchases', () => {
     return { ...owner, userId: row?.id ?? '', role: 'staff', permissions };
   }
 
-  async function addBranch(owner: Caller, stateCode = '27'): Promise<Caller> {
+  async function addBranch(owner: Caller, stateCode = '27', code = 'B2'): Promise<Caller> {
     const [branch] = await rows<{ id: string }>(
       `insert into branches (business_id, name, code, state_code)
-       values ($1, 'Second', 'B2', $2) returning id`,
-      [owner.businessId, stateCode],
+       values ($1, 'Branch ' || $3::text, $3, $2) returning id`,
+      [owner.businessId, stateCode, code],
     );
     return { ...owner, branchId: branch?.id ?? '' };
   }
@@ -940,6 +941,195 @@ describe('suppliers and purchases', () => {
       });
       expect(back.status, JSON.stringify(back.body)).toBe(201);
       expect(await shelf(owner, rice)).toEqual({ quantity: 10_000, averageCost: 10_000 });
+    });
+
+    describe('at a branch that borrowed the last price, having no cost of its own', () => {
+      const KG = 1_000;
+      /** Rice at ₹90, a second branch, and one entry at ₹1,100 by mistake at the first. */
+      async function mistake(gstStatus = 'regular', overrides: Body = {}) {
+        const owner = await shop(gstStatus);
+        const second = await addBranch(owner);
+        const from = await supplier(owner, gstStatus === 'regular' ? {} : { gstin: null });
+        const rice = await item(owner, { purchasePrice: 9_000, ...overrides });
+        const buyAt = (caller: Caller, rupees: number) =>
+          buy(
+            caller,
+            draft(
+              from,
+              [line(rice, { unitCostPaise: rupees * 100 })],
+              rupees * (gstStatus === 'regular' ? 1_180 : 1_000),
+            ),
+          );
+        return { owner, second, rice, buyAt, wrong: await buyAt(owner, 1_100) };
+      }
+      const open = (caller: Caller, of: ItemView, unitCost?: number) =>
+        call('POST', `/items/${of.id}/stock/opening`, caller, {
+          quantity: 10 * KG,
+          requestKey: crypto.randomUUID(),
+          ...(unitCost !== undefined && { unitCost }),
+        });
+
+      it('puts right what a count or opening stock borrowed there', async () => {
+        const counted = await mistake();
+        await adjust(counted.second, counted.rice, 10 * KG);
+        expect((await shelf(counted.second, counted.rice)).averageCost).toBe(110_000);
+        await cancel(counted.owner, counted.wrong.id);
+        expect(await shelf(counted.second, counted.rice)).toEqual({
+          quantity: 10 * KG,
+          averageCost: 9_000,
+        });
+
+        const opened = await mistake();
+        expect((await open(opened.second, opened.rice)).status).toBe(201);
+        await cancel(opened.owner, opened.wrong.id);
+        expect((await shelf(opened.second, opened.rice)).averageCost).toBe(9_000);
+      });
+
+      it('mixes the right cost with what was really bought there since', async () => {
+        const { owner, second, rice, buyAt, wrong } = await mistake();
+        await adjust(second, rice, 10 * KG);
+        await buyAt(second, 120);
+        await cancel(owner, wrong.id);
+        // The later entry stands, so the last price is its own; 10 at ₹90 and 10 at ₹120.
+        expect((await readItem(owner, rice)).purchasePrice).toBe(12_000);
+        expect(await shelf(second, rice)).toEqual({ quantity: 20 * KG, averageCost: 10_500 });
+      });
+
+      it('goes back past every mistake, and to no cost when none was known', async () => {
+        const { owner, second, rice, buyAt, wrong } = await mistake();
+        const worse = await buyAt(owner, 1_200);
+        await adjust(second, rice, 10 * KG);
+        await cancel(owner, wrong.id);
+        expect((await shelf(second, rice)).averageCost).toBe(120_000);
+        await cancel(owner, worse.id);
+        expect((await shelf(second, rice)).averageCost).toBe(9_000);
+
+        const unknown = await mistake('regular', { purchasePrice: null });
+        await adjust(unknown.second, unknown.rice, 10 * KG);
+        await cancel(unknown.owner, unknown.wrong.id);
+        expect((await shelf(unknown.second, unknown.rice)).averageCost).toBeNull();
+      });
+
+      it('goes back past two mistakes cancelled newest first', async () => {
+        const { owner, second, rice, buyAt, wrong } = await mistake();
+        const worse = await buyAt(owner, 1_200);
+        await adjust(second, rice, 10 * KG);
+        await cancel(owner, worse.id);
+        expect((await shelf(second, rice)).averageCost).toBe(110_000);
+        await cancel(owner, wrong.id);
+        expect((await shelf(second, rice)).averageCost).toBe(9_000);
+      });
+
+      it('ends where the same days without any mistake end, in random histories', async () => {
+        const seed = Math.floor(Math.random() * 1e9);
+        const random = createRandom(seed);
+        const pick = (max: number) => random.int(0, max - 1);
+        for (let history = 0; history < 5; history += 1) {
+          const { owner, second, rice, buyAt: buyRice, wrong } = await mistake('unregistered');
+          const from = await supplier(owner, { name: 'Shah', gstin: null });
+          const twin = await item(owner, { purchasePrice: 9_000 });
+          const twinBuy = (caller: Caller, rupees: number) =>
+            buy(caller, draft(from, [line(twin, { unitCostPaise: rupees * 100 })], rupees * 1_000));
+          const mistakes = [wrong.id];
+          const steps: string[] = [];
+          for (let step = 0; step < 12; step += 1) {
+            const at = pick(3) === 0 ? owner : second;
+            const rupees = 80 + pick(5);
+            const kind = pick(6);
+            steps.push(`${String(kind)}${at === owner ? 'A' : 'B'}${String(rupees)}`);
+            if (kind === 0) mistakes.push((await buyRice(owner, 80 + pick(5))).id);
+            else if (kind === 1) {
+              const [id] = mistakes.splice(pick(mistakes.length), 1);
+              if (id !== undefined) await cancel(owner, id);
+            } else if (kind === 2) {
+              await buyRice(at, rupees);
+              await twinBuy(at, rupees);
+            } else if (at === second) {
+              // Counts, only where nothing was ever bought by mistake.
+              const quantity = (1 + pick(9)) * KG;
+              await adjust(at, rice, quantity);
+              await adjust(at, twin, quantity);
+            }
+          }
+          for (const id of mistakes) await cancel(owner, id);
+          const what = `seed ${String(seed)}, history ${String(history)}: ${steps.join(' ')}`;
+          expect(await shelf(second, rice), what).toEqual(await shelf(second, twin));
+          expect((await shelf(owner, rice)).averageCost, what).toBe(
+            (await shelf(owner, twin)).averageCost ?? null,
+          );
+          expect((await readItem(owner, rice)).purchasePrice, what).toBe(
+            (await readItem(owner, twin)).purchasePrice,
+          );
+        }
+      });
+
+      it('leaves every cost alone that did not come from the mistake', async () => {
+        const { owner, second, rice, buyAt, wrong } = await mistake();
+        expect((await open(second, rice, 9_500)).status).toBe(201);
+        await cancel(owner, wrong.id);
+        expect((await shelf(second, rice)).averageCost).toBe(9_500);
+
+        // Counted at a price the owner had set by hand meanwhile.
+        const other = await item(owner, { purchasePrice: 9_000 });
+        const typo = await buy(
+          owner,
+          draft(await supplier(owner, { name: 'Shah', gstin: null }), [line(other)], 110_000),
+        );
+        await rows('update items set purchase_price = 9200 where id = $1', [other.id]);
+        await adjust(second, other, 10 * KG);
+        await cancel(owner, typo.id);
+        expect((await shelf(second, other)).averageCost).toBe(9_200);
+
+        // Counted after an entry that was right, then the same cost typed by mistake again.
+        const right = await buyAt(owner, 100);
+        const third = await addBranch(owner, '27', 'B3');
+        await adjust(third, rice, 10 * KG);
+        const again = await buyAt(owner, 100);
+        await cancel(owner, again.id);
+        expect((await shelf(third, rice)).averageCost).toBe(10_000);
+        expect(right.cancelled).toBe(false);
+      });
+
+      it('keeps it out when goods sold there meanwhile come back later', async () => {
+        const { owner, second, rice, wrong } = await mistake('unregistered');
+        const sold = await call<{ id: string }>('POST', '/bills', second, {
+          billKey: crypto.randomUUID(),
+          priceList: 'retail',
+          customerId: null,
+          placeOfSupplyStateCode: '27',
+          lines: [
+            {
+              itemId: rice.id,
+              packId: null,
+              quantityThousandths: 5 * KG,
+              shownUnitPricePaise: 20_000,
+            },
+          ],
+          payments: [{ mode: 'cash', amountPaise: 100_000 }],
+          shownGrandTotalPaise: 100_000,
+        });
+        expect(sold.status, JSON.stringify(sold.body)).toBe(201);
+        await cancel(owner, wrong.id);
+        const back = await call('POST', `/bills/${sold.body.id}/cancel`, second, {
+          requestKey: crypto.randomUUID(),
+          reason: 'Not wanted',
+        });
+        expect(back.status, JSON.stringify(back.body)).toBe(201);
+        await adjust(second, rice, 5 * KG);
+        expect(await shelf(second, rice)).toEqual({ quantity: 5 * KG, averageCost: 9_000 });
+      });
+
+      it('holds when the count and the cancelling happen at the same moment', async () => {
+        for (let n = 0; n < 6; n += 1) {
+          const { owner, second, rice, wrong } = await mistake();
+          const [, done] = await Promise.all([
+            adjust(second, rice, 10 * KG),
+            cancel(owner, wrong.id),
+          ]);
+          expect(done.status, JSON.stringify(done.body)).toBe(201);
+          expect((await shelf(second, rice)).averageCost).toBe(9_000);
+        }
+      });
     });
 
     it('warns below zero, or refuses under "block", when goods are gone (`01` #12)', async () => {

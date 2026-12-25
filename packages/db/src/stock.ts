@@ -14,9 +14,17 @@ import {
   type Paise,
   type StockMovementKind,
 } from '@business-software/shared';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { syncStockAlerts } from './alerts.js';
-import { creditNotes, items, itemStock, stockMovements } from './schema.js';
+import { priceWithoutCancelled, readPriceSteps } from './last-price.js';
+import {
+  creditNotes,
+  items,
+  itemStock,
+  purchaseCancellations,
+  purchaseLines,
+  stockMovements,
+} from './schema.js';
 import type { Transaction } from './tenancy.js';
 
 export interface StockLine {
@@ -121,13 +129,19 @@ interface CostReplay {
   cancelled: Set<string>;
 }
 
+/** Kinds that take the item's last purchase price when the branch has no cost of its own. */
+const BORROWS_PRICE = ['opening', 'adjustment', 'sale'] as const satisfies StockMovementKind[];
+const borrowsPrice = (kind: StockMovementKind) =>
+  (BORROWS_PRICE as readonly StockMovementKind[]).includes(kind);
+
 /** Read under the item's stock row lock, one item at a time: a popular item has many movements. */
 async function readCostReplay(
   tx: Transaction,
   { branchId, itemId }: { branchId: string; itemId: string },
 ): Promise<CostReplay> {
-  const movements = await tx
+  const rows = await tx
     .select({
+      id: stockMovements.id,
       kind: sql<StockMovementKind>`${stockMovements.kind}`,
       quantity: stockMovements.quantity,
       unitCost: stockMovements.unitCost,
@@ -145,16 +159,23 @@ async function readCostReplay(
     .where(and(eq(stockMovements.branchId, branchId), eq(stockMovements.itemId, itemId)))
     .orderBy(asc(stockMovements.id));
   const cancelled = new Set<string>();
-  for (const { kind, purchaseId } of movements) {
+  for (const { kind, purchaseId } of rows) {
     if (kind === 'purchase_cancelled' && purchaseId !== null) cancelled.add(purchaseId);
   }
+  const prices = await readPriceSteps(tx, [itemId]);
+  // The replay uses these costs only where the branch had none, so there they were borrowed.
+  const movements = rows.map(({ id, ...row }) =>
+    borrowsPrice(row.kind)
+      ? { ...row, unitCost: priceWithoutCancelled(prices, id, row.unitCost) }
+      : row,
+  );
   return { movements, cancelled };
 }
 
 /**
  * The items of `lines` whose average can't simply be mixed on: a purchase being cancelled now,
- * and sold goods coming back to an item that had one cancelled, as their bill may carry the
- * mistaken cost.
+ * and sold goods coming back to an item that had one cancelled at any branch, as their bill may
+ * carry the mistaken cost.
  */
 async function costReplays(
   tx: Transaction,
@@ -174,7 +195,6 @@ async function costReplays(
       .from(stockMovements)
       .where(
         and(
-          eq(stockMovements.branchId, branchId),
           inArray(stockMovements.itemId, comingBack),
           eq(stockMovements.kind, 'purchase_cancelled'),
         ),
@@ -188,6 +208,49 @@ async function costReplays(
     replays.set(itemId, replay);
   }
   return replays;
+}
+
+/**
+ * Works out again the average cost at the other branches that borrowed a cancelled purchase's
+ * price: the ones where something was written down since at the cost of an entry now cancelled
+ * (this one or another, as one mistake may stand on the next). Their stock can't change
+ * meanwhile: whoever cancels a purchase has locked its items for update, and every `moveStock`
+ * needs a share of that lock.
+ */
+async function returnBorrowedCosts(
+  tx: Transaction,
+  { branchId, purchaseId, itemIds }: { branchId: string; purchaseId: string; itemIds: string[] },
+): Promise<void> {
+  const borrowers = await tx
+    .selectDistinct({ itemId: stockMovements.itemId, branchId: stockMovements.branchId })
+    .from(stockMovements)
+    .innerJoin(
+      purchaseLines,
+      and(
+        eq(purchaseLines.itemId, stockMovements.itemId),
+        eq(purchaseLines.costPerStockUnitPaise, stockMovements.unitCost),
+      ),
+    )
+    .innerJoin(
+      purchaseCancellations,
+      eq(purchaseCancellations.purchaseId, purchaseLines.purchaseId),
+    )
+    .where(
+      and(
+        inArray(stockMovements.itemId, itemIds),
+        ne(stockMovements.branchId, branchId),
+        gt(stockMovements.id, purchaseId),
+        inArray(stockMovements.kind, BORROWS_PRICE),
+      ),
+    )
+    .orderBy(asc(stockMovements.itemId), asc(stockMovements.branchId));
+  for (const borrower of borrowers) {
+    const { movements, cancelled } = await readCostReplay(tx, borrower);
+    await tx
+      .update(itemStock)
+      .set({ averageCost: averageWithout(movements, cancelled), updatedAt: new Date() })
+      .where(and(eq(itemStock.branchId, borrower.branchId), eq(itemStock.itemId, borrower.itemId)));
+  }
 }
 
 /** The bill the call's sold goods come back from. */
@@ -383,6 +446,10 @@ export async function moveStock(tx: Transaction, input: MoveStockInput): Promise
         updatedAt: new Date(),
       })
       .where(and(eq(itemStock.branchId, input.branchId), eq(itemStock.itemId, itemId)));
+  }
+  if (input.purchaseId !== undefined && input.lines[0]?.kind === 'purchase_cancelled') {
+    const { branchId, purchaseId } = input;
+    await returnBorrowedCosts(tx, { branchId, purchaseId, itemIds });
   }
   // Alerts follow the new balances in this same transaction (ADR 0046).
   await syncStockAlerts(tx, { itemIds, branchId: input.branchId });

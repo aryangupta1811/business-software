@@ -13,6 +13,7 @@
     "db:up": "docker compose up -d --wait --quiet-pull db mailpit",
     "app:up": "docker compose up -d --build --wait",
     "seed:demo": "pnpm --filter @business-software/api exec node --env-file-if-exists=../../.env dist/demo/seed-cli.js",
+    "eval:assistant": "pnpm --filter @business-software/api exec node --env-file-if-exists=../../.env dist/assistant/eval/cli.js",
     "db:generate": "pnpm --filter @business-software/db db:generate",
     "db:migrate": "pnpm --filter @business-software/db db:migrate",
     "format": "prettier --write .",

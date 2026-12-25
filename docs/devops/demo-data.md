@@ -12,7 +12,8 @@ The public demo is one shared kirana shop that a visitor opens with a click ("Tr
 | Stock coming in | 60% of what the history needs is opening stock on the first day; the suppliers bring the rest in weekly deliveries. Together they are sized so that a few items end the history low and one is out of stock |
 | Suppliers and purchases | three suppliers with a bill each a week: a grain trader from Maharashtra (CGST + SGST, every second bill on credit), a wholesaler from Gujarat (IGST, 2% discount, free biscuits, half paid) and a dairy without GST (always paid). Prices move up to 3%, so average costs do too. One dairy bill is typed with a wrong number, cancelled and entered again |
 | Bills | 42 full days of history before today (Indian time), plus today's bills up to the moment the seed runs (none before 08:00), about 1,300 to 1,500 bills, more when Diwali is inside the 42 days: busier weekends, a Diwali week at twice the normal rate, morning and evening rushes, cash / UPI / card / split / udhaar |
-| Customers | 12, plus a tiffin centre with a (made-up) GSTIN that gets tax invoices; 6 owe udhaar, 2 of them overdue; regular ones pay part every 10 to 16 days; one has an opening balance from "the old notebook" |
+| Older months | before those 42 days, back to two weeks before last year's Diwali (P3.1), so "this Diwali against last Diwali" has an answer. Both Diwali fortnights are full weeks; the quiet months between them get about 15% of the bills. Only the owner bills here, in cash or UPI, and the shelves are filled every 14 days. No staff, udhaar, returns or supplier discounts: those start with the 42 days |
+| Customers | 12, plus a tiffin centre with a (made-up) GSTIN that gets tax invoices; 6 owe udhaar, 2 of them overdue; one stopped coming over a month ago; regular ones pay part every 10 to 16 days; one has an opening balance from "the old notebook" |
 | Cancelled bills and returns | 3 bills cancelled on their own day; 4 credit notes, one of them for faulty goods that are written off |
 | Staff | the owner, a cashier with a login (`cashier`), and a helper with no login; the cashier has the usual switches and the assistant, and is off on Sundays. Both joined on the 1st of the history's first month |
 | Attendance | only days that differ are marked, as an owner would: late, absent, half day, paid leave, overtime. A day the cashier is away has no bills by the cashier |
@@ -35,7 +36,7 @@ Run from the repo root, after `pnpm build` (the command runs the built code).
 | --- | --- |
 | `pnpm seed:demo` | Builds a demo shop **if there is none, or the newest is 7 days old or more**. Run twice in a row, the second run does nothing. |
 | `pnpm seed:demo --force` | Builds a new one now (by hand, before an interview). |
-| `pnpm seed:demo --days 14` | A shorter history (1 to 400 days). Opening stock scales with it. |
+| `pnpm seed:demo --days 14` | Only the recent part, and shorter (1 to 400 days), without the older months. Quick: use it for trying something out. Opening stock scales with it. |
 
 Locally: `pnpm db:up`, `pnpm db:migrate`, `pnpm build`, then `pnpm seed:demo`. To see the buttons, put `DEMO_ENABLED=true` in `.env` and start the app (`pnpm dev`); the login page then shows "Try as the owner" and "Try as a cashier".
 
@@ -61,9 +62,13 @@ The app has no DELETE and the entry log is append-only (ADR 0007), so a reset **
 
 **When:** the worker checks at every start (`apps/api/src/demo/worker-reset.ts`): if the newest demo is 7 days old or more it builds a new one in the background. The server is off most of the time (ADR 0032), so there is no nightly job; "worker starts" is the schedule. By hand: `--force` above.
 
-**Size today** (P2.11, 2026-12-25): 43 days, 1,293 bills, 3,175 bill lines, 3,393 stock movements and 1,625 log entries in 130 seconds on a laptop with other work running.
+**Size today** (P3.1, 2026-12-25): 445 days (7 October 2025 to today), 4,143 bills, 10,228 bill lines, 11,246 stock movements and 5,368 log entries in 537 seconds on a laptop with other work running. About 22 MB a shop, so weekly resets would add about 1.1 GB a year against RDS's 20 GB. Just before a Diwali the history is longest, about two years: then expect nearly twice the time.
 
-**Size when it was first built** (measured at P1.20, as D5 asked): 42 days, 1,452 bills, 3,600 bill lines, 3,600 stock movements and 1,700 log entries took **7.5 MB** (5.2 KB a bill) and about 90 seconds on a laptop. Weekly, that is about 400 MB a year against RDS's 20 GB, far under D5's estimate of 2 to 3 GB. The ADR's "two Diwalis need more than a year of history, so older months get fewer bills" belongs to Demo data v3 (P3.1) and was not built here.
+**To measure at the next deploy:** the demo server is smaller than the laptop, so the build will take longer there. It runs in the background, and visitors use the old shop until the new one is ready. If the server stops first, the next start begins again, and the half-built shop stays behind, linked to nothing. If it doesn't finish in a normal session, let the worker build only the recent part (`days: 42` in `worker-reset.ts`) and run the full build by hand.
+
+**Size before the older months** (P2.11, 2026-12-25): 43 days, 1,293 bills, 3,175 bill lines, 3,393 stock movements and 1,625 log entries in 130 seconds on a laptop with other work running.
+
+**Size when it was first built** (measured at P1.20, as D5 asked): 42 days, 1,452 bills, 3,600 bill lines, 3,600 stock movements and 1,700 log entries took **7.5 MB** (5.2 KB a bill) and about 90 seconds on a laptop. Weekly, that is about 400 MB a year against RDS's 20 GB, far under D5's estimate of 2 to 3 GB. The ADR's "two Diwalis need more than a year of history, so older months get fewer bills" came with P3.1.
 
 ## What a visitor may not do
 
@@ -75,7 +80,7 @@ A server-side flag (`businesses.demo`) checked inside each service's own transac
 - changing the GST status, the business type or the invoice label;
 - archiving a branch.
 
-Everything else works. Not built, because the features aren't: the assistant's `$5` cap and 10 questions an hour per visitor (P3.5), and the Excel row limit (Excel import is in the backlog).
+Everything else works. The assistant has its own limits here: $5 a month for all demo shops together and 10 questions an hour per visitor (ADR 0056). Not built, because the feature isn't: the Excel row limit (Excel import is in the backlog).
 
 ## Not done: the "reset by hand" GitHub workflow
 

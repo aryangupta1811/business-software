@@ -3,7 +3,7 @@
 // names are common first and last names with no one in mind, and every phone number starts with
 // a 1, which no Indian mobile number does, so a WhatsApp link built from one opens no real chat
 // (ADR 0016's 2026-11-24 note). Rates and HSN codes are plausible, not tax advice.
-import type { BuiltInUnit } from '@business-software/shared';
+import { FESTIVAL_DATES, type BuiltInUnit, type Festival } from '@business-software/shared';
 
 export const SHOP = {
   name: 'Demo Kirana Store',
@@ -564,6 +564,8 @@ export interface DemoCustomer {
   udhaar: 'none' | 'pays_regularly' | 'overdue';
   /** Share of bills that are this customer's, relative to the others. */
   weight: number;
+  /** Stopped coming this many days before the history ends. */
+  goneForDays?: number;
   /** The old notebook's balance on day one, in paise. */
   opening?: number;
 }
@@ -665,6 +667,7 @@ export const CUSTOMERS: readonly DemoCustomer[] = [
     dueDays: 30,
     udhaar: 'none',
     weight: 2,
+    goneForDays: 38,
   },
 ];
 
@@ -746,10 +749,13 @@ export const SUPPLIERS: readonly DemoSupplier[] = [
   },
 ];
 
-/** Dates Indian shops are busy before. Peaks apply to the `lead` days up to and on the date. */
-export const FESTIVALS: readonly { date: string; name: string; lead: number; boost: number }[] = [
-  { date: '2025-10-20', name: 'Diwali', lead: 6, boost: 2.1 },
-  { date: '2026-03-04', name: 'Holi', lead: 3, boost: 1.5 },
-  { date: '2026-11-08', name: 'Diwali', lead: 6, boost: 2.1 },
-  { date: '2027-03-22', name: 'Holi', lead: 3, boost: 1.5 },
-];
+/** Festivals Indian shops are busy before: the `lead` days up to and on the date. */
+const PEAKS: Partial<Record<Festival, { lead: number; boost: number }>> = {
+  diwali: { lead: 6, boost: 2.1 },
+  holi: { lead: 3, boost: 1.5 },
+};
+
+export const BUSY_DATES = FESTIVAL_DATES.flatMap(({ festival, date }) => {
+  const peak = PEAKS[festival];
+  return peak === undefined ? [] : [{ festival, date, ...peak }];
+});

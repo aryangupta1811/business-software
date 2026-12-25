@@ -32,6 +32,7 @@ Read files when a task needs them. Don't load everything at once.
 | `docs/devops/aws-account.md` | AWS account setup, sign-in and Free plan rules | AWS console or cloud work |
 | `docs/devops/terraform.md` | Terraform plan/apply, start and stop, server access, database facts, errors seen | Any Terraform or AWS resource work |
 | `docs/devops/demo-data.md` | The demo shop: what the seed makes, the command, the weekly reset, what visitors may not do | Demo data or the demo login |
+| `docs/devops/assistant-eval.md` | The assistant's 50 test questions: commands, cost, how answers are marked, results | Any change to the assistant, its lookups or its model |
 | `docs/devops/backup-restore.md` | Nightly backups to S3, the restore drill, getting data back | Any backup, restore or database-recovery work |
 | `docs/devops/secrets.md` | Where secrets live and the five ways they leak (git, images, browser, CI, logs) | Anything touching a password, key or token |
 | `docs/devops/security-scans.md` | The weekly scan of packages, images and Terraform: what to do when it is red | A red `security` run, or a Dockerfile change |
@@ -69,6 +70,7 @@ Run from the repo root. Node 24+, pnpm 12.
 - Build: `pnpm build` (TypeScript project references → `dist/`)
 - Database: `pnpm db:up` (PostgreSQL in Docker Compose), `pnpm db:migrate`, `pnpm db:generate`. First time: copy `.env.example` to `.env` (`docs/devops/local-database.md`)
 - Demo shop: `pnpm seed:demo [--force]` after `pnpm build` (`docs/devops/demo-data.md`)
+- Assistant eval: `pnpm eval:assistant` (free); `--ask` talks to Claude and costs money (`docs/devops/assistant-eval.md`)
 - Test: `pnpm test` (Vitest, every package; Docker Desktop must be running for the integration tests)
 - Lint: `pnpm lint` (ESLint with type-aware rules)
 - Type-check: `pnpm typecheck`

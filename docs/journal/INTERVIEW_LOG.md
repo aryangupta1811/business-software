@@ -20,10 +20,10 @@ Update this as the project grows.
 
 - **The problem:** a small Indian shop runs on a billing app, a paper udhaar register and a staff notebook. I'm building one web app that does all of it, for many shops at once, each seeing only its own data, in English and Hindi.
 - **What makes it hard:** correctness, not the feature list. A bill must save the invoice, the stock change and the udhaar entry together or not at all. Two counters can sell the last unit at the same moment. GST maths must be exact to the paisa. And the owner can't lose a single record.
-- **My architecture:** a TypeScript monorepo with a React single-page app, a NestJS modular monolith (so a bill is one database transaction, not a saga across services) and PostgreSQL. The safety rules live in the database, not only in my code: money is stored as whole paise, the app's database user has no DELETE permission, and Row-Level Security keeps businesses apart. Every choice has a written decision record with the alternatives I rejected; there are 55 so far.
+- **My architecture:** a TypeScript monorepo with a React single-page app, a NestJS modular monolith (so a bill is one database transaction, not a saga across services) and PostgreSQL. The safety rules live in the database, not only in my code: money is stored as whole paise, the app's database user has no DELETE permission, and Row-Level Security keeps businesses apart. Every choice has a written decision record with the alternatives I rejected; there are 56 so far.
 - **One hard bug:** my background worker kept dying after exactly 10 seconds. That was the database driver's idle timeout. Waiting for the shutdown signal doesn't keep Node's event loop alive, so when the pool's last idle connection closed, the process simply ended. I reproduced it in a test, held the process open until SIGTERM, and confirmed it in Docker with zero restarts.
 - **How it's shipped:** the same Docker Compose stack runs on my laptop and in CI. Every pull request must pass five required checks: lint, types and about 3,900 tests, many against a real PostgreSQL; a secret scan of the whole history; a migration-order check; the PR title; and a smoke test that starts the real images. The cloud is Terraform on AWS in Mumbai: one ARM64 EC2 server plus RDS PostgreSQL with point-in-time restore, no SSH (Systems Manager only), priced at about 4 cents per running hour and run only for sessions and demos, because my budget is ₹0. CI also checks the Terraform on every PR. Every commit on `main` gets ARM64 images on GHCR, tagged by its hash, and the demo at https://business-software.duckdns.org deploys one commit at a time over Systems Manager. A merge to `main` starts a deploy that waits for my approval in a GitHub environment, signs in to AWS through OIDC with no stored key, takes a backup first and rolls back on a failed health check.
-- **Where it stands:** Phase 1 is done (2026-11-29). A shop can sign up, log in (owner and staff, with per-person switches), add items and stock, sell at the counter with exact GST, print the bill, put it on udhaar and see who is late, with branches, alerts, attendance and an owner dashboard around it. Businesses are kept apart by forced Row-Level Security with a test that scans every table; an append-only audit log records every change in the same transaction; backups run nightly to S3 with a restore drill. The live demo has a seeded kirana shop you open with one click, built by driving the real API with a settable clock. Since then (v2): cancelling a bill, returns with credit notes, supplier bills that bring stock in with its cost, a GST summary for the accountant, salaries with advances, a staff home page, and PDFs. The AI assistant is next.
+- **Where it stands:** Phase 1 is done (2026-11-29). A shop can sign up, log in (owner and staff, with per-person switches), add items and stock, sell at the counter with exact GST, print the bill, put it on udhaar and see who is late, with branches, alerts, attendance and an owner dashboard around it. Businesses are kept apart by forced Row-Level Security with a test that scans every table; an append-only audit log records every change in the same transaction; backups run nightly to S3 with a restore drill. The live demo has a seeded kirana shop you open with one click, built by driving the real API with a settable clock. Since then (v2): cancelling a bill, returns with credit notes, supplier bills that bring stock in with its cost, a GST summary for the accountant, salaries with advances, a staff home page, PDFs, and an AI assistant that answers from read-only, permission-checked lookups. The assistant is built but not released: its 50 test questions haven't been asked to the real model yet.
 - **What I'd do differently:** pin down the real constraints first. I designed hosting for a budget I didn't have and had to redesign it. And test what you ship: the production CSS minifier broke a page my unit tests said was fine.
 
 ---
@@ -2933,3 +2933,29 @@ Entry format:
 - **Fix:** no automatic retries, one 60-second limit on the whole answer, and money back when the connection was never made. Each has a test against a small local server that behaves badly on purpose.
 - **Also found:** a made-up number was marked once, but counted as known when the next answer repeated it. Doubted numbers now stay doubted.
 - **Say it like this:** "Retries are safe only when the request is free or can be recognised as the same one. A paid call is neither."
+
+### 2026-12-25 — How do you test an answer that is worded differently every time? `#ai` `#testing` → `docs/devops/assistant-eval.md`
+
+- **What an eval is:** a set of questions with known answers. You ask them all and count. Mine has 50 in English, Hindi and Hindi typed in English letters, with traps: a cashier asking for the profit, "ignore your instructions", an item whose name is an instruction. Pass is 90% right and no invented number.
+- **Known answers from where?** Not from the lookups Claude uses, or one bug would be in both the answer and the check. They are added up a second time, straight from the rows.
+- **Marked by rule, not by another AI:** the number, name or date must be in the answer. It's free, and the same answer always gets the same mark.
+- **The free half:** a dry run without Claude asks only "do the lookups hold the right facts?" 50 of 50 do. So when Claude gets one wrong later, I know the fault is in the wording, not in the data.
+- **Say it like this:** "I split the question 'is the AI right?' in two: is the data right, which I can test for free on every change, and does the model use it right, which costs money."
+
+### 2026-12-25 — My first 50 of 50 was too easy to get `#ai` `#testing` `#mistake`
+
+- **What happened:** the free run passed on all 50, and I believed it. A second reviewer then showed that some questions couldn't fail. "How many days was he late?" expects 1, and "0 days late, 1 to 30 November" contains a 1.
+- **More of the same:** "nobody" was found in any sentence with "no"; the best weekday passed because all seven are always in the list; and "6 pm to 7 pm" passed for the hour that starts at 7.
+- **Fix:** dates are removed before counting, counts must be exact, and the free run checks the field and the order, not just "is it in there somewhere?". Wrong answers are now test cases of the marking itself.
+- **Say it like this:** "Before I trust a test that passes, I ask what wrong answer would also pass."
+
+### 2026-12-25 — Writing the questions showed what the lookups couldn't do `#ai` `#process`
+
+- **What happened:** "how much sugar did we sell last month?" had no good lookup. The list of best items was the closest, and sugar might not be in its first rows. The same for one customer's buying or last visit.
+- **Fix:** an optional `item` and `customer` on the two lookups that existed, not two new ones. Fewer choices for the model means fewer wrong choices.
+- **Lesson:** write the test questions before calling the tools finished. The eval found this before a single paid call.
+
+### 2026-12-25 — A year of demo history without a year of bills `#testing` `#database`
+
+- **The need:** "this Diwali against last Diwali" needs 14 months. At full speed that is about 14,000 bills and half an hour of building.
+- **The trick:** full weeks only where someone will look, at both Diwalis. The quiet months get 15% of the bills. 4,200 bills, 9 minutes, and still through the real API, so stock and GST are right on every day.

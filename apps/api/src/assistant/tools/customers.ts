@@ -10,15 +10,18 @@ import {
   inReadOnly,
   may,
   money,
+  nameInput,
   NOT_STARTED,
   periodInput,
   periodsOf,
+  pick,
   pickBranch,
   readCustomers,
   REFUSED,
   say,
   sumOf,
   top,
+  withNotes,
 } from './common.js';
 import type { Lookup } from './lookup.js';
 
@@ -38,12 +41,18 @@ const input = z
       .max(3650)
       .optional()
       .describe(`Only for not_come: at least this many days (default ${String(DEFAULT_DAYS)})`),
+    customer: nameInput(
+      'Only this customer: what they bought in the period, or with not_come when they last came',
+    ).optional(),
     branch: branchInput.optional(),
   })
-  .superRefine(({ kind, period, days }, context) => {
+  .superRefine(({ kind, period, days, customer }, context) => {
     const wrong = (path: string, message: string) => {
       context.addIssue({ code: 'custom', path: [path], message });
     };
+    if (kind === 'new_and_repeat' && customer !== undefined) {
+      wrong('customer', 'Leave out for new_and_repeat');
+    }
     if (kind === 'not_come') {
       if (period !== undefined)
         wrong('period', 'Leave out for not_come: it counts back from today');
@@ -61,20 +70,41 @@ export function customersLookup(database: Database): Lookup<z.infer<typeof input
     description:
       'The shop\'s named customers: the top ones by sales or by number of bills in a period, who has not come for some days, and new against repeat customers. For what one customer buys use top_items with "customer"; for what customers owe use udhaar.',
     input,
-    run(caller, { kind, period, days = DEFAULT_DAYS, branch }, now) {
+    run(caller, { kind, period, days = DEFAULT_DAYS, customer, branch }, now) {
       if (!may(caller, 'dashboard.sales', 'customers.view')) return Promise.resolve(REFUSED);
       return inReadOnly(database, caller, async (tx) => {
         const place = await pickBranch(tx, caller, branch);
         if ('answer' in place) return place.answer;
         const today = businessDate(now);
-        const where = { ...at(place.one), by: kind };
+        const only = customer === undefined ? undefined : pick(await readCustomers(tx), customer);
+        if (only !== undefined && 'answer' in only) return only.answer;
+        const where = {
+          ...at(place.one),
+          by: kind,
+          ...(only !== undefined && { name: only.one.name }),
+        };
         if (kind === 'not_come' || period === undefined) {
+          if (only !== undefined) {
+            return say(where, await lastCame(tx, place.one.id, today, only.one));
+          }
           return say({ ...where, days }, await notCome(tx, place.one.id, today, days));
         }
         const periods = periodsOf(period, undefined, now);
         if (periods === null) return say({ ...period, ...where }, NOT_STARTED);
         const { current, notes } = periods;
         const sold = await salesByCustomer(tx, current, place.one.id);
+        if (only !== undefined) {
+          const sales = sold.get(only.one.id) ?? NO_SALES;
+          return say(
+            { ...periods.scope, ...where },
+            {
+              customer: only.one.name,
+              netSales: money(sales.inclusive),
+              bills: sales.bills,
+              ...withNotes(notes),
+            },
+          );
+        }
         const unnamed = sold.get('') ?? NO_SALES;
         sold.delete('');
         const names = new Map((await readCustomers(tx)).map((row) => [row.id, row.name]));
@@ -143,6 +173,17 @@ async function visitsOf(tx: Transaction, span: Span, branch: string) {
     .where(and(billsWhere(span, branch), isNotNull(bills.customerId)))
     .groupBy(bills.customerId);
   return new Map(rows.map((row) => [row.id, row]));
+}
+
+async function lastCame(
+  tx: Transaction,
+  branch: string,
+  today: string,
+  { id, name }: { id: string; name: string },
+) {
+  const last = (await visitsOf(tx, { from: EVER, to: today }, branch)).get(id)?.last;
+  if (last === undefined) return { customer: name, notes: ['No bill in this name yet.'] };
+  return { customer: name, lastBill: last, daysAgo: daysBetween(last, today) };
 }
 
 /** Whoever bought the most in all comes first: they are the ones worth calling back. */

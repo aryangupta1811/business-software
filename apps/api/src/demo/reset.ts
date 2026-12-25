@@ -19,6 +19,7 @@ export interface EnsureOptions {
   /** The real time; tests pass their own. */
   now?: Date;
   days?: number;
+  earlierFrom?: string;
   seed?: number;
   log?: (line: string) => void;
 }
@@ -51,6 +52,7 @@ export async function ensureDemoShop(options: EnsureOptions): Promise<EnsureResu
       databaseUrl: options.databaseUrl,
       now,
       ...(options.days !== undefined && { days: options.days }),
+      ...(options.earlierFrom !== undefined && { earlierFrom: options.earlierFrom }),
       ...(options.seed !== undefined && { seed: options.seed }),
       log,
     });

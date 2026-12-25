@@ -736,7 +736,18 @@ describe('the lookups', () => {
     expect((await ranked({ by: 'margin', order: 'worst' })).rows[0]).toMatchObject({
       item: 'Basmati Rice',
     });
-    expect((await ranked({ by: 'sales', category: 'grains' })).rows).toHaveLength(1);
+    const grains = await ranked({ by: 'sales', category: 'grains' });
+    expect(grains.rows).toHaveLength(1);
+    expect(grains).toMatchObject({ netSalesOfCategory: grains.rows[0]?.netSales });
+    expect((await ranked({ by: 'quantity', item: 'आटा' })).rows).toEqual([
+      { item: 'Atta', hindiName: 'आटा', netSales: '₹354.00', quantity: '3 piece' },
+    ]);
+    expect(await ranked({ by: 'sales', item: 'rice' })).toEqual({
+      ambiguous: ['Basmati Rice', 'Rice Bran Oil'],
+    });
+    // One item's sales must not read as its whole category's.
+    const both = { period: DECEMBER, by: 'sales', item: 'atta', category: 'grains' };
+    expect(await invalid('top_items', both)).toContain('Leave out when item is given');
     expect((await ranked({ by: 'sales', customer: 'ramesh kumar' })).rows).toEqual([
       { item: 'Atta', hindiName: 'आटा', netSales: '₹236.00', quantity: '2 piece' },
     ]);
@@ -774,6 +785,13 @@ describe('the lookups', () => {
       billsWithoutAName: { bills: 2, netSales: '₹250.00' },
     });
     expect((bySales.notes as string[])[0]).toContain('Only named customers count');
+    const gupta = { kind: 'by_sales', period: DECEMBER, customer: 'gupta' };
+    expect(await data(shop.owner, 'customers', gupta)).toMatchObject({
+      covers: { name: 'Ramesh Gupta' },
+      customer: 'Ramesh Gupta',
+      netSales: '₹218.00',
+      bills: 1,
+    });
 
     const all = { from: '2026-11-01', to: '2026-12-25' };
     const byBills = await data(shop.owner, 'customers', { kind: 'by_bills', period: all });
@@ -800,6 +818,12 @@ describe('the lookups', () => {
           boughtInAll: '₹50.00',
         },
       ],
+    });
+    const mitra = { kind: 'not_come', customer: 'purana' };
+    expect(await data(shop.owner, 'customers', mitra)).toMatchObject({
+      customer: 'Purana Mitra',
+      lastBill: '2026-11-02',
+      daysAgo: 53,
     });
     // The cancelled bill of the 9th is no visit: Kumar last came on the 1st, 24 days ago.
     const lately = await data(shop.owner, 'customers', { kind: 'not_come', days: 24 });

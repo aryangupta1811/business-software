@@ -314,7 +314,7 @@ Step 4 — The rest of Phase 1 (deferred 2026-11-10; none of it blocks a first d
 - [x] **P2.11 Demo data v2:** (done 2026-12-25, no migration, `docs/devops/demo-data.md`) purchases, staff, attendance, salary; also cancelled bills and returns
 - [ ] *(Deferred to the backlog, portfolio cut 2026-11-22: `ideas-backlog.md`)* Chosen ideas from `ideas-backlog.md`
 - [ ] **DevOps stage 9 — observability:** structured logs, metrics, dashboards, uptime checks, alert on a failed backup
-- [ ] **DevOps stage 10 — security review:** secrets, Trivy image scans, dependency audit, HTTPS, least privilege
+- [ ] **DevOps stage 10 — security review:** secrets, Trivy image scans, dependency audit, HTTPS, least privilege. (Scans done 2026-12-25: `.github/workflows/security.yml`, `docs/devops/security-scans.md`. Left: the review of the running AWS account, which needs the owner's sign-in.)
 - [ ] Phase 2 journal
 
 ## Phase 3 — AI assistant

@@ -2859,3 +2859,11 @@ Entry format:
 - **Fix:** the test now works out net sales by hand (bills not cancelled, less goods taken back) and first checks that the week really has a cancelled bill and a return. The best-seller test had the same hole and passed only because its item was never returned.
 - **What I missed:** I ran the demo tests before the push, not the other test that uses the same demo shop. Shared test data has users: search for them before changing it.
 - **Say it like this:** "A test that ignores a rule passes until the data uses that rule. So I assert that the interesting case is in the data."
+
+### 2026-12-25 — The first scan found 22 holes in a tool we never use `#devops` `#security` `#docker` → `docs/devops/security-scans.md`
+
+- **What it is:** a weekly GitHub Actions run that compares every package in our images with the public list of known holes (CVEs), plus `pnpm audit` and a check of the Terraform files.
+- **What it found:** our own packages were clean. The app image had 22 HIGH findings, all inside npm, which comes with the Node image. We start the app with `node`, so npm had no job there. I deleted it from the image instead of updating it.
+- **Gotcha:** Docker reuses a built layer until its text changes. `apk upgrade` would have run once and never again. A date in the Dockerfile (`PACKAGES_AS_OF`) is the switch: a new date runs it again.
+- **Not everything gets fixed:** Caddy's newest release still carries 8 old libraries, and three Terraform findings are choices for the ₹0 budget. Each has a written reason, and Caddy's have an expiry date, so they come back by themselves.
+- **Say it like this:** "A clean image is mostly a small image. The hole you can't have is in the package you didn't ship."

@@ -2,17 +2,17 @@
 
 Overwritten at the end of every session. Older handoffs are in git history: `git log -p docs/HANDOFF.md`.
 
-**Session:** 41 — v2: suppliers and purchases finished; GST export and salary started (2026-12-25).
+**Session:** 41 — v2: suppliers and purchases, and the GST summary, finished; salary started (2026-12-25).
 
 **How the owner wants v2 run:** finish it without asking about small details. Take the recommended choice, write it down, and merge a PR once it is reviewed, tried in the running app and green. Ask first only for: AWS or anything that costs money, anything that could lose data, changing one of the owner's decisions, and sign-ins or keys only the owner has. The list and the order: `docs/plans/2026-12-25-v2-roadmap.md`.
 
 **Done: P2.1 Suppliers and purchases** (ADR 0052, migration `0026`; the PR this file came with). A supplier's bill goes in from the keyboard: free goods, discounts, GST, freight, part payment, new MRP and selling price, a new item or supplier without leaving the page. Saving adds the stock and mixes the average cost. Cancelling takes the goods back out and works the average cost out again, also when some were already sold or come back later on a credit note. Reviewed by a second agent (8 server bugs and about 12 screen bugs, all fixed) and tried in the running app in English and Hindi, light and dark, at 1920 and 1024 px.
 
-**In progress, each on its own local branch in a worktree, not pushed yet:**
-- **P1.17 GST summary export**, `feat/p1.17-gst-export`.
-- **P2.4 Salary and advances**, `feat/p2.4-salary` (migration `0027`, ADR 0054; 0053 is kept for the GST export).
+**Done: P1.17 GST summary export** (ADR 0053, no migration). An owner-only page and an Excel file for the accountant, by month or quarter and by GSTIN, laid out like GSTR-1 with HSN, document numbers and the purchase register. It only adds up saved amounts and refuses to make a file that is a paisa off. Checked in the running app against plain SQL.
 
-**Next step:** review each one, merge `main` into it, run the full suites, try it in the app, and merge them one at a time. Then the roadmap from row 5.
+**In progress, on a local branch in a worktree, not pushed yet:** **P2.4 Salary and advances**, `feat/p2.4-salary` (migration `0027`, ADR 0054).
+
+**Next step:** review it, merge `main` into it, run the full suites, try it in the app, and merge it. Then the roadmap from row 5.
 
 **Watch out for:**
 - **`pnpm` doesn't work in the main checkout.** OneDrive blocks the links in `node_modules` ("Access is denied"). Work in a git worktree outside OneDrive and install there. The lasting fix is moving the repo out of OneDrive (owner's OK first).
@@ -26,7 +26,7 @@ Overwritten at the end of every session. Older handoffs are in git history: `git
 - For the owner to confirm (Module 04 #9): the item's last purchase price is stored as the cost of one stock unit after free goods and discount, not the price printed on the supplier's bill.
 - A second branch with no cost of its own keeps a wrong last price it took from a stock count (ADR 0052).
 - Not tried on purchases: the internet dropping during a save, in the real app (tests cover it); a real scanner.
-- A CA should confirm: cancelling only on the same day, and the 30 November limit for GST credit notes.
+- A CA should confirm: cancelling only on the same day, the 30 November limit for GST credit notes, and the seven points in section 10 of the GST export design.
 - A native Hindi reader should check the new texts, for example "वापस शेल्फ़ पर रखें (ख़राब हो तो टिक हटाएँ)".
 - Not tried: a real scanner and a real thermal printer on the cancel and return boxes; `Alt+R` may clash with AMD's Radeon software on some PCs.
 - Demo visitors can cancel and return the demo shop's bills until the weekly reset.

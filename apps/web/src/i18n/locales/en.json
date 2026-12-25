@@ -2498,8 +2498,8 @@
       "empty": "Nobody owes you anything."
     },
     "stock": {
-      "low_one": "{{count}} item low",
-      "low_other": "{{count}} items low",
+      "low_one": "item low",
+      "low_other": "items low",
       "out_one": "{{count}} out of stock",
       "out_other": "{{count}} out of stock",
       "left": "{{quantity}} left, low at {{level}}",

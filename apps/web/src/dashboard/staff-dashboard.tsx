@@ -50,7 +50,7 @@ export function StaffDashboard({ session }: { session: ActiveSession }) {
           {`${session.user.name} · ${session.business.name} · ${dates.fullDay(today)}`}
         </p>
       </div>
-      <div className="grid grid-flow-row-dense items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-flow-row-dense gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {sells && (
           <WidgetFrame title={t('dashboard.mine.title')} query={mine} className="lg:col-span-2">
             {(data) => <MySalesBody data={data} />}

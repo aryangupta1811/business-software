@@ -216,7 +216,10 @@ test('shows held bills with who holds them, low stock, and their own month', asy
     'href',
     '/bill?held=true',
   );
-  expect(await (await card('Low stock')).findByText('Paneer 200 g')).toBeInTheDocument();
+  const stock = await card('Low stock');
+  expect(await stock.findByText('Paneer 200 g')).toBeInTheDocument();
+  // The big number is not said twice.
+  expect(stock.getByText('item low')).toBeInTheDocument();
   const month = await card('Your attendance this month');
   expect(await month.findByText('Half-day')).toBeInTheDocument();
   expect(month.getByText('Present').parentElement).toHaveTextContent('12');

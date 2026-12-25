@@ -78,13 +78,18 @@ printf '%s\nAPP_URL=https://%s.duckdns.org\nEMAIL_LIMITED=true\n' \
 
 # The assistant's Claude key (ADR 0056), for the api alone. Without one in SSM the app starts and
 # the assistant says it isn't set up.
-if assistant_key=$(param assistant/anthropic-api-key 2>/dev/null); then
+if assistant_key=$(param assistant/anthropic-api-key 2>"$secrets/assistant.error"); then
   printf 'ANTHROPIC_API_KEY=%s\n' "$assistant_key" >"$secrets/assistant.env"
   echo "assistant: on"
 else
   : >"$secrets/assistant.env"
-  echo "assistant: off, no key in SSM" >&2
+  if grep -q ParameterNotFound "$secrets/assistant.error"; then
+    echo "assistant: off, no key in SSM" >&2
+  else # AWS's own words; they never hold the key.
+    echo "assistant: off, SSM didn't answer: $(cat "$secrets/assistant.error")" >&2
+  fi
 fi
+rm -f "$secrets/assistant.error"
 unset assistant_key
 
 # 4. Start. Pulls images it doesn't have yet; --wait returns once migrate has finished and

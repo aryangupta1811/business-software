@@ -8,6 +8,7 @@ export {
   MAX_LOOKUPS,
   MAX_QUESTION_LENGTH,
   QUESTION_OUTCOMES,
+  checkedNumbers,
   uncheckedNumbers,
   LOOKUP_SPLITS,
   type AssistantBlock,

@@ -30,6 +30,7 @@ import {
   businessDate,
   CHAT_DAYS,
   MAX_LOOKUPS,
+  checkedNumbers,
   uncheckedNumbers,
   type AssistantBlock,
   type AssistantChatView,
@@ -283,7 +284,7 @@ export class ChatService {
     const sources = [
       context,
       input.question,
-      ...history.flatMap((turn) => [turn.question, turn.answer]),
+      ...history.flatMap((turn) => [turn.question, checkedNumbers(turn)]),
     ];
     return { model: this.model, month, request, reserved, sources };
   }
@@ -400,7 +401,8 @@ export class ChatService {
           }
           used += 1;
           const result = await this.lookUp(caller, name, input, lookups, emit);
-          sources.push(JSON.stringify(input), result.content);
+          // What it asked for wrongly may be made up.
+          if (result.is_error !== true) sources.push(JSON.stringify(input), result.content);
           results.push({ type: 'tool_result', tool_use_id: id, ...result });
         }
         messages.push(

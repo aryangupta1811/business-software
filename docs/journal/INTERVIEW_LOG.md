@@ -2925,3 +2925,11 @@ Entry format:
 - **What happened:** two tests that upgrade an old database went red when I added a column. They make their shop with today's code, and Drizzle names every column it knows in an insert, also the ones left to their default.
 - **Fix:** the test shop is made with plain SQL that names only the columns it fills.
 - **The same thing in production:** new code must never start before its migration. That is why the deploy runs migrations first.
+
+### 2026-12-25 — A library's helpful default broke my money count `#ai` `#cost` `#bug` `#gotcha` → ADR 0056
+
+- **What happened:** nothing yet; a review found it before release. Anthropic's SDK asks again by itself, up to twice, also after a timeout. If the first try was received and billed, my code only counted the last one. The rule "the total is never too low" was false.
+- **Same place, two more:** its `timeout` only covers the wait until the answer starts, so a stuck answer could lock a person out for minutes. And a call that never left our server (no internet) kept its $0.08 aside all month: about 59 failed questions would have switched off a shop's assistant with nothing spent.
+- **Fix:** no automatic retries, one 60-second limit on the whole answer, and money back when the connection was never made. Each has a test against a small local server that behaves badly on purpose.
+- **Also found:** a made-up number was marked once, but counted as known when the next answer repeated it. Doubted numbers now stay doubted.
+- **Say it like this:** "Retries are safe only when the request is free or can be recognised as the same one. A paid call is neither."

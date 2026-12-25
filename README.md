@@ -102,7 +102,7 @@ Every choice has a written decision record with the options rejected: [50 ADRs](
 
 | | |
 | --- | --- |
-| Automated tests | 3,898 (shared, print, web, db, api) |
+| Automated tests | 3,899 (shared, print, web, db, api) |
 | Architecture Decision Records | 50 |
 | Interface languages | 2 (English, Hindi) |
 | Bill save target | under 1 second |

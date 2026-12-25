@@ -46,7 +46,7 @@ Update this as the project grows.
 | Modules | 10 (00–09) | `docs/requirements/` |
 | ADRs | 55 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 3,898 (2026-12-25): 1,369 shared, 198 print, 1,037 web, 478 db, 816 api | `pnpm test` |
+| Automated tests | 3,899 (2026-12-25): 1,369 shared, 198 print, 1,037 web, 478 db, 817 api | `pnpm test` |
 | Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
@@ -2837,3 +2837,10 @@ Entry format:
 
 - **What happened:** the new button called `/salary/slips/…` without `/api`. The screen still said "The PDF is in your downloads", because the test's fake server answers an unknown address with a harmless "ok".
 - **Caught by:** the line after it, which checks that the right address was called exactly once. **Lesson:** checking what the user sees is not enough where the fake is forgiving; also check what was sent.
+
+### 2026-12-25 — The random test found what the written ones couldn't `#testing` `#money` `#bug` → ADR 0052
+
+- **What happened:** CI went red on `main` after the PDF merge, in a purchases test the PDFs never touch. It looked flaky. It was a real bug: with three wrong purchases, one of them cancelled before the next was typed, cancelling the rest left the item's last price at ₹1,100 instead of ₹90.
+- **Cause:** going back from a cancelled price, the code met an entry that had already given its price back, saw a price that didn't match, and stopped. Now each step back looks at the shop as it was at that moment, and passes such entries by.
+- **Why it could be found:** the test makes random histories and compares each with the same days without any mistake. It prints its seed, so one CI failure could be replayed on the laptop at once.
+- **Say it like this:** "A red test I didn't expect is a question, not noise. A random test must print its seed, or its best find is lost."

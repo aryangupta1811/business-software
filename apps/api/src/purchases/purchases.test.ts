@@ -1020,6 +1020,17 @@ describe('suppliers and purchases', () => {
         expect((await shelf(second, rice)).averageCost).toBe(9_000);
       });
 
+      it('goes back past a mistake that was cancelled before the next one was made', async () => {
+        const { owner, second, rice, buyAt, wrong } = await mistake();
+        await cancel(owner, (await buyAt(owner, 1_200)).id);
+        const next = await buyAt(owner, 1_300);
+        await adjust(second, rice, 10 * KG);
+        await cancel(owner, wrong.id);
+        await cancel(owner, next.id);
+        expect((await readItem(owner, rice)).purchasePrice).toBe(9_000);
+        expect((await shelf(second, rice)).averageCost).toBe(9_000);
+      });
+
       it('ends where the same days without any mistake end, in random histories', async () => {
         const seed = Math.floor(Math.random() * 1e9);
         const random = createRandom(seed);

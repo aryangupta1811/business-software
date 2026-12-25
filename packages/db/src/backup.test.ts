@@ -36,6 +36,9 @@ const asBackupRole = {
 const rdsLikeAdmin = `create role rds_admin login createrole createdb;
   alter database postgres owner to rds_admin`;
 
+// A drill starts a second PostgreSQL, which can pass the usual 30 s on a busy computer.
+vi.setConfig({ testTimeout: 180_000 });
+
 /** An empty PostgreSQL holding restore-check.sh and the bootstrap files, like the drill's. */
 async function startScratch(): Promise<StartedPostgreSqlContainer> {
   const scratch = await new PostgreSqlContainer(composePostgresImage())

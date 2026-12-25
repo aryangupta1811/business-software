@@ -2,12 +2,13 @@
 import { billPaper, DOCUMENT_KINDS } from '@business-software/shared';
 import { describe, expect, it } from 'vitest';
 import { documentHtml, type DocumentData } from './document.js';
-import { sampleBill, sampleCreditNote, sampleStatement } from './sample.js';
+import { sampleBill, sampleCreditNote, sampleSalarySlip, sampleStatement } from './sample.js';
 
 const SAMPLES: DocumentData = {
   bill: billPaper(sampleBill()),
   credit_note: sampleCreditNote(),
   udhaar_statement: sampleStatement(),
+  salary_slip: sampleSalarySlip(),
 };
 const options = { title: 'ST/26-27/101', fontUrl: (file: string) => `data:font/woff2,${file}` };
 
@@ -18,9 +19,12 @@ describe('documentHtml', () => {
     expect(html).toContain('@page{size:A4');
     expect(html).toContain('class="bill');
     expect(html).toContain(
-      { bill: 'Tax Invoice', credit_note: 'CREDIT NOTE', udhaar_statement: 'Udhaar statement' }[
-        kind
-      ],
+      {
+        bill: 'Tax Invoice',
+        credit_note: 'CREDIT NOTE',
+        udhaar_statement: 'Udhaar statement',
+        salary_slip: 'Salary slip',
+      }[kind],
     );
   });
 

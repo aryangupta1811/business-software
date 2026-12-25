@@ -628,6 +628,7 @@ export {
   type DocumentKind,
   type DocumentRequestView,
   type DocumentStatus,
+  type SalarySlipPaper,
 } from './documents.js';
 export {
   statementFigures,

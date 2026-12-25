@@ -113,8 +113,10 @@ test('a slip adds up line by line, and finalizing sends the amount that was show
   });
   const after = await slip();
   expect(await after.findByText('₹10,000 of this is still to be paid.')).toBeInTheDocument();
-  // A finalized month has nothing left to change.
-  expect(after.queryByRole('button')).toBeNull();
+  // A finalized month has nothing left to change: only its slip to download.
+  expect(after.getAllByRole('button').map((one) => one.textContent)).toEqual([
+    expect.stringMatching(/^Download PDF/),
+  ]);
 });
 
 test('a month that changed meanwhile is refused with the reason, and the page shows it again', async () => {

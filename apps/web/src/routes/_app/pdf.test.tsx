@@ -1,4 +1,4 @@
-// Download PDF where the screens have it (P1.15 PR 2; `02` #30, `03` #14). How it waits, and what it
+// Download PDF where the screens have it (P1.15 PR 2, P2.5; `02` #30, `03` #14, `05` #24). How it waits, and what it
 // says when it can't, is in printing/use-pdf.test.ts.
 import { sampleBill } from '@business-software/print';
 import { businessDate, type BillListItem, type UdhaarLedgerView } from '@business-software/shared';
@@ -6,7 +6,14 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { changeLanguage } from '../../i18n';
-import { fakeApi, OWNER_SESSION, renderAt, type FakeAnswer } from '../../test/fake-api';
+import {
+  fakeApi,
+  OWNER_SESSION,
+  renderAt,
+  STAFF_SESSION,
+  type FakeAnswer,
+} from '../../test/fake-api';
+import { LAST_MONTH, salaryRoutes } from '../../test/fake-salary';
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -179,5 +186,42 @@ describe("a customer's statement", () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'PDF डाउनलोड करें' })).toBeInTheDocument();
     });
+  });
+});
+
+describe('a salary slip', () => {
+  const me = { userId: STAFF_SESSION.user.id, name: 'Meena', monthly: 12_000 };
+  const person = `/api/salary/people/${me.userId}`;
+  const finalize = async (salary: ReturnType<typeof salaryRoutes>) => {
+    const route = salary.routes[`POST ${person}/months/${LAST_MONTH}/finalize`];
+    if (typeof route !== 'function') throw new Error('no route to finalize with');
+    const answer = await Promise.resolve(route({ payablePaise: 1_200_000 }, ''));
+    return (answer.body as { id: string }).id;
+  };
+
+  test('is there once the month is finalized, for the person themselves too', async () => {
+    const user = userEvent.setup();
+    const salary = salaryRoutes([me]);
+    const path = `/api/salary/slips/${await finalize(salary)}/pdf`;
+    const api = fakeApi(
+      { ...STAFF_SESSION, permissions: ['session.own'] },
+      { ...salary.routes, ...pdf(path) },
+    );
+    renderAt(`/salary/${me.userId}`);
+    const slip = within(await screen.findByRole('region', { name: /^Pay for/ }));
+    expect(slip.getByRole('button', { name: 'Download PDF' })).toHaveAttribute(
+      'aria-keyshortcuts',
+      'Alt+D',
+    );
+    await user.keyboard('{Alt>}d{/Alt}');
+    expect(await slip.findByText('The PDF is in your downloads.')).toBeInTheDocument();
+    expect(api.sent('POST', path)).toHaveLength(1);
+  });
+
+  test('is not there for a month that can still change', async () => {
+    fakeApi(OWNER_SESSION, salaryRoutes([me]).routes);
+    renderAt(`/salary/${me.userId}`);
+    const slip = within(await screen.findByRole('region', { name: /^Pay for/ }));
+    expect(slip.queryByRole('button', { name: 'Download PDF' })).toBeNull();
   });
 });

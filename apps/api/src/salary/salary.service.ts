@@ -4,7 +4,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -69,6 +68,7 @@ import {
   type SalaryReversalInput,
   type SalaryRow,
   type SalarySlip,
+  type SalarySlipPaper,
   type SalaryStanding,
 } from '@business-software/shared';
 import { liveHolidays } from '../attendance/holidays.service.js';
@@ -85,9 +85,10 @@ import { CLOCK, type Clock } from '../auth/clock.js';
 import { SESSION_SERVICE, type SessionService } from '../auth/session.service.js';
 import { branchScope } from '../branches/scope.js';
 import { DATABASE } from '../database.module.js';
+import { shopOnPaper } from '../documents/shop.js';
 import type { Caller } from '../http/session.js';
 import { inBusiness } from '../items/conflicts.js';
-import { refuseOtherBranch, refuseOwnSalary } from './rules.js';
+import { refuseOtherBranch, refuseOwnSalary, refuseUnseenSalary } from './rules.js';
 
 type MonthRow = typeof salaryMonths.$inferSelect;
 type AdjustmentRow = typeof salaryAdjustments.$inferSelect;
@@ -273,13 +274,10 @@ export class SalaryService {
 
   /** `05` #26: your own is always yours, finalized months only; anyone else's needs the switch. */
   person(caller: Caller, id: string): Promise<SalaryPersonView> {
-    const own = id === caller.userId;
-    if (!own && caller.role !== 'owner' && !caller.permissions.includes('salary.view')) {
-      throw new ForbiddenException({ code: 'forbidden' });
-    }
+    refuseUnseenSalary(caller, id);
     return inBusiness(this.database, caller, async (tx) => {
       const person = await staffPerson(tx, id);
-      if (!own) refuseOtherBranch(caller, person.homeBranchId);
+      if (id !== caller.userId) refuseOtherBranch(caller, person.homeBranchId);
       const account = (await this.accounts(tx, [id])).get(id) ?? NO_ACCOUNT;
       const months = await tx
         .select()
@@ -309,6 +307,23 @@ export class SalaryService {
         entries: entries.map(({ entry, month }) => toEntryView(entry, month)),
       };
     });
+  }
+
+  /** A finalized month for its PDF (`05` #24, #25), seen by whoever may open the page it is on. */
+  async slipPaper(tx: Transaction, caller: Caller, id: string): Promise<SalarySlipPaper> {
+    const [row] = await tx.select().from(salaryMonths).where(eq(salaryMonths.id, id));
+    if (row === undefined) throw new NotFoundException({ code: 'not_found' });
+    refuseUnseenSalary(caller, row.userId);
+    if (row.userId !== caller.userId) {
+      refuseOtherBranch(caller, (await staffPerson(tx, row.userId)).homeBranchId);
+    }
+    const month = row.month.slice(0, 7);
+    const saved = savedSlip(row, await this.adjustments(tx, [row.userId], month), 0);
+    const slip: SalarySlipPaper['slip'] & Partial<SalarySlip> = { ...saved };
+    delete slip.id;
+    delete slip.unpaidPaise;
+    delete slip.warnings;
+    return { ...(await shopOnPaper(tx, row.branchId)), personName: row.personName, slip };
   }
 
   /** `05` #16: a bonus, deduction or fine, with its reason, on a month that isn't finalized. */

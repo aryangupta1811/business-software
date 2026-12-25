@@ -7,11 +7,13 @@ import type {
   BillPaper,
   CreditNoteView,
   DocumentKind,
+  SalarySlipPaper,
   UdhaarStatementView,
 } from '@business-software/shared';
 import { renderBill } from './bill.js';
 import { renderCreditNote } from './credit-note.js';
 import { printCss } from './css.js';
+import { renderSalarySlip } from './salary-slip.js';
 import { renderStatement } from './statement.js';
 
 /** What each kind draws, as it is stored with the request. */
@@ -19,12 +21,14 @@ export interface DocumentData {
   bill: BillPaper;
   credit_note: CreditNoteView;
   udhaar_statement: UdhaarStatementView;
+  salary_slip: SalarySlipPaper;
 }
 
 const DRAW: { [Kind in DocumentKind]: (data: DocumentData[Kind]) => string } = {
   bill: (bill) => renderBill(bill, { size: 'a4' }),
   credit_note: (note) => renderCreditNote(note, { size: 'a4' }),
   udhaar_statement: renderStatement,
+  salary_slip: renderSalarySlip,
 };
 
 /**

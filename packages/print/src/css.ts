@@ -112,6 +112,10 @@ const SIZES: Record<PrintSize, string> = {
 .a4 .closing{display:table;margin:6mm 0 0 auto;min-width:80mm;border:2px solid #000;padding:2mm 4mm;text-align:right;break-inside:avoid}
 .a4 .closing strong{display:block;font-size:16pt;font-weight:600}
 .a4 .sign-line{display:inline-block;min-width:60mm;margin-top:14mm;padding-top:1mm;border-top:1px solid #000;text-align:center}
+.a4.salary .name small{display:block}
+.a4.salary .bottom .closing{display:block;min-width:0;margin:0}
+.a4.salary .left-to-return{margin-top:3mm}
+.a4 .signatures{display:flex;justify-content:space-between;margin-top:8mm;break-inside:avoid}
 `,
 };
 

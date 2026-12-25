@@ -6,7 +6,13 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createDatabase, type Database } from './client.js';
 import { branches, businesses } from './schema.js';
-import { alsoInBusiness, withBusiness, withNewBusiness, type Transaction } from './tenancy.js';
+import {
+  alsoInBusiness,
+  withBusiness,
+  withBusinessSnapshot,
+  withNewBusiness,
+  type Transaction,
+} from './tenancy.js';
 import { startTestDatabase, testBranch, testBusiness, type TestDatabase } from './testing.js';
 
 // Drizzle wraps driver errors; the PostgreSQL error code is on `cause`.
@@ -48,6 +54,25 @@ describe('tenancy', () => {
     await runtime.close();
     await owner.end();
     await server.stop();
+  });
+
+  it('gives a report one unchanging view of its own business, and no way to write', async () => {
+    const shop = await signUp('Shop Report');
+    const read = (tx: Transaction) => tx.select({ name: businesses.name }).from(businesses);
+    await withBusinessSnapshot(runtime.db, shop.businessId, async (tx) => {
+      const before = await read(tx);
+      await withBusiness(runtime.db, shop.businessId, (other) =>
+        other.update(businesses).set({ name: 'Renamed' }),
+      );
+      expect(before).toEqual([{ name: 'Shop Report' }]);
+      expect(await read(tx)).toEqual(before);
+    });
+    // 25006 read_only_sql_transaction.
+    await expect(
+      withBusinessSnapshot(runtime.db, shop.businessId, (tx) =>
+        tx.update(businesses).set({ name: 'No' }),
+      ),
+    ).rejects.toMatchObject(failsWith('25006'));
   });
 
   it('sees only its own business and branches', async () => {

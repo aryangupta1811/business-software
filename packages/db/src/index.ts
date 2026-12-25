@@ -85,7 +85,13 @@ export {
   type StockRuleCode,
 } from './stock.js';
 export { syncStockAlerts, type SyncScope } from './alerts.js';
-export { alsoInBusiness, withBusiness, withNewBusiness, type Transaction } from './tenancy.js';
+export {
+  alsoInBusiness,
+  withBusiness,
+  withBusinessSnapshot,
+  withNewBusiness,
+  type Transaction,
+} from './tenancy.js';
 export {
   findUdhaarMismatches,
   lockUdhaarAccount,

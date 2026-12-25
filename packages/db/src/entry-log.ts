@@ -81,6 +81,8 @@ export const ENTRY_ACTIONS = {
   'supplier.restored': { reasonRequired: false },
   'purchase.created': { reasonRequired: false },
   'purchase.cancelled': { reasonRequired: true },
+  // P1.17 (`02` #18): the accountant's file was downloaded; after: the period and the GSTIN.
+  'gst.exported': { reasonRequired: false },
   // P1.18 (`03` #9, #11, #20, #21): the owner's OK past a credit limit, payments, the old notebook.
   'credit_limit.approved': { reasonRequired: false },
   'udhaar.payment_recorded': { reasonRequired: false },

@@ -2,7 +2,7 @@ import { weekdayOf, type MonthDay, type MonthView } from '@business-software/sha
 import { useTranslation } from 'react-i18next';
 import { cn } from '../lib/cn';
 import { useDateWords } from '../lib/dates';
-import { hoursOf, STATUS_TONE } from './labels';
+import { hoursOf, OFF_REGISTER_TONE, STATUS_TONE } from './labels';
 
 /**
  * One person's month as a calendar (`05` #6): each day's status, with late and overtime. A day
@@ -58,10 +58,12 @@ function DayCell({ day }: { day: MonthDay }) {
       aria-label={label}
       className={cn(
         'flex min-h-16 flex-col gap-0.5 rounded-lg border border-border p-1.5 text-label',
-        state === null ? 'text-muted opacity-60' : STATUS_TONE[state.status],
+        state === null ? OFF_REGISTER_TONE : STATUS_TONE[state.status],
       )}
     >
-      <span className="font-semibold tabular-nums">{Number(day.date.slice(8))}</span>
+      <span className={cn('tabular-nums', state !== null && 'font-semibold')}>
+        {Number(day.date.slice(8))}
+      </span>
       {state !== null && (
         <>
           <span>{t(`attendance.status.${state.status}`)}</span>

@@ -16,6 +16,12 @@ export const STATUS_TONE: Record<AttendanceStatus, string> = {
   holiday: 'bg-surface-muted text-muted',
 };
 
+/**
+ * A day off the register: before joining, after leaving, or still ahead. Quieter than a marked
+ * day by having no fill and a thin number, never by fading: faded text is hard to read.
+ */
+export const OFF_REGISTER_TONE = 'text-muted';
+
 /** "2 absent, 1 on leave", or "Everyone is in": the register's header (the summary's line, `07` #13). */
 export function countsText(t: TFunction, counts: DayCounts): string {
   const parts = [

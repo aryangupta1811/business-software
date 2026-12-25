@@ -30,9 +30,9 @@
   --accent: #0066cc;
   --success: #1b7a42;
   --success-soft: #e8f5ec;
-  --warning: #b25000;
+  --warning: #aa4c00;
   --warning-soft: #fff2e5;
-  --danger: #d70015;
+  --danger: #d20014;
   --danger-soft: #ffebed;
   --danger-strong: #d70015;
   --card-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 20px rgb(0 0 0 / 0.05);
@@ -55,7 +55,7 @@
   --success-soft: #0f2a19;
   --warning: #ff9f0a;
   --warning-soft: #3a2a12;
-  --danger: #ff453a;
+  --danger: #ff5b52;
   --danger-soft: #3a1414;
   --danger-strong: #d70015;
   /* Dark cards stand out by being lighter than the page, not by a shadow. */

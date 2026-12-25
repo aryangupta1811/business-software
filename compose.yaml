@@ -61,6 +61,8 @@ services:
       SMTP_URL: smtp://mailpit:1025
       MAIL_FROM: no-reply@example.test
       APP_URL: http://127.0.0.1:8080
+      # The assistant's key (ADR 0056), for the api alone. Empty: the page says it isn't set up.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
       - 127.0.0.1:3000:3000
     healthcheck:

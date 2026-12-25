@@ -37,6 +37,8 @@ services:
       - /run/business-software/runtime.env
       # MAIL_TRANSPORT, MAIL_FROM, APP_URL, EMAIL_LIMITED, written by start.sh (ADR 0040).
       - /run/business-software/mail.env
+      # ANTHROPIC_API_KEY or nothing, written by start.sh (ADR 0056). The api alone gets it.
+      - /run/business-software/assistant.env
     environment:
       # Every interface inside the container; nothing publishes port 3000 on the server.
       HOST: 0.0.0.0

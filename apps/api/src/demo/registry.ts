@@ -23,11 +23,11 @@ export async function findDemoBusiness(database: Database): Promise<DemoBusiness
 /**
  * Flags a finished demo shop as the demo and puts it on the list, in one transaction. The seed
  * calls it last, so a seed that stops half way leaves an ordinary business nobody can reach by
- * a click, not a half-filled demo.
+ * a click, not a half-filled demo. The assistant is on in the demo (`09` #17).
  */
 export async function registerDemoBusiness(database: Database, businessId: string): Promise<void> {
   await withBusiness(database.db, businessId, async (tx) => {
-    await tx.update(businesses).set({ demo: true }).where(eq(businesses.id, businessId));
+    await tx.update(businesses).set({ demo: true, assistantEnabled: true }).where(eq(businesses.id, businessId));
     await tx.execute(sql`select app_register_demo_business()`);
   });
 }

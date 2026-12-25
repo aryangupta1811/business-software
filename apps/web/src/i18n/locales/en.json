@@ -3019,9 +3019,9 @@
         "sales": "by sales",
         "profit": "by profit",
         "margin": "by margin",
-        "bills": "by number of bills",
-        "not_seen": "customers who haven't come",
-        "new_or_repeat": "new and repeat customers",
+        "by_bills": "by number of bills",
+        "not_come": "customers who haven't come",
+        "new_and_repeat": "new and repeat customers",
         "owing": "who owes",
         "overdue": "overdue",
         "collected": "collected",
@@ -3033,7 +3033,19 @@
         "cancelled_bills": "cancelled bills",
         "returns": "goods returned",
         "price_changes": "changed prices",
-        "write_offs": "stock written off"
+        "stock_write_offs": "stock written off",
+        "by_sales": "by sales",
+        "leave": "most days off first",
+        "late": "most late days first",
+        "overtime": "most overtime first",
+        "pay": "highest pay first",
+        "due": "most still to pay first",
+        "advance": "largest advance first",
+        "bill": "bill by bill",
+        "diwali": "Diwali",
+        "holi": "Holi",
+        "eid_al_fitr": "Eid",
+        "dussehra": "Dussehra"
       }
     },
     "check": {

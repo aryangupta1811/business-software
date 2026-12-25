@@ -120,7 +120,7 @@ async function collected(
   if ('answer' in place) return place.answer;
   const where = {
     ...at(place.one),
-    by: 'collected',
+    by: 'collected' as const,
     ...(customer !== undefined && { name: customer.name }),
   };
   const periods = periodsOf(period, undefined, now);

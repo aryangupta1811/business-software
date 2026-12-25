@@ -43,6 +43,61 @@ export const assistantQuestionSchema = z.strictObject({
 });
 export type AssistantQuestionInput = z.infer<typeof assistantQuestionSchema>;
 
+/**
+ * How a lookup split or ranked its answer, or the kind of list it made. One list for both sides:
+ * a lookup can't send a code that the page has no words for.
+ */
+export const LOOKUP_SPLITS = [
+  // sales
+  'day',
+  'weekday',
+  'hour',
+  'branch',
+  'payment_mode',
+  'person',
+  // top_items
+  'sales',
+  'quantity',
+  'profit',
+  'margin',
+  // customers
+  'by_sales',
+  'by_bills',
+  'not_come',
+  'new_and_repeat',
+  // udhaar
+  'owing',
+  'overdue',
+  'collected',
+  // attendance
+  'leave',
+  'late',
+  'overtime',
+  // salaries
+  'pay',
+  'due',
+  'advance',
+  // stock; purchases has `item` too
+  'item',
+  'low',
+  'running_out',
+  'not_sold',
+  // purchases
+  'supplier',
+  'bill',
+  // activity
+  'cancelled_bills',
+  'returns',
+  'price_changes',
+  'stock_write_offs',
+  // festival_dates
+  'diwali',
+  'holi',
+  'eid_al_fitr',
+  'dussehra',
+] as const;
+export type LookupSplit = (typeof LOOKUP_SPLITS)[number];
+
 /** What a lookup looked at. The page writes it in the person's language. */
 export interface LookupScope {
   /** Business dates, both included. */
@@ -51,8 +106,8 @@ export interface LookupScope {
   /** The period it was compared with. */
   compareFrom?: string;
   compareTo?: string;
-  /** How it was split or ranked: a value of the lookup's own `by`, or its `kind`. */
-  by?: string;
+  /** A value of the lookup's own `by`, or its `kind`. */
+  by?: LookupSplit;
   /** "Not sold for 90 days", "overdue by 60 days". */
   days?: number;
   /** The item, customer, person or supplier it is about. */

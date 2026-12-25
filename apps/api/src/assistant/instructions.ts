@@ -42,6 +42,6 @@ export function contextLine(caller: Caller, now: Date): string {
   const person =
     caller.role === 'owner'
       ? 'The owner is asking. Lookups cover all branches unless one is named.'
-      : 'A staff member is asking. Lookups cover the branch they work at.';
+      : 'A staff member is asking. Lookups cover the branch they work at, but what customers owe is for the whole shop.';
   return `Today is ${DAY.format(now)}, ${today}, ${TIME.format(now)} in India. The financial year is ${financialYear(today)}. ${person}`;
 }

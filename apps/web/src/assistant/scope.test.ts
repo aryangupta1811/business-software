@@ -1,3 +1,4 @@
+import { LOOKUP_SPLITS, type LookupSplit } from '@business-software/shared';
 import { expect, test } from 'vitest';
 import { changeLanguage, i18n } from '../i18n';
 import { dateWords } from '../lib/dates';
@@ -41,10 +42,9 @@ test('in Hindi too, dates included', async () => {
   ]);
 });
 
-test('a split this page has no words for shows as it was sent', () => {
-  expect(texts({ by: 'something_new' })).toEqual(['something new']);
-  // Not a property every object has.
-  expect(texts({ by: 'constructor' })).toEqual(['constructor']);
+test('every split has words, and one from a newer server shows as it was sent', () => {
+  for (const by of LOOKUP_SPLITS) expect(texts({ by })[0]).not.toContain('assistant.scope');
+  expect(texts({ by: 'something_new' as LookupSplit })).toEqual(['something new']);
 });
 
 test('names each kind of lookup once', () => {

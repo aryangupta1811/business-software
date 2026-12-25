@@ -9,6 +9,7 @@ export {
   MAX_QUESTION_LENGTH,
   QUESTION_OUTCOMES,
   uncheckedNumbers,
+  LOOKUP_SPLITS,
   type AssistantBlock,
   type AssistantChat,
   type AssistantChatView,
@@ -20,6 +21,7 @@ export {
   type AssistantTurn,
   type LookupScope,
   type QuestionOutcome,
+  type LookupSplit,
 } from './assistant.js';
 export { FESTIVAL_DATES, FESTIVALS, type Festival, type FestivalDate } from './festivals.js';
 export {

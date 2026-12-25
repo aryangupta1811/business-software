@@ -1,40 +1,13 @@
 // What a lookup looked at, in the page's own words (`09` #12): the server sends dates, names and
 // codes, never sentences.
-import type { AssistantLookup, LookupScope } from '@business-software/shared';
+import {
+  LOOKUP_SPLITS,
+  type AssistantLookup,
+  type LookupScope,
+  type LookupSplit,
+} from '@business-software/shared';
 import type { TFunction } from 'i18next';
 import type { DateWords } from '../lib/dates';
-
-/** The codes a lookup may send as `by`: how it split or ranked, or the kind of list it made. */
-export const SPLITS = [
-  'day',
-  'weekday',
-  'hour',
-  'branch',
-  'payment_mode',
-  'person',
-  'quantity',
-  'sales',
-  'profit',
-  'margin',
-  'bills',
-  'not_seen',
-  'new_or_repeat',
-  'owing',
-  'overdue',
-  'collected',
-  'item',
-  'low',
-  'running_out',
-  'not_sold',
-  'supplier',
-  'cancelled_bills',
-  'returns',
-  'price_changes',
-  'write_offs',
-] as const;
-
-const isSplit = (by: string): by is (typeof SPLITS)[number] =>
-  (SPLITS as readonly string[]).includes(by);
 
 /** "19 Nov 2026", "1 Nov 2026 to 19 Nov 2026", or "November 2026" for a whole month. */
 export function periodText(
@@ -67,9 +40,9 @@ export function scopeTexts(t: TFunction, words: DateWords, scope: LookupScope): 
   ].filter((text) => text !== null);
 }
 
-/** A code this page doesn't know yet still shows, as it was sent. */
-const splitText = (t: TFunction, by: string): string =>
-  isSplit(by) ? t(`assistant.scope.by.${by}`) : by.replaceAll('_', ' ');
+/** A page opened before an update can meet a code it has no words for: it shows as it was sent. */
+const splitText = (t: TFunction, by: LookupSplit): string =>
+  LOOKUP_SPLITS.includes(by) ? t(`assistant.scope.by.${by}`) : by.replaceAll('_', ' ');
 
 /** "Sales, Stock": each kind of lookup once, in the order they were made. */
 export const lookupNames = (t: TFunction, lookups: readonly AssistantLookup[]): string =>

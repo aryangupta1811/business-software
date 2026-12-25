@@ -22,6 +22,7 @@ const CONFLICTS: Record<string, string> = {
   // A safety net: the branch and prefix guards keep two branches off one label in a year, so
   // this answers 409 rather than 500 if a number is still taken (invoice-labels.ts).
   bills_number_unique: 'invoice_number_taken',
+  credit_notes_number_unique: 'invoice_number_taken',
 };
 
 /** The unique index a database error broke, if that is what it was. */

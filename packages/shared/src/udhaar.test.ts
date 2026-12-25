@@ -172,6 +172,70 @@ describe('unpaidEntries (design §4: oldest bills first, computed)', () => {
     });
   });
 
+  describe('with credit notes (P1.16 design section 5: off their own bill first)', () => {
+    const A = 'bill-a';
+    const B = 'bill-b';
+
+    it('come off their own bill, not off the oldest one', () => {
+      const old = entry('bill', 600, { billId: A, dueDate: '2026-10-01' });
+      const newer = entry('bill', 600, { billId: B, dueDate: '2026-12-31' });
+      const part = entry('credit_note', -200, { billId: B });
+      expect(unpaidEntries([old, newer, part], 1_000)).toEqual([
+        { entry: old, unpaidPaise: 600 },
+        { entry: newer, unpaidPaise: 400 },
+      ]);
+      const rest = entry('credit_note', -400, { billId: B });
+      expect(unpaidEntries([old, newer, part, rest], 600)).toEqual([
+        { entry: old, unpaidPaise: 600 },
+      ]);
+    });
+
+    it('leave a payment to the oldest bill, whichever came first', () => {
+      const old = entry('bill', 600, { billId: A });
+      const newer = entry('bill', 600, { billId: B });
+      const paid = entry('payment', -500);
+      const back = entry('credit_note', -300, { billId: B });
+      const left = [
+        [old.id, 100],
+        [newer.id, 300],
+      ];
+      expect(owed([old, newer, paid, back], 400)).toEqual(left);
+      expect(owed([old, newer, back, paid], 400)).toEqual(left);
+    });
+
+    it('count as a payment beyond their bill: the oldest bill first', () => {
+      // B was ₹10, ₹4 of it in cash; all of it came back and the ₹4 was kept as an advance.
+      const old = entry('bill', 900, { billId: A });
+      const newer = entry('bill', 600, { billId: B });
+      const back = entry('credit_note', -1_000, { billId: B });
+      expect(owed([old, newer, back], 500)).toEqual([[old.id, 500]]);
+    });
+
+    it('count wholly as a payment when their bill had no udhaar', () => {
+      const old = entry('bill', 900, { billId: A });
+      const back = entry('credit_note', -400, { billId: B });
+      const newer = entry('bill', 300, { billId: 'bill-c' });
+      expect(owed([old, back, newer], 800)).toEqual([
+        [old.id, 500],
+        [newer.id, 300],
+      ]);
+    });
+
+    it('stay off their bill when a payment is reversed after them', () => {
+      const old = entry('bill', 300, { billId: A });
+      const newer = entry('bill', 600, { billId: B });
+      const paid = entry('payment', -500);
+      // B came back whole: ₹4 off the udhaar, ₹2 in cash for what was already paid.
+      const back = entry('credit_note', -400, { billId: B });
+      expect(owed([old, newer, paid, back], 0)).toEqual([]);
+      const reversal = entry('payment_reversal', 500, { reversesEntryId: paid.id });
+      expect(owed([old, newer, paid, back, reversal], 500)).toEqual([
+        [old.id, 300],
+        [newer.id, 200],
+      ]);
+    });
+  });
+
   it('keeps each entry as given, with its own due date', () => {
     const a = entry('bill', 100, { dueDate: '2026-12-31' });
     expect(unpaidEntries([a], 100)).toEqual([{ entry: a, unpaidPaise: 100 }]);

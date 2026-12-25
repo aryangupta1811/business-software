@@ -158,6 +158,7 @@ export {
   refundSplit,
   REST_MODES,
   RETURN_REASONS,
+  returnQuantityProblem,
   type CreditableLine,
   type CreditAmounts,
   type CreditedLine,

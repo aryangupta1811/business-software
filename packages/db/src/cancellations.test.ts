@@ -457,19 +457,33 @@ describe('migration 0024 on a database that already has bills', () => {
         const [customer] = await tx.insert(customers).values({ name: 'Meena' }).returning();
         if (!bill || !item || !customer) throw new Error('no row');
         const ids = { billId: bill.id, itemId: item.id, customerId: customer.id };
-        await moveStock(tx, {
-          ...base,
-          belowZero: 'warn',
-          billId: bill.id,
-          lines: [{ itemId: item.id, kind: 'sale', quantity: -500 }],
-        });
-        await moveUdhaar(tx, { ...base, ...ids, kind: 'bill', amountPaise: 900 });
+        // Plain SQL with the columns of that time: today's code also names those added since.
+        await tx.execute(sql`
+          with movement as (
+            insert into stock_movements (branch_id, item_id, kind, quantity, balance_after,
+                business_date, actor_id, bill_id)
+            values (${shop.branchId}, ${item.id}, 'sale', -500, -500, ${DAY}, ${shop.ownerId},
+                ${bill.id}) returning id)
+          insert into item_stock (branch_id, item_id, quantity, last_movement_id)
+          select ${shop.branchId}, ${item.id}, -500, id from movement`);
+        await tx.execute(sql`
+          insert into udhaar_entries (customer_id, branch_id, kind, amount_paise,
+              balance_after_paise, bill_id, due_date, business_date, created_by)
+          values (${customer.id}, ${shop.branchId}, 'bill', 900, 900, ${bill.id}, ${DAY}, ${DAY},
+              ${shop.ownerId})`);
+        await tx.execute(sql`
+          insert into udhaar_accounts (customer_id, balance_paise, last_entry_id)
+          select customer_id, 900, id from udhaar_entries where bill_id = ${bill.id}`);
         return ids;
       });
       const contents = async () => {
         const answers = [];
         for (const table of ['bills', 'stock_movements', 'udhaar_entries', 'udhaar_accounts']) {
-          answers.push((await admin.query(`select * from ${table} order by id`)).rows);
+          const { rows } = await admin.query<Record<string, unknown>>(
+            `select * from ${table} order by id`,
+          );
+          // The one column a later migration (0025) added, empty for every old row.
+          answers.push(rows.map(({ credit_note_id: added, ...row }) => [added ?? null, row]));
         }
         return answers;
       };

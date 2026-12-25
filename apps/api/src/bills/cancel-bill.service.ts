@@ -30,7 +30,7 @@ import { CLOCK, type Clock } from '../auth/clock.js';
 import { DATABASE } from '../database.module.js';
 import type { Caller } from '../http/session.js';
 import { brokenUniqueKey, inBusiness } from '../items/conflicts.js';
-import { billsVisibleTo, cancellationOf } from './bills-read.service.js';
+import { billsVisibleTo, cancellationOf, creditNotesOf } from './bills-read.service.js';
 
 /**
  * Cancelling a bill on its own day (P1.16; `02` #13, #35, #36; ADR 0051): one transaction that
@@ -79,7 +79,7 @@ export class CancelBillService {
       .where(and(eq(bills.id, billId), billsVisibleTo(caller)));
     if (bill === undefined) throw new NotFoundException({ code: 'not_found' });
 
-    // Whoever else is cancelling this bill finishes first; only then is it worth looking.
+    // Whoever else is cancelling or returning this bill finishes first; only then is it worth looking.
     await lockBill(tx, billId);
     const [replayed] = await tx
       .select({ billId: billCancellations.billId })
@@ -99,6 +99,7 @@ export class CancelBillService {
     const today = businessDate(now);
     const block = cancelBlock({
       cancelled: done !== null,
+      hasCreditNotes: (await creditNotesOf(tx, billId)).length > 0,
       billDate: bill.businessDate,
       today,
       sameBranch: bill.branchId === caller.branchId,

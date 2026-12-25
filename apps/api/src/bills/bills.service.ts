@@ -51,7 +51,6 @@ import {
   documentFor,
   effectiveDiscountLimit,
   financialYear,
-  invoiceLabel,
   invoiceNumber,
   needsBuyerDetails,
   paymentIssues,
@@ -74,6 +73,7 @@ import { CLOCK, type Clock } from '../auth/clock.js';
 import { DATABASE } from '../database.module.js';
 import { inBusiness } from '../items/conflicts.js';
 import type { Caller } from '../http/session.js';
+import { labelNow } from './invoice-labels.js';
 
 /** A retry must be the same request to get the saved bill back (ADR 0007 rule 7). */
 function hashOf(draft: BillDraft): string {
@@ -335,15 +335,7 @@ export class BillsService {
     // wait on the counter row until this transaction ends (ADR 0007 rule 5).
     const date = businessDate(now);
     const year = financialYear(date);
-    const [active] = await tx
-      .select({ count: sql<number>`count(*)::int` })
-      .from(branches)
-      .where(isNull(branches.archivedAt));
-    const label = invoiceLabel({
-      prefix: business.invoicePrefix,
-      branchCode: branch.code,
-      branchCount: active?.count ?? 1,
-    });
+    const label = await labelNow(tx, { prefix: business.invoicePrefix, branchCode: branch.code });
     const sequence = await takeInvoiceSequence(tx, {
       branchId: caller.branchId,
       financialYear: year,

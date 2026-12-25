@@ -12,6 +12,7 @@ import {
   bills,
   branches,
   businesses,
+  creditNotes,
   customers,
   desc,
   eq,
@@ -32,8 +33,10 @@ import {
   type BillDetailView,
   type BillLanguage,
   type BillListPage,
+  type BillListItem,
   type BillListQuery,
   type BillSellerView,
+  type CreditNoteSummary,
   type PaymentMode,
   type ReprintView,
 } from '@business-software/shared';
@@ -90,6 +93,13 @@ export class BillsReadService {
             from bill_payments p where p.bill_id = ${bills.id}), '{}')`,
           cancelled: sql<boolean>`exists (select 1 from bill_cancellations c
             where c.bill_id = ${bills.id})`,
+          returned: sql<BillListItem['returned']>`case
+            when not exists (select 1 from credit_notes n where n.bill_id = ${bills.id}) then 'none'
+            when exists (select 1 from bill_lines l
+              where l.bill_id = ${bills.id} and l.quantity_thousandths >
+                (select coalesce(sum(r.quantity_thousandths), 0) from credit_note_lines r
+                  where r.bill_line_id = l.id)) then 'part'
+            else 'all' end`,
         })
         .from(bills)
         .innerJoin(
@@ -170,6 +180,7 @@ export class BillsReadService {
       .where(eq(billPayments.billId, id))
       .orderBy(asc(billPayments.id));
     const cancellation = await cancellationOf(tx, id, payments);
+    const returns = await creditNotesOf(tx, id);
     return {
       id: bill.id,
       number: bill.number,
@@ -226,10 +237,12 @@ export class BillsReadService {
       cancellation,
       cancelBlock: cancelBlock({
         cancelled: cancellation !== null,
+        hasCreditNotes: returns.length > 0,
         billDate: bill.businessDate,
         today: businessDate(this.clock.now()),
         sameBranch: bill.branchId === caller.branchId,
       }),
+      creditNotes: returns,
       language: row.language as BillLanguage,
       footerNote: row.footerNote,
     };
@@ -271,6 +284,20 @@ export async function cancellationOf(
     udhaarPaise: paidIn('udhaar'),
     advancePaise: paidIn('advance'),
   };
+}
+
+/** The bill's credit notes, oldest first. */
+export function creditNotesOf(tx: Transaction, billId: string): Promise<CreditNoteSummary[]> {
+  return tx
+    .select({
+      id: creditNotes.id,
+      number: creditNotes.number,
+      businessDate: creditNotes.businessDate,
+      refundPaise: creditNotes.refundPaise,
+    })
+    .from(creditNotes)
+    .where(eq(creditNotes.billId, billId))
+    .orderBy(asc(creditNotes.id));
 }
 
 /** The cash handed over beyond what it paid: the change the counter showed at saving. */

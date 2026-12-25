@@ -7,6 +7,8 @@ import { divideHalfUp } from './gst.js';
 import { financialYear, invoiceNumber, type BillDocument } from './invoice.js';
 import type { Paise } from './money.js';
 import type { BillBuyerView, BillDetailView, BillLanguage, BillSellerView } from './printing.js';
+import { stockQuantityProblem } from './stock.js';
+import { isBuiltInUnit } from './units.js';
 
 /** `02` #42. */
 export const RETURN_REASONS = ['changed_mind', 'faulty', 'wrong_item', 'other'] as const;
@@ -158,6 +160,17 @@ export function creditNoteBlock(bill: {
   if (bill.allReturned) return 'all_returned';
   if (bill.document !== 'bill' && bill.today > creditNoteDeadline(bill.billDate)) return 'too_late';
   return null;
+}
+
+/**
+ * Why a quantity of a bill line can't come back, or null: whole ones where only whole ones are
+ * sold. A unit that isn't built in is the owner's own pack, so whole (as in `lineQuantityProblem`).
+ */
+export function returnQuantityProblem(
+  unit: string,
+  quantityThousandths: number,
+): 'invalid' | 'whole_units_only' | null {
+  return stockQuantityProblem(isBuiltInUnit(unit) ? unit : 'pack', quantityThousandths);
 }
 
 /** `ABC/26-27/C42`: a series of its own per branch and year, as GST asks. */

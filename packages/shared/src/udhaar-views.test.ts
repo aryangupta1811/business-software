@@ -89,7 +89,7 @@ describe('overdueBreakdown', () => {
       kind: LedgerEntry['kind'],
       amountPaise: number,
       dueDate: string | null,
-    ): LedgerEntry => ({ id, kind, amountPaise, dueDate, reversesEntryId: null });
+    ): LedgerEntry => ({ id, kind, amountPaise, dueDate, reversesEntryId: null, billId: null });
     const entries = [
       entry('1', 'bill', 1_000, '2026-12-10'),
       entry('2', 'payment', -400, null),

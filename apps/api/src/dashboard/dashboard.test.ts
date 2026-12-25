@@ -546,6 +546,95 @@ describe('the owner dashboard', () => {
     });
   });
 
+  describe('a cancelled bill (08 #6; ADR 0051)', () => {
+    it('counts nowhere, on its own day or beside it, however late that day it was cancelled', async () => {
+      const shop = await open('cancelled', 'regular');
+      await addItem(shop, { key: 'A', price: 11_800, gst: 1800, cost: 7_000, opening: 100 });
+      await addItem(shop, { key: 'B', price: 5_000, gst: 0, cost: 4_000, opening: 100 });
+      const newest = async () => {
+        const page = await shop.owner.call('GET', '/bills');
+        return (page.body as unknown as { bills: { id: string }[] }).bills[0]?.id ?? '';
+      };
+      const cancel = async (billId: string) => {
+        const answer = await shop.owner.call('POST', `/bills/${billId}/cancel`, {
+          requestKey: crypto.randomUUID(),
+          reason: 'Wrong item',
+        });
+        // The owner as signup makes them: no switch to turn on, and no name to show.
+        expect(answer.status, JSON.stringify(answer.body)).toBe(201);
+        expect(answer.body).toMatchObject({ cancelledBy: null });
+      };
+      const numbers = async (query = '') => {
+        const sales = await widget<SalesWidget>(shop, 'sales', query);
+        const profit = await widget<ProfitWidget>(shop, 'profit', query);
+        const payments = await widget<PaymentsWidget>(shop, 'payments', query);
+        const top = await widget<TopItemsWidget>(shop, 'top-items', query);
+        return {
+          bills: sales.bills,
+          inclusive: sales.inclusivePaise,
+          exclusive: sales.exclusivePaise,
+          profit: {
+            current: profit.profit.current.profitPaise,
+            previous: profit.profit.previous.profitPaise,
+          },
+          payments: payments.sales,
+          byMoney: top.byMoney.map((item) => [item.name, item.salesPaise]),
+          byQuantity: top.byQuantity.map((item) => [item.name, item.quantity]),
+        };
+      };
+
+      // Yesterday: B at 10:00, and A at 11:00. Today: B at 10:00, and A at 11:00 by UPI.
+      await sell(shop, '2026-11-17T04:30:00Z', [{ item: 'B', units: 1 }]);
+      await sell(shop, '2026-11-17T05:30:00Z', [{ item: 'A', units: 1 }]);
+      const yesterdays = await newest();
+      await at(shop, '2026-11-17T12:30:00Z');
+      const kept = { current: 1, previous: 0 };
+      expect((await numbers()).bills).toEqual({ current: 2, previous: 0 });
+      // Cancelled at 18:00, later in the day than "the same time" of today's noon.
+      await cancel(yesterdays);
+      expect((await numbers()).bills).toEqual(kept);
+
+      await sell(shop, '2026-11-18T04:30:00Z', [{ item: 'B', units: 1 }]);
+      await sell(shop, '2026-11-18T05:30:00Z', [{ item: 'A', units: 2 }], {
+        payments: [{ mode: 'upi', amountPaise: 23_600 }],
+      });
+      await at(shop, NOW);
+      expect(await numbers()).toEqual({
+        bills: { current: 2, previous: 1 },
+        inclusive: { current: 28_600, previous: 5_000 },
+        exclusive: { current: 25_000, previous: 5_000 },
+        profit: { current: 7_000, previous: 1_000 },
+        payments: [
+          { mode: 'cash', amountPaise: 5_000 },
+          { mode: 'upi', amountPaise: 23_600 },
+        ],
+        byMoney: [
+          ['A', 23_600],
+          ['B', 5_000],
+        ],
+        byQuantity: [
+          ['A', 2_000],
+          ['B', 1_000],
+        ],
+      });
+
+      await cancel(await newest());
+      const onlyB = {
+        payments: [{ mode: 'cash', amountPaise: 5_000 }],
+        byMoney: [['B', 5_000]],
+        byQuantity: [['B', 1_000]],
+      };
+      expect(await numbers()).toEqual({
+        bills: { current: 1, previous: 1 },
+        inclusive: { current: 5_000, previous: 5_000 },
+        exclusive: { current: 5_000, previous: 5_000 },
+        profit: { current: 1_000, previous: 1_000 },
+        ...onlyB,
+      });
+      expect(await numbers('?range=yesterday')).toMatchObject({ bills: kept, ...onlyB });
+    });
+  });
+
   describe('udhaar (08 #5; `03` #4, #13)', () => {
     let shop: Shop;
     let ravi: string;

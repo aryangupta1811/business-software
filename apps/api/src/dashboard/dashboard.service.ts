@@ -176,6 +176,7 @@ export class DashboardService {
                 amountPaise: udhaarEntries.amountPaise,
                 dueDate: udhaarEntries.dueDate,
                 reversesEntryId: udhaarEntries.reversesEntryId,
+                billId: udhaarEntries.billId,
               })
               .from(udhaarEntries)
               .where(
@@ -453,13 +454,18 @@ function spans(range: ResolvedRange, now: Date): [Span, Span] {
   ];
 }
 
-/** Bills in a span, at one branch or all. */
+/**
+ * Bills in a span, at one branch or all. A cancelled one counts nowhere (08 #6, ADR 0051), not
+ * even up to a time of day before it was cancelled: it is cancelled on its own day (`02` #35), so
+ * yesterday's side of "today" shows what yesterday came to.
+ */
 function billsWhere(span: Span, branch: string): SQL | undefined {
   return and(
     gte(bills.businessDate, span.from),
     lte(bills.businessDate, span.to),
     span.until === undefined ? undefined : lte(bills.createdAt, span.until),
     branch === 'all' ? undefined : eq(bills.branchId, branch),
+    sql`not exists (select 1 from bill_cancellations c where c.bill_id = ${bills.id})`,
   );
 }
 

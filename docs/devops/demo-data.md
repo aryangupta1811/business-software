@@ -14,7 +14,7 @@ The public demo is one shared kirana shop that a visitor opens with a click ("Tr
 | Bills | 42 full days of history before today (Indian time), plus today's bills up to the moment the seed runs (none before 08:00), about 1,300 to 1,500 bills, more when Diwali is inside the 42 days: busier weekends, a Diwali week at twice the normal rate, morning and evening rushes, cash / UPI / card / split / udhaar |
 | Customers | 12, plus a tiffin centre with a (made-up) GSTIN that gets tax invoices; 6 owe udhaar, 2 of them overdue; regular ones pay part every 10 to 16 days; one has an opening balance from "the old notebook" |
 | Cancelled bills and returns | 3 bills cancelled on their own day; 4 credit notes, one of them for faulty goods that are written off |
-| Staff | the owner, a cashier with a login (`cashier`), and a helper with no login; the cashier has the usual switches and is off on Sundays. Both joined on the 1st of the history's first month |
+| Staff | the owner, a cashier with a login (`cashier`), and a helper with no login; the cashier has the usual switches and the assistant, and is off on Sundays. Both joined on the 1st of the history's first month |
 | Attendance | only days that differ are marked, as an owner would: late, absent, half day, paid leave, overtime. A day the cashier is away has no bills by the cashier |
 | Salaries | on the 1st, last month is finalized: the cashier is paid in full, the helper in part. The helper's advance comes back in the first month, the cashier's is still open. A Diwali bonus when the month has Diwali |
 | Stock changes | a few write-offs (expired bread, wet biscuits) and a recount |

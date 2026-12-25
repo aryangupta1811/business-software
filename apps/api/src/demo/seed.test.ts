@@ -56,11 +56,19 @@ describe('the demo seed', () => {
     expect(await one('select demo from businesses where id = $1', [businessId])).toMatchObject({
       demo: true,
     });
-    const people = await rows<{ role: string; username: string | null; name: string | null }>(
-      'select role, username, name from users where business_id = $1 order by role, name',
+    const people = await rows<{
+      role: string;
+      username: string | null;
+      name: string | null;
+      added: string[];
+    }>(
+      'select role, username, name, permissions_added as added from users where business_id = $1 order by role, name',
       [businessId],
     );
-    expect(people.map((person) => person.username)).toContain('cashier');
+    // Every usual switch, and one more: a visitor can see the assistant refuse a cashier.
+    expect(people.find((person) => person.username === 'cashier')?.added).toEqual([
+      'assistant.use',
+    ]);
     expect(people.filter((person) => person.role === 'owner')).toHaveLength(1);
     expect(people.filter((person) => person.role === 'staff').map((p) => p.name)).toEqual([
       STAFF.cashier.name,

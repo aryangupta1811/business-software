@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session. Older handoffs are in git history: `git log -p docs/HANDOFF.md`.
 
-**Session:** 41 — v2: suppliers and purchases, the GST summary, salaries, dashboards, PDFs and demo data finished (2026-12-25).
+**Session:** 41 — v2: suppliers and purchases, the GST summary, salaries, dashboards, PDFs, demo data, the security scans and the AI assistant (2026-12-25).
 
 **How the owner wants v2 run:** finish it without asking about small details. Take the recommended choice, write it down, and merge a PR once it is reviewed, tried in the running app and green. Ask first only for: AWS or anything that costs money, anything that could lose data, changing one of the owner's decisions, and sign-ins or keys only the owner has. The list and the order: `docs/plans/2026-12-25-v2-roadmap.md`.
 
@@ -24,14 +24,20 @@ Overwritten at the end of every session. Older handoffs are in git history: `git
 
 **Done: P2.11 Demo data v2** (no migration; the PR this file came with). The demo shop buys from three suppliers, cancels and takes back a few bills, marks its register and pays November. Also the Phase 2 journal and the README.
 
-**Next step:** DevOps stages 9–10 (AWS sign-in and an OK for the deploy) and the AI assistant (a Claude API key with a spend limit in `.env`). Both need the owner.
+**Done: weekly security scans** (DevOps stage 10, the part without AWS, #121). Packages, images and Terraform; what to do when it is red: `docs/devops/security-scans.md`.
+
+**Done: the AI assistant's lookups, chat and guardrails** (P3.2, P3.3, P3.5; ADR 0056, migration `0030`; the PR this file came with). A shop asks in English or Hindi; Claude can only ask for one of eleven read-only lookups, each checked against that person's permissions. $5 a month per business and $15 for the app, set aside before each call. Off until the owner turns it on; the demo has it on, for the cashier too, so a visitor can see a refusal. Tried in the running app with a stand-in for Claude (English and Hindi, light and dark, owner and cashier, Claude unreachable, the demo's 10 questions an hour); its figures matched plain SQL. **No real answer from Claude has been seen yet.**
+
+**Fixed: a wrong value in a page's address** (`/salary?month=garbage`) broke Salary, the attendance month and GST, and could blank a tab on Items and Customers.
+
+**Next step:** P3.1 (last year's Diwali in the demo data) and P3.4 (about 50 questions with known answers). Running them needs the owner's Claude API key with a spend limit in `.env`. `09` #22: at least 90% right and no invented number before release. Then DevOps stages 9–10 on AWS (the owner's sign-in and an OK).
 
 **Watch out for:**
 - **`pnpm` doesn't work in the main checkout.** OneDrive blocks the links in `node_modules` ("Access is denied"). Work in a git worktree outside OneDrive and install there. The lasting fix is moving the repo out of OneDrive (owner's OK first).
 - **After a squash merge**, a branch built on the merged one shows many false conflicts. If `git rev-parse <old tip>^{tree}` equals `origin/main^{tree}`, use `git merge -s ours origin/main`.
 - Build `packages/shared` before `pnpm db:generate`: drizzle-kit reads its `dist`. Then read the SQL.
 - Run the db and api test suites one after the other; both start PostgreSQL containers.
-- **AWS is on hold** (owner). Deploys waiting for approval are out of date. When it resumes: sign in, cancel the superseded runs, state the cost, start RDS then EC2, take a backup, then one deploy of the newest commit. Migrations `0023` (changes rows) to `0029` go with it.
+- **AWS is on hold** (owner). Deploys waiting for approval are out of date. When it resumes: sign in, cancel the superseded runs, state the cost, start RDS then EC2, take a backup, then one deploy of the newest commit. Migrations `0023` (changes rows) to `0030` go with it.
 - **First deploy with PDFs:** make the new package `business-software-worker` public by hand on GitHub, check that the server has about 770 MB more disk free, then measure the worker's memory there.
 - `pnpm dev` starts the worker too, so `.env` needs `QUEUE_DATABASE_URL`, or downloads never get ready.
 - The local practice database has several "BROWSER-CHECK" shops from testing. Harmless; nothing is hard-deleted.
@@ -48,4 +54,5 @@ Overwritten at the end of every session. Older handoffs are in git history: `git
 - Not tried: a real scanner and a real thermal printer on the cancel and return boxes; `Alt+R` may clash with AMD's Radeon software on some PCs.
 - Demo visitors can cancel and return the demo shop's bills until the weekly reset.
 - A cancelled amount shows in the green "Paid" column of the customer's ledger. ADR 0043 line 48 is out of date. Other tables may still cut off at 1024 px (bills, attendance, customers, reminders).
-- The AI assistant (P3.x) needs the owner's own Claude API key with a spend limit.
+- **The assistant's choices to know about:** a customer's or person's phone number is never sent to Claude, also when typed into a name or note (landlines are not caught); so two people with the same name can't be told apart. "What was in stock on 1 December" can't be answered: stock and udhaar are as of now. A new item's pace is divided by 30 days, so its stock looks like it lasts longer. All demo visitors share one $5.
+- The model is Claude Sonnet 5.5 (the owner's D3). Sonnet 5.6 costs the same; the eval set can compare them.

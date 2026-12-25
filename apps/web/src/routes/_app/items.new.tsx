@@ -9,10 +9,12 @@ export const Route = createFileRoute('/_app/items/new')({
   staticData: { titleKey: 'items.newTitle', permission: 'items.view' },
   // The router reads search values as JSON, so a typed `?barcode=8901234567890` arrives as a
   // number; a barcode is text.
-  validateSearch: (search: Record<string, unknown>): { barcode?: string } =>
-    typeof search.barcode === 'string' || typeof search.barcode === 'number'
-      ? { barcode: String(search.barcode) }
-      : {},
+  validateSearch: (search: Record<string, unknown>): { barcode?: string | undefined } => ({
+    barcode:
+      typeof search.barcode === 'string' || typeof search.barcode === 'number'
+        ? String(search.barcode)
+        : undefined,
+  }),
 });
 
 function NewItem() {

@@ -11,8 +11,9 @@ import { QueryGate } from '../../items/query-gate';
 export const Route = createFileRoute('/_app/bill')({
   component: Billing,
   staticData: { titleKey: 'nav.billing', permission: 'billing.sell' },
-  validateSearch: (search: Record<string, unknown>): { held?: true } =>
-    search.held === true ? { held: true } : {},
+  validateSearch: (search: Record<string, unknown>): { held?: true | undefined } => ({
+    held: search.held === true ? true : undefined,
+  }),
 });
 
 function Billing() {

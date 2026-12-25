@@ -1,5 +1,5 @@
-import { isMonth } from '@business-software/shared';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { monthOf } from '../../lib/search';
 import { SalaryPersonPage } from '../../salary/person-page';
 
 /**
@@ -9,8 +9,9 @@ import { SalaryPersonPage } from '../../salary/person-page';
 export const Route = createFileRoute('/_app/salary/$id')({
   component: PersonSalary,
   staticData: { titleKey: 'salary.person.title', permission: 'session.own' },
-  validateSearch: (search: Record<string, unknown>): { month?: string } =>
-    typeof search.month === 'string' && isMonth(search.month) ? { month: search.month } : {},
+  validateSearch: (search: Record<string, unknown>): { month?: string | undefined } => ({
+    month: monthOf(search.month),
+  }),
 });
 
 function PersonSalary() {

@@ -28,9 +28,11 @@ type Tab = 'items' | 'catalogue';
 export const Route = createFileRoute('/_app/items/')({
   component: Items,
   staticData: { titleKey: 'nav.items', permission: 'items.view', branchPicker: true },
-  validateSearch: (search: Record<string, unknown>): { tab?: Tab; low?: true } => ({
-    ...(search.tab === 'catalogue' && { tab: 'catalogue' }),
-    ...(search.low === true && { low: true }),
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { tab?: Tab | undefined; low?: true | undefined } => ({
+    tab: search.tab === 'catalogue' ? 'catalogue' : undefined,
+    low: search.low === true ? true : undefined,
   }),
 });
 

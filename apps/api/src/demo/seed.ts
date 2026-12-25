@@ -22,6 +22,7 @@ import {
   priceCreditNote,
   pricePurchase,
   purchaseTaxKind,
+  STAFF_SWITCHES,
   type AttendanceMarkInput,
   type BillDraft,
   type CartLine,
@@ -549,6 +550,11 @@ class Seeding {
       username: DEMO_CASHIER_USERNAME,
       password: DEMO_PASSWORD,
       ownerPassword: DEMO_PASSWORD,
+      // The usual switches, and the assistant: a visitor can see it refuse a cashier.
+      permissions: [
+        ...STAFF_SWITCHES.filter((one) => one.default).map((one) => one.permission),
+        'assistant.use',
+      ],
     });
     // A person with no login (`00` #19): on the staff list and the register.
     const helper = await owner.ok<StaffView>('POST', '/staff', {

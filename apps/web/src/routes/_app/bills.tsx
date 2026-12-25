@@ -51,14 +51,14 @@ export const Route = createFileRoute('/_app/bills')({
     // Named even when wrong: the router keeps the address's own value for a key left out here.
     from: isDate(search.from) ? search.from : undefined,
     to: isDate(search.to) ? search.to : undefined,
-    ...(search.mine === true && { mine: true }),
+    mine: search.mine === true ? true : undefined,
   }),
 });
 
 interface BillsSearch {
   from?: string | undefined;
   to?: string | undefined;
-  mine?: true;
+  mine?: true | undefined;
 }
 
 const isDate = (value: unknown): value is string =>

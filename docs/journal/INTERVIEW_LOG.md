@@ -2912,3 +2912,16 @@ Entry format:
 - **Gotcha:** Docker reuses a built layer until its text changes. `apk upgrade` would have run once and never again. A date in the Dockerfile (`PACKAGES_AS_OF`) is the switch: a new date runs it again.
 - **Not everything gets fixed:** Caddy's newest release still carries 8 old libraries, and three Terraform findings are choices for the ₹0 budget. Each has a written reason, and Caddy's have an expiry date, so they come back by themselves.
 - **Say it like this:** "A clean image is mostly a small image. The hole you can't have is in the package you didn't ship."
+
+### 2026-12-25 — The router let wrong addresses through `#frontend` `#bug` `#gotcha`
+
+- **What happened:** `/salary?month=garbage` showed "Something went wrong". Each page had a check that dropped a wrong month, so it looked safe.
+- **Cause:** TanStack Router puts the checked values on top of the raw ones from the address. A key that the check leaves out keeps its raw value. "Leave it out" and "say it is undefined" look the same in JavaScript and are not the same here.
+- **Fix:** every page's check names all its keys. A test goes through every page that reads its address: 13 of its 16 tests failed before the fix.
+- **How it was found:** building the assistant page, one test with a wrong chat id. Then I asked where else the same habit was. **Say it like this:** "When I find a bug, I look for its brothers before I fix it."
+
+### 2026-12-25 — Tests for old migrations must not know the new columns `#database` `#testing` `#gotcha`
+
+- **What happened:** two tests that upgrade an old database went red when I added a column. They make their shop with today's code, and Drizzle names every column it knows in an insert, also the ones left to their default.
+- **Fix:** the test shop is made with plain SQL that names only the columns it fills.
+- **The same thing in production:** new code must never start before its migration. That is why the deploy runs migrations first.

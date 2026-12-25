@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/button';
 import { Field } from '../../components/ui/field';
 import { Select } from '../../components/ui/select';
 import { shiftMonth, useDateWords } from '../../lib/dates';
+import { monthOf } from '../../lib/search';
 import { LoadGate } from '../../staff/load-gate';
 
 /**
@@ -19,13 +20,16 @@ import { LoadGate } from '../../staff/load-gate';
 export const Route = createFileRoute('/_app/attendance/month')({
   component: MonthPage,
   staticData: { titleKey: 'nav.attendance', permission: 'session.own' },
-  validateSearch: (search: Record<string, unknown>): { userId?: string; month?: string } => ({
-    ...(typeof search.userId === 'string' && { userId: search.userId }),
-    ...(typeof search.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(search.month)
-      ? { month: search.month }
-      : {}),
+  validateSearch: (search: Record<string, unknown>): MonthSearch => ({
+    userId: typeof search.userId === 'string' ? search.userId : undefined,
+    month: monthOf(search.month),
   }),
 });
+
+interface MonthSearch {
+  userId?: string | undefined;
+  month?: string | undefined;
+}
 
 interface Choice {
   id: string;

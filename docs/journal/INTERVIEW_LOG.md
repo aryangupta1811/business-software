@@ -46,7 +46,7 @@ Update this as the project grows.
 | Modules | 10 (00–09) | `docs/requirements/` |
 | ADRs | 52 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 3,674 (2026-12-25, with the GST summary): 1,320 shared, 173 print, 981 web, 460 db, 740 api | `pnpm test` |
+| Automated tests | 3,682 (2026-12-25): 1,320 shared, 173 print, 981 web, 460 db, 748 api | `pnpm test` |
 | Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
@@ -2714,3 +2714,11 @@ Entry format:
 
 - **What happened:** my checking script logged in and was then logged out at once.
 - **Why:** the session cookie is `Secure`. Browsers treat `http://127.0.0.1` as safe and send it; Python's cookie jar only sends it over HTTPS. Before that, the API refused the script with a 403 because its `Origin` header named another port: the cross-site check doing its job.
+
+### 2026-12-25 — The mistake had also travelled to the other branch `#money` `#database` `#bug` → ADR 0052
+
+- **What happened:** the average cost is per branch, but an item's last purchase price is shared by the whole business. A branch with no cost of its own borrows that price, for example when stock is found in a count. Type ₹1,100 instead of ₹110 at shop A, count the item at shop B, cancel the entry at A: shop B still said ₹1,100.
+- **Fix:** cancelling now also replays the branches that borrowed a cancelled price, with the price as it would have been without the mistake.
+- **Why no extra lock:** cancelling already holds the item's row `FOR UPDATE`, and every stock movement asks for a share of it, so nothing can move that item at any branch meanwhile. For the same reason the cancellation row is now written after that lock, so its time-ordered id (UUIDv7) really sorts after everything that saw the wrong price.
+- **My first version still had a hole:** with two mistakes, each cancelled, it only looked for the price of the one being cancelled now, and ₹1,100 stayed. A test comparing random histories with the same days without mistakes, plus one written for that order, now covers it.
+- **Say it in an interview:** "When you undo something, ask who else copied the wrong value. Here a shared price had leaked into another branch's average."

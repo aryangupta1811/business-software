@@ -43,7 +43,6 @@ import {
   type UdhaarOwingRow,
   type UdhaarReminderRow,
   type UdhaarSummaryView,
-  type LedgerEntry,
   type UdhaarCustomerRow,
   type UdhaarCustomersQuery,
   type UdhaarCustomersView,
@@ -65,8 +64,7 @@ import { shopOnPaper } from '../documents/shop.js';
 import { likeText } from '../http/like.js';
 import { inBusiness } from '../items/conflicts.js';
 import type { Caller } from '../http/session.js';
-
-type EntryRow = typeof udhaarEntries.$inferSelect;
+import { asLedgerEntry, owingLedgers, type EntryRow } from './owing.js';
 
 /** The numbers of the bill and the credit note an entry belongs to, as printed. */
 type Numbers = Pick<UdhaarEntryView, 'billNumber' | 'creditNoteNumber'>;
@@ -90,12 +88,6 @@ function toEntryView(row: EntryRow, numbers: Numbers): UdhaarEntryView {
     createdAt: row.createdAt.toISOString(),
   };
 }
-
-/** A stored entry as `unpaidEntries` reads it, keeping the row for the answer. */
-const asLedgerEntry = (row: EntryRow): LedgerEntry & EntryRow => ({
-  ...row,
-  kind: row.kind as UdhaarEntryKind,
-});
 
 /** What a customer's ledger says is unpaid, split by how late it is on `today` (P1.19). */
 function breakdownOf(
@@ -211,33 +203,7 @@ export class UdhaarService {
   summary(caller: Caller): Promise<UdhaarSummaryView> {
     return inBusiness(this.database, caller, async (tx) => {
       const today = businessDate(this.clock.now());
-      const owing = await tx
-        .select({
-          id: customers.id,
-          name: customers.name,
-          phone: customers.phone,
-          balancePaise: udhaarAccounts.balancePaise,
-        })
-        .from(udhaarAccounts)
-        .innerJoin(customers, eq(customers.id, udhaarAccounts.customerId))
-        .where(gt(udhaarAccounts.balancePaise, 0));
-      const entries =
-        owing.length === 0
-          ? []
-          : await tx
-              .select()
-              .from(udhaarEntries)
-              .where(
-                inArray(
-                  udhaarEntries.customerId,
-                  owing.map((row) => row.id),
-                ),
-              )
-              .orderBy(asc(udhaarEntries.id));
-      const byCustomer = new Map<string, EntryRow[]>();
-      for (const entry of entries) {
-        byCustomer.set(entry.customerId, [...(byCustomer.get(entry.customerId) ?? []), entry]);
-      }
+      const owing = await owingLedgers(tx);
 
       let owedPaise = 0;
       let notDuePaise = 0;
@@ -246,8 +212,8 @@ export class UdhaarService {
       const bucketCustomers = new Map<string, number>();
       const rows: UdhaarOwingRow[] = [];
       const reminders: UdhaarReminderRow[] = [];
-      for (const row of owing) {
-        const breakdown = breakdownOf(byCustomer.get(row.id) ?? [], row.balancePaise, today);
+      for (const { entries, ...row } of owing) {
+        const breakdown = breakdownOf(entries, row.balancePaise, today);
         owedPaise += row.balancePaise;
         notDuePaise += breakdown.notDuePaise;
         overduePaise += breakdown.overduePaise;

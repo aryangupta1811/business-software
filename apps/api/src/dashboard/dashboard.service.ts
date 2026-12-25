@@ -7,29 +7,20 @@ import {
   asc,
   attendanceMarks,
   billLines,
-  billPayments,
   bills,
   branches,
   creditNoteLines,
-  creditNoteRefunds,
   creditNotes,
   customers,
   desc,
   eq,
-  gte,
   inArray,
-  isNull,
-  itemBranchLevels,
   items,
-  itemStock,
-  lte,
   sql,
   udhaarAccounts,
   udhaarEntries,
   users,
   type Database,
-  type SQL,
-  type Transaction,
 } from '@business-software/db';
 import {
   addMonth,
@@ -37,7 +28,6 @@ import {
   collectedFrom,
   dayStatus,
   grossProfit,
-  isLow,
   resolveRange,
   salaryTotals,
   sameTimeYesterday,
@@ -45,8 +35,6 @@ import {
   type AttendanceStatus,
   type AttendanceWidget,
   type BranchesWidget,
-  type BillDocument,
-  type BuiltInUnit,
   type DashboardLayout,
   type DashboardQuery,
   type Debtor,
@@ -54,8 +42,6 @@ import {
   type MySalesWidget,
   type PaymentsWidget,
   type Period,
-  type Profit,
-  type ProfitLine,
   type ProfitWidget,
   type RangeView,
   type ResolvedRange,
@@ -74,30 +60,26 @@ import { DATABASE } from '../database.module.js';
 import type { Caller } from '../http/session.js';
 import { inBusiness } from '../items/conflicts.js';
 import { SalaryService } from '../salary/salary.service.js';
+import {
+  billsWhere,
+  collectedByMode,
+  collectionsWhere,
+  creditNotesWhere,
+  lowStock,
+  NO_SALES,
+  num,
+  profitIn,
+  refundsByMode,
+  salesByBranch,
+  salesByMode,
+  salesIn,
+  soldLines,
+  type Span,
+} from './figures.js';
 
 /** How many rows a ranked list shows (the widget links to the page for the rest). */
 const LIST_SIZE = 5;
 const LOW_STOCK_ROWS = 8;
-
-/** What bills came to less credit notes, and the credit notes' share of it. */
-interface Sales {
-  bills: number;
-  inclusive: number;
-  exclusive: number;
-  returned: number;
-}
-
-const NO_SALES: Sales = { bills: 0, inclusive: 0, exclusive: 0, returned: 0 };
-
-/** One side of a comparison: which days, and for today's yesterday, up to what time. */
-interface Span {
-  from: string;
-  to: string;
-  /** Bills and credit notes made after this instant don't count (only yesterday's side of "today"). */
-  until?: Date;
-}
-
-const num = (expression: SQL) => expression.mapWith(Number);
 
 @Injectable()
 export class DashboardService {
@@ -113,8 +95,8 @@ export class DashboardService {
     return inBusiness(this.database, caller, async (tx) => {
       const [currentSpan, previousSpan] = spans(range, now);
       // One after another: a transaction's one connection runs one query at a time.
-      const current = await this.salesIn(tx, currentSpan, branch);
-      const previous = await this.salesIn(tx, previousSpan, branch);
+      const current = await salesIn(tx, currentSpan, branch);
+      const previous = await salesIn(tx, previousSpan, branch);
       return {
         range: rangeView(range),
         inclusivePaise: pair(current.inclusive, previous.inclusive),
@@ -177,9 +159,9 @@ export class DashboardService {
     const { range, now } = this.read(caller, query);
     return inBusiness(this.database, caller, async (tx) => {
       const [currentSpan, previousSpan] = spans(range, now);
-      const current = await this.salesByBranch(tx, currentSpan, 'all');
-      const previous = await this.salesByBranch(tx, previousSpan, 'all');
-      const lines = await this.profitLines(tx, currentSpan, 'all');
+      const current = await salesByBranch(tx, currentSpan, 'all');
+      const previous = await salesByBranch(tx, previousSpan, 'all');
+      const lines = await soldLines(tx, currentSpan, 'all');
       const all = await tx
         .select({ id: branches.id, name: branches.name, archivedAt: branches.archivedAt })
         .from(branches);
@@ -213,8 +195,8 @@ export class DashboardService {
     const { range, now, branch } = this.read(caller, query);
     return inBusiness(this.database, caller, async (tx) => {
       const [currentSpan, previousSpan] = spans(range, now);
-      const current = await this.profitIn(tx, currentSpan, branch);
-      const previous = await this.profitIn(tx, previousSpan, branch);
+      const current = await profitIn(tx, currentSpan, branch);
+      const previous = await profitIn(tx, previousSpan, branch);
       return { range: rangeView(range), profit: pair(current, previous) };
     });
   }
@@ -228,42 +210,14 @@ export class DashboardService {
     const { range, now, branch } = this.read(caller, query);
     const [current] = spans(range, now);
     return inBusiness(this.database, caller, async (tx) => {
-      const sales = await tx
-        .select({
-          mode: billPayments.mode,
-          amountPaise: num(sql`sum(${billPayments.amountPaise})`),
-        })
-        .from(billPayments)
-        .innerJoin(bills, eq(bills.id, billPayments.billId))
-        .where(billsWhere(current, branch))
-        .groupBy(billPayments.mode)
-        .orderBy(asc(billPayments.mode));
+      const sales = await salesByMode(tx, current, branch);
       const collections = !seesUdhaar
         ? null
-        : await tx
-            .select({
-              mode: sql<string>`coalesce(${udhaarEntries.mode}, 'cash')`,
-              amountPaise: num(sql`sum(-${udhaarEntries.amountPaise})`),
-            })
-            .from(udhaarEntries)
-            .where(
-              and(
-                ...collectionsWhere(current.from, current.to),
-                branch === 'all' ? undefined : eq(udhaarEntries.branchId, branch),
-              ),
-            )
-            .groupBy(sql`coalesce(${udhaarEntries.mode}, 'cash')`)
-            .orderBy(asc(sql`coalesce(${udhaarEntries.mode}, 'cash')`));
-      const refunds = await tx
-        .select({
-          mode: creditNoteRefunds.mode,
-          amountPaise: num(sql`sum(${creditNoteRefunds.amountPaise})`),
-        })
-        .from(creditNoteRefunds)
-        .innerJoin(creditNotes, eq(creditNotes.id, creditNoteRefunds.creditNoteId))
-        .where(creditNotesWhere(current, branch))
-        .groupBy(creditNoteRefunds.mode)
-        .orderBy(asc(creditNoteRefunds.mode));
+        : (await collectedByMode(tx, current, branch)).map(({ mode, amountPaise }) => ({
+            mode,
+            amountPaise,
+          }));
+      const refunds = await refundsByMode(tx, current, branch);
       return { range: rangeView(range), sales, collections, refunds };
     });
   }
@@ -336,53 +290,13 @@ export class DashboardService {
   stock(caller: Caller, query: DashboardQuery): Promise<StockWidget> {
     const { branch } = this.read(caller, query);
     return inBusiness(this.database, caller, async (tx) => {
-      const rows = await tx
-        .select({
-          itemId: items.id,
-          name: items.name,
-          hindiName: items.hindiName,
-          stockUnit: items.stockUnit,
-          branchId: branches.id,
-          branchName: branches.name,
-          quantity: sql<number>`coalesce(${itemStock.quantity}, 0)`.mapWith(Number),
-          lowStockLevel: itemBranchLevels.lowStockLevel,
-        })
-        .from(itemBranchLevels)
-        .innerJoin(items, eq(items.id, itemBranchLevels.itemId))
-        .innerJoin(branches, eq(branches.id, itemBranchLevels.branchId))
-        .leftJoin(
-          itemStock,
-          and(
-            eq(itemStock.itemId, itemBranchLevels.itemId),
-            eq(itemStock.branchId, itemBranchLevels.branchId),
-          ),
-        )
-        .where(
-          and(
-            eq(items.kind, 'goods'),
-            isNull(items.archivedAt),
-            isNull(branches.archivedAt),
-            branch === 'all' ? undefined : eq(itemBranchLevels.branchId, branch),
-          ),
-        );
-      const low = rows
-        .filter((row) => isLow(row.quantity, row.lowStockLevel))
-        .sort(
-          (a, b) =>
-            Number(a.quantity > 0) - Number(b.quantity > 0) ||
-            a.quantity / a.lowStockLevel - b.quantity / b.lowStockLevel ||
-            a.name.localeCompare(b.name) ||
-            a.branchName.localeCompare(b.branchName),
-        );
+      const low = await lowStock(tx, branch);
       // An item low at two branches is one item, as on the Items page.
       const itemsIn = (some: typeof low) => new Set(some.map((row) => row.itemId)).size;
       return {
         lowCount: itemsIn(low),
         outCount: itemsIn(low.filter((row) => row.quantity <= 0)),
-        rows: low.slice(0, LOW_STOCK_ROWS).map((row) => ({
-          ...row,
-          stockUnit: row.stockUnit as BuiltInUnit,
-        })),
+        rows: low.slice(0, LOW_STOCK_ROWS),
       };
     });
   }
@@ -561,108 +475,6 @@ export class DashboardService {
       branch: branchScope(caller, query.branch, 'all'),
     };
   }
-
-  /** The branches' sales added up, so the total can't differ from the branches next to each other. */
-  private async salesIn(tx: Transaction, span: Span, branch: string): Promise<Sales> {
-    const byBranch = await this.salesByBranch(tx, span, branch);
-    return [...byBranch.values()].reduce(
-      (sum, one) => ({
-        bills: sum.bills + one.bills,
-        inclusive: sum.inclusive + one.inclusive,
-        exclusive: sum.exclusive + one.exclusive,
-        returned: sum.returned + one.returned,
-      }),
-      NO_SALES,
-    );
-  }
-
-  /** What the bills came to, less the credit notes made on these days; the count is the bills'. */
-  private async salesByBranch(
-    tx: Transaction,
-    span: Span,
-    branch: string,
-  ): Promise<Map<string, Sales>> {
-    const billed = await tx
-      .select({
-        branchId: bills.branchId,
-        bills: num(sql`count(*)`),
-        inclusive: num(sql`sum(${bills.grandTotalPaise})`),
-        exclusive: num(sql`sum(${bills.taxablePaise})`),
-      })
-      .from(bills)
-      .where(billsWhere(span, branch))
-      .groupBy(bills.branchId);
-    const returned = await tx
-      .select({
-        branchId: creditNotes.branchId,
-        inclusive: num(sql`sum(${creditNotes.refundPaise})`),
-        exclusive: num(sql`sum(${creditNotes.taxablePaise})`),
-      })
-      .from(creditNotes)
-      .where(creditNotesWhere(span, branch))
-      .groupBy(creditNotes.branchId);
-    const byBranch = new Map<string, Sales>(
-      billed.map(({ branchId, ...sales }) => [branchId, { ...sales, returned: 0 }]),
-    );
-    for (const { branchId, inclusive, exclusive } of returned) {
-      const sales = byBranch.get(branchId) ?? NO_SALES;
-      byBranch.set(branchId, {
-        bills: sales.bills,
-        inclusive: sales.inclusive - inclusive,
-        exclusive: sales.exclusive - exclusive,
-        returned: inclusive,
-      });
-    }
-    return byBranch;
-  }
-
-  private async profitIn(tx: Transaction, span: Span, branch: string): Promise<Profit> {
-    return grossProfit(await this.profitLines(tx, span, branch));
-  }
-
-  private async profitLines(
-    tx: Transaction,
-    span: Span,
-    branch: string,
-  ): Promise<(ProfitLine & { branchId: string })[]> {
-    const sold = await tx
-      .select({
-        branchId: bills.branchId,
-        document: bills.document,
-        taxablePaise: billLines.taxablePaise,
-        totalPaise: billLines.totalPaise,
-        stockQuantity: billLines.stockQuantity,
-        unitCost: billLines.unitCost,
-      })
-      .from(billLines)
-      .innerJoin(bills, eq(bills.id, billLines.billId))
-      .where(billsWhere(span, branch));
-    // What came back is a sale the other way: at the bill line's own cost, so it undoes the profit.
-    const returned = await tx
-      .select({
-        branchId: creditNotes.branchId,
-        document: bills.document,
-        taxablePaise: num(sql`-${creditNoteLines.taxablePaise}`),
-        totalPaise: num(sql`-${creditNoteLines.totalPaise}`),
-        stockQuantity: sql<number | null>`-${creditNoteLines.stockQuantity}`.mapWith(Number),
-        unitCost: billLines.unitCost,
-      })
-      .from(creditNoteLines)
-      .innerJoin(creditNotes, eq(creditNotes.id, creditNoteLines.creditNoteId))
-      .innerJoin(bills, eq(bills.id, creditNotes.billId))
-      .innerJoin(billLines, eq(billLines.id, creditNoteLines.billLineId))
-      .where(creditNotesWhere(span, branch));
-    return [...sold, ...returned].map(({ document, ...line }) => ({
-      ...line,
-      scheme: schemeOf(document as BillDocument),
-    }));
-  }
-}
-
-/** The bill's own GST scheme is what its document says (`00` #6), not `tax`, the kind of tax. */
-function schemeOf(document: BillDocument): ProfitLine['scheme'] {
-  if (document === 'tax_invoice') return 'regular';
-  return document === 'bill_of_supply' ? 'composition' : 'unregistered';
 }
 
 function pair<T>(current: T, previous: T): Period<T> {
@@ -682,46 +494,5 @@ function spans(range: ResolvedRange, now: Date): [Span, Span] {
       to: range.compareTo,
       ...(range.untilSameTime && { until: sameTimeYesterday(now) }),
     },
-  ];
-}
-
-/**
- * Bills in a span, at one branch or all. A cancelled one counts nowhere (08 #6, ADR 0051), not
- * even up to a time of day before it was cancelled: it is cancelled on its own day (`02` #35), so
- * yesterday's side of "today" shows what yesterday came to.
- */
-function billsWhere(span: Span, branch: string): SQL | undefined {
-  return and(
-    gte(bills.businessDate, span.from),
-    lte(bills.businessDate, span.to),
-    span.until === undefined ? undefined : lte(bills.createdAt, span.until),
-    branch === 'all' ? undefined : eq(bills.branchId, branch),
-    sql`not exists (select 1 from bill_cancellations c where c.bill_id = ${bills.id})`,
-  );
-}
-
-/**
- * Credit notes in a span, at one branch or all: each counts on its own day, not its bill's
- * (08 #6). A cancelled bill never has one, so nothing is taken off twice.
- */
-function creditNotesWhere(span: Span, branch: string): SQL | undefined {
-  return and(
-    gte(creditNotes.businessDate, span.from),
-    lte(creditNotes.businessDate, span.to),
-    span.until === undefined ? undefined : lte(creditNotes.createdAt, span.until),
-    branch === 'all' ? undefined : eq(creditNotes.branchId, branch),
-  );
-}
-
-/**
- * Udhaar payments on the days, except those taken back: a payment with a reversal never
- * happened (`03` #21). `payment_reversal` rows themselves are not payments.
- */
-function collectionsWhere(from: string, to: string): (SQL | undefined)[] {
-  return [
-    eq(udhaarEntries.kind, 'payment'),
-    gte(udhaarEntries.businessDate, from),
-    lte(udhaarEntries.businessDate, to),
-    sql`not exists (select 1 from udhaar_entries r where r.reverses_entry_id = ${udhaarEntries.id})`,
   ];
 }

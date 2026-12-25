@@ -2811,3 +2811,14 @@ Entry format:
 
 - **What happened:** the salary branch made migration 0027 and the PDF branch 0028, both from 0026. Drizzle saves a picture of the whole schema with each one, so 0028's picture lacked the salary tables.
 - **Fix:** after merging, generate 0028 again, then put back the hand-written lines (forced row-level security and the limited `UPDATE` right), which Drizzle doesn't write.
+
+### 2026-12-25 — A browser option that only Linux refuses `#testing` `#ci` `#bug`
+
+- **What happened:** all PDF tests passed on the laptop, and in the worker's container. On GitHub's Linux machine Chrome quit at once: "Zygote cannot be disabled if sandbox is enabled".
+- **Cause:** I passed `--no-zygote` always. The zygote is the process Chrome's Linux sandbox starts its pages from. Windows has none and ignores the option; our container runs without the sandbox, where the option is right. A Linux computer with the sandbox on was the one case neither had tried.
+- **Fix:** the option goes only where the sandbox is off. **Say it like this:** "CI is a third environment, not a slower copy of mine. It found the combination I had never run."
+
+### 2026-12-25 — One test used up another test's limit `#testing` `#ci` `#gotcha`
+
+- **What happened:** the smoke test's new PDF check logs in once. The next check sends 30 wrong logins and expects the 31st to be stopped; it was stopped one early.
+- **Lesson:** a rate limit is shared state, like a database row. A check that counts to a limit must count what the checks before it used, or start clean.

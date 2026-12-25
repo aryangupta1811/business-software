@@ -109,9 +109,9 @@ echo "ok: the worker makes a PDF ($(wc -c <"$work/body") bytes)"
 
 # 5e. The per-computer login limit (30 in 15 minutes) holds whatever X-Forwarded-For a client
 # sends: Caddy replaces it, and the API trusts exactly one hop. Each try uses a new unknown
-# email, so only the per-computer limit can answer 429.
+# email, so only the per-computer limit can answer 429. The PDF check's login was the first try.
 url=http://127.0.0.1:8080/api/login
-for try in $(seq 1 31); do
+for try in $(seq 2 31); do
   got=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' -X POST "$url" \
     -H 'content-type: application/json' -H "x-forwarded-for: 203.0.113.$try" \
     -d "{\"email\":\"smoke-$try@example.com\",\"password\":\"not the password\"}" || true)

@@ -13,6 +13,7 @@
     "dev": "tsc -b tsconfig.build.json && pnpm run --parallel \"/^dev:/\"",
     "dev:build": "tsc -b tsconfig.build.json -w --preserveWatchOutput",
     "dev:run": "node --watch --env-file-if-exists=../../.env dist/main.js",
+    "dev:worker": "node --watch --env-file-if-exists=../../.env dist/worker.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
@@ -20,12 +21,16 @@
   "dependencies": {
     "@aws-sdk/client-sesv2": "^3.1171.0",
     "@business-software/db": "workspace:*",
+    "@business-software/print": "workspace:*",
     "@business-software/shared": "workspace:*",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@fontsource/ibm-plex-sans-devanagari": "^5.3.0",
     "@nestjs/common": "^12.5.0",
     "@nestjs/core": "^12.5.0",
     "@nestjs/platform-express": "^12.5.0",
     "nodemailer": "^10.6.0",
     "pg-boss": "^12.38.2",
+    "playwright-core": "^1.66.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "zod": "catalog:"

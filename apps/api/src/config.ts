@@ -126,6 +126,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): ApiConfig {
 /** What the worker reads: the api's settings, plus the job queue's own database login (ADR 0022). */
 export interface WorkerConfig extends ApiConfig {
   queueDatabaseUrl: string;
+  /** The browser that makes PDFs (ADR 0055); unset, the Chrome installed on this computer. */
+  chromiumPath?: string | undefined;
 }
 
 /**
@@ -133,5 +135,9 @@ export interface WorkerConfig extends ApiConfig {
  * can't be handed the queue's credentials by mistake (ADR 0021).
  */
 export function loadWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
-  return { ...loadConfig(env), queueDatabaseUrl: readDatabaseUrl(env, 'QUEUE_DATABASE_URL') };
+  return {
+    ...loadConfig(env),
+    queueDatabaseUrl: readDatabaseUrl(env, 'QUEUE_DATABASE_URL'),
+    chromiumPath: env.CHROMIUM_PATH,
+  };
 }

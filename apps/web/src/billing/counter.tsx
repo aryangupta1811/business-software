@@ -16,6 +16,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CircleCheck,
+  FileDown,
   FileText,
   MessageCircle,
   Minus,
@@ -46,6 +47,8 @@ import { unitName } from '../items/labels';
 import { useScanner } from '../items/scan';
 import { stockText } from '../items/stock-form';
 import { printSavedBill, sendOnWhatsApp } from '../printing/actions';
+import { PdfStatus } from '../printing/pdf-status';
+import { usePdf, type PdfPhase } from '../printing/use-pdf';
 import { useShortcut } from '../shortcuts/use-shortcut';
 import { PaymentPanel, type PaymentRow } from './payment-panel';
 import type { UdhaarAccess } from './udhaar-access';
@@ -209,6 +212,7 @@ export function Counter({
   const sending = useRef(false);
   const [saved, setSaved] = useState<SavedBillView | null>(null);
   const [action, setAction] = useState<SavedAction>('idle');
+  const pdf = usePdf();
   /** The saved bills printed once already: another print of one is a reprint (`02` #33). */
   const printed = useRef(new Set<string>());
   const [problem, setProblem] = useState<SaveProblem | null>(null);
@@ -872,6 +876,14 @@ export function Counter({
     },
   });
   useShortcut({
+    keys: 'Alt+D',
+    description: 'shortcuts.billPdf',
+    group: 'general',
+    action: () => {
+      if (saved !== null) void pdf.download(pdfPathOf(saved));
+    },
+  });
+  useShortcut({
     keys: 'Alt+N',
     description: 'shortcuts.billNew',
     group: 'general',
@@ -1058,6 +1070,8 @@ export function Counter({
             receiptSize={session.printing.receiptSize}
             onPrint={(size) => void printSaved(saved, size)}
             onWhatsApp={() => void shareSaved(saved)}
+            pdf={pdf.phase(pdfPathOf(saved))}
+            onPdf={() => void pdf.download(pdfPathOf(saved))}
             onNext={() => {
               startNew();
             }}
@@ -1223,6 +1237,8 @@ export function Counter({
   );
 }
 
+const pdfPathOf = ({ id }: SavedBillView) => `/api/bills/${id}/pdf`;
+
 /** What was saved: its number, the change to give and any stock that went below zero. */
 function SavedPanel({
   saved,
@@ -1231,6 +1247,8 @@ function SavedPanel({
   receiptSize,
   onPrint,
   onWhatsApp,
+  pdf,
+  onPdf,
   onNext,
 }: {
   saved: SavedBillView;
@@ -1239,6 +1257,8 @@ function SavedPanel({
   receiptSize: 80 | 58;
   onPrint: (size: PrintSize) => void;
   onWhatsApp: () => void;
+  pdf: PdfPhase;
+  onPdf: () => void;
   onNext: () => void;
 }) {
   const { t } = useTranslation();
@@ -1310,6 +1330,16 @@ function SavedPanel({
         </Button>
         <Button
           variant="secondary"
+          aria-busy={pdf === 'making'}
+          aria-keyshortcuts="Alt+D"
+          onClick={onPdf}
+        >
+          <FileDown aria-hidden="true" />
+          <span className="flex-1 text-left">{t('printing.pdf.button')}</span>
+          <Kbd aria-hidden="true">Alt+D</Kbd>
+        </Button>
+        <Button
+          variant="secondary"
           disabled={action === 'busy'}
           aria-keyshortcuts="Alt+W"
           onClick={onWhatsApp}
@@ -1318,6 +1348,7 @@ function SavedPanel({
           <span className="flex-1 text-left">{t('billing.save.whatsApp')}</span>
           <Kbd aria-hidden="true">Alt+W</Kbd>
         </Button>
+        <PdfStatus phase={pdf} />
         {action !== 'idle' && action !== 'busy' && (
           <p role="alert" className="text-label text-danger">
             {t(`billing.save.${action}`)}

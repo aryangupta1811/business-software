@@ -9,6 +9,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createDatabase, type Database } from './client.js';
+import { documents } from './schema.js';
 import { withNewBusiness } from './tenancy.js';
 import {
   composePostgresImage,
@@ -83,9 +84,18 @@ describe('nightly backup and restore drill', () => {
     backup = new Pool({ connectionString: server.backupUrl });
     owner = new Pool({ connectionString: server.ownerUrl });
     for (const name of ['Sharma Kirana', 'Gupta Medical']) {
-      await withNewBusiness(runtime.db, (tx, businessId) =>
-        insertTestBusiness(tx, businessId, name),
-      );
+      await withNewBusiness(runtime.db, async (tx, businessId) => {
+        const { ownerId } = await insertTestBusiness(tx, businessId, name);
+        // A PDF, which can be made again (ADR 0055): the dump keeps its table and not its rows.
+        await tx.insert(documents).values({
+          kind: 'bill',
+          subjectId: crypto.randomUUID(),
+          contentHash: 'a'.repeat(64),
+          data: {},
+          fileName: 'bill.pdf',
+          createdBy: ownerId,
+        });
+      });
     }
     // The queue's scratch tables (ADR 0022) that app_backup can't read, in a schema whose owner
     // a restored server doesn't have: the dump must leave all of it out, not fail on it.
@@ -139,6 +149,7 @@ describe('nightly backup and restore drill', () => {
     expect(counts.output).toContain('businesses\t2\n');
     expect(counts.output).toContain('branches\t2\n');
     expect(counts.output).toContain('users\t2\n');
+    expect(counts.output).toContain('documents\t0\n');
     // Queue rows are scratch (ADR 0022); the outbox in public keeps the permanent record.
     expect(counts.output).not.toContain('pgboss');
     // Login by email needs these (ADR 0039): without them a restored shop's owners can't log in.

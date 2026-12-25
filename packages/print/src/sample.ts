@@ -1,13 +1,16 @@
-// A made-up bill for the Settings "test print" and the tests. Its numbers come from the same
+// A made-up bill for the Settings "test print", the worker's own check and the tests. Its numbers come from the same
 // engine that prices real bills, so the printed sums add up exactly as a saved bill's do.
 import {
   calculateBill,
   priceCreditNote,
+  statementFigures,
   type BillDetailView,
   type BillLanguage,
   type BillLineInput,
   type CreditNoteView,
+  type StatementLine,
   type TaxScheme,
+  type UdhaarStatementView,
 } from '@business-software/shared';
 
 export interface SampleOptions {
@@ -183,5 +186,45 @@ export function sampleCreditNote(options: SampleOptions = {}): CreditNoteView {
     refunds: [{ mode: 'cash', amountPaise: amounts.refundPaise, reference: null }],
     language: bill.language,
     footerNote: bill.footerNote,
+  };
+}
+
+/** November of a customer who took goods on udhaar, returned some and paid twice. */
+export function sampleStatement({
+  language = 'en',
+}: Pick<SampleOptions, 'language'> = {}): UdhaarStatementView {
+  const line = (
+    businessDate: string,
+    kind: StatementLine['kind'],
+    amountPaise: number,
+    more: Partial<StatementLine> = {},
+  ): StatementLine => ({
+    businessDate,
+    kind,
+    amountPaise,
+    balanceAfterPaise: 0,
+    billNumber: null,
+    creditNoteNumber: null,
+    mode: null,
+    reference: null,
+    ...more,
+  });
+  const period = { from: '2026-11-01', to: '2026-11-30' };
+  const ledger = [
+    line('2026-10-12', 'bill', 124_000, { billNumber: 'ST/26-27/88' }),
+    line('2026-11-05', 'payment', -100_000, { mode: 'upi', reference: '4821' }),
+    line('2026-11-23', 'bill', 46_600, { billNumber: 'ST/26-27/101' }),
+    line('2026-11-25', 'credit_note', -22_400, {
+      billNumber: 'ST/26-27/101',
+      creditNoteNumber: 'ST/26-27/C7',
+    }),
+    line('2026-11-28', 'payment', -10_000, { mode: 'cash' }),
+  ];
+  return {
+    ...period,
+    ...statementFigures(ledger, period),
+    seller: sampleBill().seller,
+    customer: { name: 'Meena Devi', phone: '9123456780' },
+    language,
   };
 }

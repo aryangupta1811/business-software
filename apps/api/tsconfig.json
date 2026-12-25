@@ -4,7 +4,9 @@
     "types": ["node"],
     // NestJS dependency injection reads constructor types from decorator metadata.
     "experimentalDecorators": true,
-    "emitDecoratorMetadata": true
+    "emitDecoratorMetadata": true,
+    // The worker draws PDFs with packages/print, whose templates are read from source (ADR 0020).
+    "jsx": "react-jsx"
   },
   "include": ["src", "vitest.config.ts"]
 }

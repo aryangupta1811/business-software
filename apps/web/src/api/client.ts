@@ -115,7 +115,18 @@ export async function apiRequest<T>(method: string, path: string, body?: unknown
 
 /** Asks for a file and hands it to the browser's downloads. Answers its name. */
 export async function apiDownload(path: string, body: unknown): Promise<string> {
-  const response = await send('POST', path, body, FILE_TIMEOUT_MS);
+  return saveFile(await send('POST', path, body, FILE_TIMEOUT_MS));
+}
+
+/** Fetches a file that may still be being made (a `202`): false then, and nothing downloaded. */
+export async function apiFile(path: string): Promise<boolean> {
+  const response = await send('GET', path, undefined, REQUEST_TIMEOUT_MS);
+  if (response.status === 202) return false;
+  await saveFile(response);
+  return true;
+}
+
+async function saveFile(response: Response): Promise<string> {
   const name = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1];
   const file = await response.blob().catch(() => {
     throw new ApiError(0, 'network');

@@ -246,6 +246,26 @@ describe('sending the saved bill on WhatsApp', () => {
     expect(text).toContain('आपका बिल');
   });
 
+  test('Alt+D downloads the PDF, and the next bill does not wait for it', async () => {
+    const user = userEvent.setup();
+    const path = `/api/bills/${ID}/pdf`;
+    const api = await savedBill(
+      user,
+      {
+        ...saved,
+        [`POST ${path}`]: { body: { id: 'd1', status: 'waiting' } },
+        [`GET ${path}/d1`]: { status: 202, body: { status: 'waiting' } },
+      },
+      manual,
+    );
+    await user.keyboard('{Alt>}d{/Alt}');
+    expect(await screen.findByText('Making the PDF…')).toBeInTheDocument();
+    expect(api.sent('POST', path)).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /Print receipt/ })).toBeEnabled();
+    await user.keyboard('{Alt>}n{/Alt}');
+    expect(screen.queryByText('Bill saved, ABC/26-27/42')).not.toBeInTheDocument();
+  });
+
   test('Alt+W on a bill with no customer phone says so and opens nothing', async () => {
     const user = userEvent.setup();
     const open = vi.spyOn(window, 'open').mockReturnValue(null);

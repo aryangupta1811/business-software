@@ -10,7 +10,7 @@ import {
 } from '@business-software/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { FileText, MessageCircle, Printer, Search } from 'lucide-react';
+import { FileDown, FileText, MessageCircle, Printer, Search } from 'lucide-react';
 import { useDeferredValue, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../api/session';
@@ -30,6 +30,8 @@ import { Input } from '../../components/ui/input';
 import { Kbd } from '../../components/ui/kbd';
 import { cn } from '../../lib/cn';
 import { printSavedBill, printSavedCreditNote, sendOnWhatsApp } from '../../printing/actions';
+import { PdfStatus } from '../../printing/pdf-status';
+import { usePdf } from '../../printing/use-pdf';
 import { useShortcut } from '../../shortcuts/use-shortcut';
 import { LoadGate } from '../../staff/load-gate';
 
@@ -68,6 +70,7 @@ function Bills() {
   const [to, setTo] = useState(today);
   const [chosen, setChosen] = useState<string | null>(null);
   const [action, setAction] = useState<Action>('idle');
+  const pdf = usePdf();
   const [asked, setAsked] = useState<BillToCancel | null>(null);
   const [returning, setReturning] = useState<BillToReturn | null>(null);
   const [savingReturn, setSavingReturn] = useState(false);
@@ -98,6 +101,7 @@ function Bills() {
           billDate: selected.businessDate,
           today,
         });
+  const pdfPath = `/api/bills/${selected?.id ?? ''}/pdf`;
   const showBranch = rows.some((row) => row.branchId !== rows[0]?.branchId);
 
   const when = new Intl.DateTimeFormat(i18n.language === 'hi' ? 'hi-IN' : 'en-IN', {
@@ -234,6 +238,15 @@ function Bills() {
     action: () => void share(),
   });
 
+  useShortcut({
+    keys: 'Alt+D',
+    description: 'shortcuts.billPdf',
+    group: 'general',
+    action: () => {
+      if (selected !== undefined) void pdf.download(pdfPath);
+    },
+  });
+
   const clearDates = from !== '' || to !== '';
 
   return (
@@ -310,6 +323,7 @@ function Bills() {
             receiptSize={receiptSize}
             busy={action === 'busy'}
             onPrint={(note, size) => void printNote(note, size)}
+            pdf={pdf}
           />
         </ReturnedNotice>
       )}
@@ -351,6 +365,16 @@ function Bills() {
                 </Button>
                 <Button
                   variant="secondary"
+                  aria-busy={pdf.phase(pdfPath) === 'making'}
+                  aria-keyshortcuts="Alt+D"
+                  onClick={() => void pdf.download(pdfPath)}
+                >
+                  <FileDown aria-hidden="true" />
+                  {t('printing.pdf.button')}
+                  <Kbd aria-hidden="true">Alt+D</Kbd>
+                </Button>
+                <Button
+                  variant="secondary"
                   disabled={action === 'busy' || isCancelled}
                   aria-keyshortcuts="Alt+W"
                   onClick={() => void share()}
@@ -359,6 +383,7 @@ function Bills() {
                   {t('billing.save.whatsApp')}
                   <Kbd aria-hidden="true">Alt+W</Kbd>
                 </Button>
+                <PdfStatus phase={pdf.phase(pdfPath)} className="basis-full" />
                 {action !== 'idle' && action !== 'busy' && (
                   <p role="alert" className="basis-full text-label text-danger">
                     {t(`billing.save.${action}`)}
@@ -383,6 +408,7 @@ function Bills() {
                 receiptSize={receiptSize}
                 busy={action === 'busy'}
                 onPrint={(note, size) => void printNote(note, size)}
+                pdf={pdf}
               />
             )}
             {selected !== undefined && selected.returned !== 'none' && detail.isLoadingError && (

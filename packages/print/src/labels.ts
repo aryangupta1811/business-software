@@ -5,6 +5,7 @@ import type {
   BillLanguage,
   RefundMode,
   ReturnReason,
+  UdhaarEntryKind,
 } from '@business-software/shared';
 
 export interface Labels {
@@ -55,6 +56,26 @@ export interface Labels {
   forBusiness: string;
   payment: Record<string, string>;
   units: Record<string, string>;
+  /** A customer's udhaar statement (`03` #14). */
+  statement: {
+    title: string;
+    period: string;
+    to: string;
+    customer: string;
+    details: string;
+    added: string;
+    paid: string;
+    balance: string;
+    opening: string;
+    totals: string;
+    none: string;
+    /** After a balance the shop owes the customer. */
+    advance: string;
+    /** The big figure's name, by which way it goes. */
+    closing: { owes: string; advance: string; settled: string };
+    /** Each kind of line; a bill's or credit note's number follows it. */
+    kinds: Record<UdhaarEntryKind, string>;
+  };
 }
 
 const en: Labels = {
@@ -133,6 +154,30 @@ const en: Labels = {
     foot: 'foot',
     pair: 'pair',
   },
+  statement: {
+    title: 'Udhaar statement',
+    period: 'Period',
+    to: 'to',
+    customer: 'Customer',
+    details: 'Details',
+    added: 'Udhaar',
+    paid: 'Paid',
+    balance: 'Balance',
+    opening: 'Balance before',
+    totals: 'Total',
+    none: 'No bills or payments in this period.',
+    advance: 'advance',
+    closing: { owes: 'To pay', advance: 'Advance with the shop', settled: 'Nothing to pay' },
+    kinds: {
+      opening: 'Balance from the old notebook',
+      bill: 'Bill',
+      advance_used: 'Advance used on bill',
+      payment: 'Payment',
+      payment_reversal: 'Payment taken back',
+      bill_cancelled: 'Cancelled bill',
+      credit_note: 'Credit note',
+    },
+  },
 };
 
 const hi: Labels = {
@@ -210,6 +255,30 @@ const hi: Labels = {
     metre: 'मीटर',
     foot: 'फ़ुट',
     pair: 'जोड़ी',
+  },
+  statement: {
+    title: 'उधार का हिसाब',
+    period: 'अवधि',
+    to: 'से',
+    customer: 'ग्राहक',
+    details: 'विवरण',
+    added: 'उधार',
+    paid: 'जमा',
+    balance: 'बाकी',
+    opening: 'पहले का बाकी',
+    totals: 'कुल',
+    none: 'इस अवधि में कोई बिल या भुगतान नहीं है।',
+    advance: 'एडवांस',
+    closing: { owes: 'देना बाकी है', advance: 'दुकान के पास एडवांस', settled: 'कुछ बाकी नहीं' },
+    kinds: {
+      opening: 'पुरानी कॉपी का बाकी',
+      bill: 'बिल',
+      advance_used: 'एडवांस से चुकाया, बिल',
+      payment: 'भुगतान',
+      payment_reversal: 'भुगतान वापस लिया',
+      bill_cancelled: 'रद्द बिल',
+      credit_note: 'क्रेडिट नोट',
+    },
   },
 };
 

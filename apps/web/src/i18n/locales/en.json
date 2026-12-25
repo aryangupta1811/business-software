@@ -52,6 +52,7 @@
     "goBills": "Go to Bills",
     "billPrintReceipt": "Print the saved bill as a receipt",
     "billPrintA4": "Print the saved bill on A4",
+    "billPdf": "Download the saved bill as a PDF",
     "billWhatsApp": "Send the saved bill on WhatsApp",
     "billCancel": "Cancel the selected bill",
     "billReturn": "Return items from the selected bill"
@@ -2213,10 +2214,31 @@
       "sendNamed": "Send {{name}} a reminder on WhatsApp",
       "opened": "WhatsApp opened",
       "none": "Nobody is past their due date."
+    },
+    "statement": {
+      "button": "Statement",
+      "title": "Customer statement",
+      "lead": "Every bill and payment on udhaar between two days, with the balance before and after.",
+      "from": "From",
+      "to": "To",
+      "badDates": "Pick two days in order, up to today",
+      "attach": "To send it: download the PDF, then open WhatsApp here and attach it to the chat.",
+      "noPhone": "This customer has no phone number, so WhatsApp can't be opened for them.",
+      "message": "Hello {{name}}, this is {{shop}}. Here is your udhaar statement from {{from}} to {{to}}. Thank you.",
+      "close": "Close"
     }
   },
   "printing": {
-    "whatsapp": "{{shop}}: your bill {{number}} for {{total}}. Thank you!"
+    "whatsapp": "{{shop}}: your bill {{number}} for {{total}}. Thank you!",
+    "pdf": {
+      "button": "Download PDF",
+      "making": "Making the PDF…",
+      "done": "The PDF is in your downloads.",
+      "slow": "The PDF is still being made. Try again in a minute.",
+      "failed": "Couldn't make the PDF. Try again.",
+      "tooMany": "Too many new PDFs in the last hour. Try again later.",
+      "offline": "Couldn't reach the server. Check the connection and try again."
+    }
   },
   "bills": {
     "lead": "The bills saved at your counter, newest first. Pick one to print it again or send it on WhatsApp. Today's bills show first.",

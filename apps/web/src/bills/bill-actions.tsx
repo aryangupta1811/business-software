@@ -16,7 +16,7 @@ import { useDateWords } from '../lib/dates';
 import { useShortcut } from '../shortcuts/use-shortcut';
 import { useHandBackWords } from './cancellation';
 
-// Alt+C is Customers, and Chrome keeps Alt+D, Alt+E and Alt+F for its address bar and menu.
+// Alt+C is Customers, Alt+D is Download PDF, and Chrome keeps Alt+E and Alt+F for its menu.
 const CANCEL_KEYS = 'Alt+G';
 const RETURN_KEYS = 'Alt+R';
 

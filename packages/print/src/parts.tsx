@@ -158,7 +158,10 @@ function address(parts: readonly (string | null)[]): string {
 
 // ---- Who sold, and to whom ----
 
-export function Header({ ctx }: { ctx: Context }): ReactNode {
+/** What the header reads, so that a statement, which has no lines or tax, can have one too. */
+type HeaderContext = Pick<Context, 'labels' | 'showGstin'> & { doc: Pick<Paper, 'seller'> };
+
+export function Header({ ctx }: { ctx: HeaderContext }): ReactNode {
   const { seller } = ctx.doc;
   const { labels } = ctx;
   return (

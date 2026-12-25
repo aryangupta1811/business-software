@@ -190,6 +190,13 @@
       "when": 1798185544274,
       "tag": "0026_suppliers_and_purchases",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798190029290,
+      "tag": "0028_documents",
+      "breakpoints": true
     }
   ]
 }

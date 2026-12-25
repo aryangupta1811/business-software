@@ -1,5 +1,6 @@
 // The salary page's forms (P2.4 design section 8): money that changes hands, a bonus or deduction,
-// finalizing, how an advance comes back, and the owner's two corrections. Enter saves in all of them.
+// finalizing, how an advance comes back, and the owner's two corrections. Enter saves in all of them
+// but finalizing: that can't be undone, so its box opens on Cancel.
 import {
   ADJUSTMENT_KINDS,
   MAX_SALARY_PAISE,

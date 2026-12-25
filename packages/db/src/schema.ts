@@ -14,6 +14,8 @@ import {
   BILL_DOCUMENTS,
   DEFAULT_DUE_DAYS,
   DEFAULT_RECOVERY_CAP_PERCENT,
+  DOCUMENT_KINDS,
+  DOCUMENT_STATUSES,
   GST_RATES,
   GST_STATUSES,
   INDIAN_STATES,
@@ -44,6 +46,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   foreignKey,
   index,
@@ -2578,6 +2581,66 @@ export const udhaarEntries = pgTable(
       'udhaar_entries_reason_check',
       sql`(${t.kind} in ('payment_reversal', 'opening')) = (${t.reason} is not null)
         and char_length(${t.reason}) between 1 and 200`,
+    ),
+  ],
+);
+
+// ---- PDFs (P1.15 PR 2, design `docs/plans/2026-11-23-p1.15-printing-design.md` section 5; ADR 0055) ----
+
+const bytes = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+// A PDF somebody asked for: first the request (`waiting`, with everything the paper prints), then
+// the file the worker made of it. Not a business record: all of it can be made again from the bill
+// or the ledger, so the nightly backup leaves the rows out (deploy/demo/dump.sh).
+export const documents = pgTable(
+  'documents',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    kind: text('kind').notNull(),
+    /** The bill, credit note or customer it is about; the route checks who may see that. */
+    subjectId: uuid('subject_id').notNull(),
+    /** SHA-256 of what it prints: the same paper is made once, a changed one again. */
+    contentHash: text('content_hash').notNull(),
+    /** What the template draws (`DocumentData` in packages/print). */
+    data: jsonb('data').notNull(),
+    fileName: text('file_name').notNull(),
+    status: text('status').notNull().default('waiting'),
+    pdf: bytes('pdf'),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    // A finished row never changes: a PDF that was sent to a customer stays the one kept here. The
+    // migration also leaves app_runtime UPDATE on only the three columns the worker fills.
+    pgPolicy('finished_once', {
+      as: 'restrictive',
+      for: 'update',
+      to: 'public',
+      using: sql`${t.status} = 'waiting'`,
+      withCheck: sql`${t.status} <> 'waiting'`,
+    }),
+    unique('documents_business_id_id_unique').on(t.businessId, t.id),
+    // Two counters asking at once get one row, so one render. A failed one makes room for a new try.
+    uniqueIndex('documents_content_unique')
+      .on(t.businessId, t.kind, t.subjectId, t.contentHash)
+      .where(sql`${t.status} <> 'failed'`),
+    foreignKey({
+      name: 'documents_created_by_fk',
+      columns: [t.businessId, t.createdBy],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    check('documents_kind_check', sql`${t.kind} in (${literals(DOCUMENT_KINDS)})`),
+    check('documents_status_check', sql`${t.status} in (${literals(DOCUMENT_STATUSES)})`),
+    check('documents_hash_check', sql`${t.contentHash} ~ '^[0-9a-f]{64}$'`),
+    // Goes into a response header as it is.
+    check('documents_file_name_check', sql`${t.fileName} ~ '^[A-Za-z0-9._-]{1,100}$'`),
+    check(
+      'documents_finished_check',
+      sql`(${t.status} = 'ready') = (${t.pdf} is not null)
+        and (${t.status} = 'waiting') = (${t.finishedAt} is null)`,
     ),
   ],
 );

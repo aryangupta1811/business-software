@@ -54,6 +54,13 @@ main_commit() {
   echo "$sha"
 }
 
+# images_of <full hash>: the images that commit's own release runs, one per line, from its
+# compose file. Deploying an older commit to go back must not wait for an image it never had.
+images_of() {
+  git show "$1:deploy/demo/compose.yaml" |
+    sed -n "s/^ *image: *\(ghcr\.io\/[^:]*\):.*/\1:$1/p" | sort -u
+}
+
 # not_older_than_running <commit> <running commit, or empty>: fails if the commit is older
 # than the one the server runs (an ancestor of it). Images runs can finish out of order, and an
 # automatic deploy must never take the server back; going back is a deliberate act, by hand.

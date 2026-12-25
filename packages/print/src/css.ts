@@ -1,6 +1,6 @@
 // The stylesheet for a printed bill or credit note, one per paper size. It is a string, not a
 // file, so the page can hand it to `adoptedStyleSheets` (an inline <style> is refused by the
-// page's CSP) and the worker can put it in a <style> of a page it controls (PR 2). Bills print
+// page's CSP) and the worker can put it in a <style> of its own page (`documentHtml`). Bills print
 // black on white, whatever theme the app is in. A mark that must be seen is a border, never
 // white on black: browsers leave backgrounds out of a printout.
 import type { PrintSize } from '@business-software/shared';
@@ -105,6 +105,12 @@ const SIZES: Record<PrintSize, string> = {
 .a4 .totals .row.grand{margin-top:1mm;padding:1.5mm 0;border-top:2px solid #000;border-bottom:2px solid #000;font-size:12pt}
 .a4 .note{margin-top:4mm}
 .a4 .signature{margin-top:12mm;text-align:right;break-inside:avoid}
+.a4 .statement-of{display:flex;justify-content:space-between;gap:8mm;margin-top:4mm}
+.a4 .entries td:last-child{white-space:nowrap}
+.a4 .entries .carried td,.a4 .entries .sums td{font-weight:600}
+.a4 .entries .sums td{border-top:2px solid #000;border-bottom:2px solid #000}
+.a4 .closing{display:table;margin:6mm 0 0 auto;min-width:80mm;border:2px solid #000;padding:2mm 4mm;text-align:right;break-inside:avoid}
+.a4 .closing strong{display:block;font-size:16pt;font-weight:600}
 .a4 .sign-line{display:inline-block;min-width:60mm;margin-top:14mm;padding-top:1mm;border-top:1px solid #000;text-align:center}
 `,
 };

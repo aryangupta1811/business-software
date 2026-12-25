@@ -10,6 +10,7 @@
   "exclude": ["src/**/*.test.ts", "src/testing"],
   "references": [
     { "path": "../../packages/db/tsconfig.build.json" },
+    { "path": "../../packages/print/tsconfig.build.json" },
     { "path": "../../packages/shared/tsconfig.build.json" }
   ]
 }

@@ -1,4 +1,4 @@
-# Publishes the two images for every commit on main (ADR 0034): built on GitHub's ARM64
+# Publishes the three images for every commit on main (ADR 0034): built on GitHub's ARM64
 # runner for the Graviton server, smoke-tested, then pushed to GitHub Container Registry,
 # tagged with the commit hash. The deploy workflow (stage 6) deploys a commit by that tag.
 # Not a required check: it runs after the merge, on main only. Never on pull requests, so
@@ -38,7 +38,7 @@ jobs:
         with:
           persist-credentials: false
       # Stage 6: the image that runs on the server must be the image that was tested (CI's
-      # smoke job tests x86 builds of pull requests). So both are built into the local Docker
+      # smoke job tests x86 builds of pull requests). So all are built into the local Docker
       # first, under the names compose.yaml uses, smoke-tested with the same action CI uses,
       # and only then pushed.
       - uses: ./.github/actions/smoke
@@ -52,7 +52,7 @@ jobs:
       # The owner name must be lowercase in an image name; this repository's already is.
       - name: Push the tested images
         run: |
-          for image in business-software-app business-software-web; do
+          for image in business-software-app business-software-worker business-software-web; do
             docker tag "$image:local" "$REGISTRY/$image:$GITHUB_SHA"
             docker push --quiet "$REGISTRY/$image:$GITHUB_SHA"
           done

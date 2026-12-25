@@ -41,6 +41,8 @@ import { DATABASE, DatabaseModule } from './database.module.js';
 import { DashboardController } from './dashboard/dashboard.controller.js';
 import { DashboardService } from './dashboard/dashboard.service.js';
 import { DEMO_ENABLED, DemoController } from './demo/demo.controller.js';
+import { DocumentsController } from './documents/documents.controller.js';
+import { DocumentsService } from './documents/documents.service.js';
 import { UnhandledErrorFilter } from './error-filter.js';
 import { GstController } from './gst/gst.controller.js';
 import { GstService } from './gst/gst.service.js';
@@ -108,6 +110,7 @@ export const API_CONTROLLERS = [
   DemoController,
   DashboardController,
   GstController,
+  DocumentsController,
 ];
 
 export interface AppOptions {
@@ -173,6 +176,7 @@ class ApiModule {
         UdhaarService,
         DashboardService,
         GstService,
+        DocumentsService,
         // One Argon2 queue for signup and logins (ADR 0038).
         { provide: HASH_GATE, useValue: options.hashGate ?? new HashGate() },
         {

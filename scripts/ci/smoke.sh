@@ -73,11 +73,45 @@ expect_status "$headers" "$url" 200
 expect_header "$headers" "$url" 'cache-control: no-store'
 echo "ok: api answers are no-store"
 
-# 5d. The per-computer login limit (30 in 15 minutes) holds whatever X-Forwarded-For a client
+# 5d. A PDF, all the way (ADR 0055): a new shop asks for a customer's statement, the api rings the
+# worker, and the worker's Chromium makes the file. curl keeps no `Secure` cookie over plain HTTP,
+# so the cookies are carried by hand.
+api=http://127.0.0.1:8080/api
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+request() { # <method> <path> [body]: the answer's body in $work/body, prints the status
+  curl -sS --max-time 15 -o "$work/body" -D "$work/headers" -w '%{http_code}' -X "$1" "$api$2" \
+    -H 'content-type: application/json' -H "cookie: ${cookies:-}" -H "x-csrf-token: ${csrf:-}" \
+    ${3:+-d "$3"} || true
+}
+field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" "$work/body"; }
+email="smoke-pdf-$RANDOM$RANDOM@example.com"
+got=$(request POST /signup "{\"businessName\":\"Smoke Shop\",\"businessType\":\"kirana\",\"phone\":\"9111111111\",\"stateCode\":\"27\",\"gstStatus\":\"unregistered\",\"email\":\"$email\",\"password\":\"smoke test password\"}")
+[[ $got == 201 ]] || fail "signup for the PDF check: expected 201, got $got: $(cat "$work/body")"
+got=$(request POST /login "{\"email\":\"$email\",\"password\":\"smoke test password\"}")
+[[ $got == 200 ]] || fail "login for the PDF check: expected 200, got $got: $(cat "$work/body")"
+cookies=$(tr -d '\r' <"$work/headers" | sed -n 's/^[Ss]et-[Cc]ookie: \([^;]*\).*/\1/p' | paste -sd ';')
+csrf=$(field csrfToken)
+got=$(request POST /customers '{"name":"Smoke Customer","phone":"9222222222","gstin":null,"legalName":null,"address":null,"pinCode":null,"stateCode":null}')
+[[ $got == 201 ]] || fail "customer for the PDF check: expected 201, got $got: $(cat "$work/body")"
+statement=/udhaar/customers/$(field id)/statement
+day=$(TZ=Asia/Kolkata date +%F)
+got=$(request POST "$statement" "{\"from\":\"$day\",\"to\":\"$day\"}")
+[[ $got == 200 ]] || fail "asking for a PDF: expected 200, got $got: $(cat "$work/body")"
+file=$statement/$(field id)
+for _ in $(seq 1 60); do
+  got=$(request GET "$file")
+  [[ $got == 202 ]] || break
+  sleep 1
+done
+[[ $got == 200 && $(head -c 5 "$work/body") == %PDF- ]] || fail "$file: expected a PDF, got $got"
+echo "ok: the worker makes a PDF ($(wc -c <"$work/body") bytes)"
+
+# 5e. The per-computer login limit (30 in 15 minutes) holds whatever X-Forwarded-For a client
 # sends: Caddy replaces it, and the API trusts exactly one hop. Each try uses a new unknown
-# email, so only the per-computer limit can answer 429.
+# email, so only the per-computer limit can answer 429. The PDF check's login was the first try.
 url=http://127.0.0.1:8080/api/login
-for try in $(seq 1 31); do
+for try in $(seq 2 31); do
   got=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' -X POST "$url" \
     -H 'content-type: application/json' -H "x-forwarded-for: 203.0.113.$try" \
     -d "{\"email\":\"smoke-$try@example.com\",\"password\":\"not the password\"}" || true)

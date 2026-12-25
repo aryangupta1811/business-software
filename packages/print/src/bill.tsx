@@ -4,7 +4,7 @@
 // names only, never `style=`, because the page's CSP refuses inline styles; the stylesheet for
 // each size is `printCss`. React escapes everything the shop typed. What a credit note also has
 // is in `parts.tsx`.
-import type { BillDetailView, BillLineView } from '@business-software/shared';
+import type { BillLineView, BillPaper } from '@business-software/shared';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { amount, formatDate, formatDateTime, formatQuantity } from './format.js';
@@ -32,7 +32,7 @@ import {
   type RenderOptions,
 } from './parts.js';
 
-type BillContext = Context<BillDetailView>;
+type BillContext = Context<BillPaper>;
 
 type Total = 'taxableBeforeDiscountsPaise' | 'discountOffTaxablePaise' | 'grossPaise';
 const sumOf = (lines: readonly BillLineView[], key: Total) =>
@@ -271,7 +271,7 @@ function A4({ ctx }: { ctx: BillContext }): ReactNode {
  * The bill as HTML, ready to go in a page that carries `printCss` for the same size. The page
  * sets the language (`lang`) and loads the fonts.
  */
-export function renderBill(bill: BillDetailView, options: RenderOptions): string {
+export function renderBill(bill: BillPaper, options: RenderOptions): string {
   const ctx = contextOf(bill, options);
   return renderToStaticMarkup(
     <article className={`bill ${sizeClass(options.size)} d-${bill.document}`}>

@@ -22,7 +22,7 @@ flowchart LR
       worker["worker<br/>jobs: WhatsApp, alerts, PDFs"]
     end
     db[("RDS PostgreSQL<br/>point-in-time restore")]
-    s3[("S3<br/>nightly backup copy, PDFs")]
+    s3[("S3<br/>nightly backup copy")]
   end
 
   chrome -- "HTTPS, one domain" --> caddy
@@ -53,9 +53,9 @@ Rules:
 
 - A module uses another module only through that module's service, never its tables.
 - Every write goes through one transaction helper that sets the current business [0006] and writes entry-log rows [0007].
-- The `api` process serves HTTP. The `worker` process runs pg-boss jobs [0010]. Both come from the same image.
+- The `api` process serves HTTP. The `worker` process runs pg-boss jobs [0010]. Both come from the same build; the worker's image adds Chromium for PDFs [0055].
 
-## Starting up: one image, three commands
+## Starting up: one build, three commands
 
 ```mermaid
 flowchart LR
@@ -69,7 +69,8 @@ flowchart LR
 - `GET /api/health` answers while the process is alive (Docker's healthcheck). `GET /api/health/ready` also checks the database (503 when it can't), for deploys and Caddy later.
 - When something fails: a request that throws unexpectedly gets a plain 500 and leaves one messages-only log line (`UnhandledErrorFilter`). A database connection lost in the middle of a transaction fails that request, not the process. An error nothing caught is logged the same way and the process exits 1, so Docker restarts it (`docs/devops/secrets.md`, rule 5).
 - On `docker stop` (SIGTERM), `api` and `worker` finish their work, close the database pool and exit 0 [0020].
-- pg-boss will run in the `worker` under its own role, `app_queue`, which owns only the `pgboss` schema [0022].
+- pg-boss runs in the `worker` under its own role, `app_queue`, which owns only the `pgboss` schema [0022].
+- **PDFs** [0055]: the API saves a `documents` row (what to draw) and rings `pg_notify('document_requested')` in the same transaction; the worker listens, queues `document.render`, draws `packages/print`'s HTML with a Chromium started for that job, and stores the PDF in the row. The browser asks until it is ready. One row per kind, subject and content, so the same bill is drawn once.
 - Secrets reach containers only as environment variables at start, never inside the image (`docs/devops/secrets.md`).
 - `web` is its own image (Vite build served by Caddy) and starts without waiting for the API: if the API is down, the page still loads and its connection badge says so [0023].
 

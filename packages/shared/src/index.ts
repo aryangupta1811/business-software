@@ -619,3 +619,21 @@ export {
   type UdhaarWidget,
   type SalaryWidget,
 } from './dashboard.js';
+export {
+  billPaper,
+  DOCUMENT_KINDS,
+  DOCUMENT_STATUSES,
+  PAPER_VERSION,
+  type BillPaper,
+  type DocumentKind,
+  type DocumentRequestView,
+  type DocumentStatus,
+} from './documents.js';
+export {
+  statementFigures,
+  statementPeriodSchema,
+  type StatementFigures,
+  type StatementLine,
+  type StatementPeriod,
+  type UdhaarStatementView,
+} from './udhaar-statement.js';

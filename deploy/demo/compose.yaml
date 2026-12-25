@@ -68,7 +68,14 @@ services:
 
   worker:
     <<: *app
-    command: [node, dist/worker.js]
+    # The app's files plus the Chromium that makes PDFs (its own image, ADR 0055).
+    image: ghcr.io/aryangupta1811/business-software-worker:${IMAGE_TAG:?set IMAGE_TAG in release.env}
+    # Chromium runs without its own sandbox, so the container is the sandbox (ADR 0055): no
+    # Linux capabilities, no way to gain any, and a cap on processes and memory.
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 300
+    mem_limit: 768m
     # The queue's connection string is the worker's alone: the api never gets it (ADR 0022).
     env_file: [/run/business-software/runtime.env, /run/business-software/queue.env]
     environment:

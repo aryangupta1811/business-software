@@ -44,9 +44,9 @@ Update this as the project grows.
 | Largest exact amount in JavaScript | ≈ ₹90 lakh crore in paise (2^53) | ADR 0008 |
 | Business types in v1 | 5 | Module 00 |
 | Modules | 10 (00–09) | `docs/requirements/` |
-| ADRs | 54 (16 at kickoff) | `docs/decisions/` |
+| ADRs | 55 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 3,828 (2026-12-25): 1,364 shared, 173 print, 1,021 web, 472 db, 798 api | `pnpm test` |
+| Automated tests | 3,882 (2026-12-25): 1,369 shared, 186 print, 1,035 web, 478 db, 814 api | `pnpm test` |
 | Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
@@ -2791,3 +2791,34 @@ Entry format:
 
 - **What happened:** `timeout 60 … | tail` ended without an error although the time limit had stopped the demo seed half-way: a pipe reports the last command's result. The numbers checked afterwards came from half a shop.
 - **Fix:** no pipe on a command whose result matters, or `set -o pipefail`.
+
+### 2026-12-25 — A row and a bell instead of a queue password `#architecture` `#security` → ADR 0055
+
+- **Problem:** the API wants a PDF made, but only the worker may have the queue's login (ADR 0022).
+- **Choice:** the API saves a row and calls PostgreSQL's `NOTIFY` in the same transaction; the worker listens and puts the job on the queue. If the row isn't saved, the bell doesn't ring.
+- **Gotcha:** a notification is lost while the worker is off. So every "is it ready?" rings again.
+
+### 2026-12-25 — Ten clicks, one PDF `#database` `#concept` → ADR 0055
+
+- **Choice:** hash everything the paper prints, with a unique index on the hash for PDFs that haven't failed. The same bill gives the same file; a cancelled bill or another language gives a new one, and the old one stays.
+
+### 2026-12-25 — The usual fix for Chromium in Docker opens more than it closes `#docker` `#security` `#gotcha`
+
+- **What happened:** Chromium's sandbox can't start in a container. The usual advice is `SYS_ADMIN` or `seccomp=unconfined`.
+- **Choice:** turn that sandbox off and lock the container instead: no root, no capabilities, limits on memory and processes. The page can't run scripts or load anything.
+
+### 2026-12-25 — Two branches made a migration from the same starting point `#database` `#git` `#gotcha`
+
+- **What happened:** the salary branch made migration 0027 and the PDF branch 0028, both from 0026. Drizzle saves a picture of the whole schema with each one, so 0028's picture lacked the salary tables.
+- **Fix:** after merging, generate 0028 again, then put back the hand-written lines (forced row-level security and the limited `UPDATE` right), which Drizzle doesn't write.
+
+### 2026-12-25 — A browser option that only Linux refuses `#testing` `#ci` `#bug`
+
+- **What happened:** all PDF tests passed on the laptop, and in the worker's container. On GitHub's Linux machine Chrome quit at once: "Zygote cannot be disabled if sandbox is enabled".
+- **Cause:** I passed `--no-zygote` always. The zygote is the process Chrome's Linux sandbox starts its pages from. Windows has none and ignores the option; our container runs without the sandbox, where the option is right. A Linux computer with the sandbox on was the one case neither had tried.
+- **Fix:** the option goes only where the sandbox is off. **Say it like this:** "CI is a third environment, not a slower copy of mine. It found the combination I had never run."
+
+### 2026-12-25 — One test used up another test's limit `#testing` `#ci` `#gotcha`
+
+- **What happened:** the smoke test's new PDF check logs in once. The next check sends 30 wrong logins and expects the 31st to be stopped; it was stopped one early.
+- **Lesson:** a rate limit is shared state, like a database row. A check that counts to a limit must count what the checks before it used, or start clean.

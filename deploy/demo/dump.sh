@@ -53,14 +53,16 @@ SELECT pg_export_snapshot() AS snapshot \gset
 
 -- 3. The dump, while this transaction keeps the snapshot alive. A failed pg_dump leaves no
 -- file behind, and stops psql (SHELL_ERROR, psql 16+).
-\! pg_dump --snapshot="$DUMP_SNAPSHOT" --enable-row-security --exclude-schema=pgboss --format=custom --compress=zstd --file="$DUMP_FILE" || { rm -f "$DUMP_FILE"; exit 1; }
+\! pg_dump --snapshot="$DUMP_SNAPSHOT" --enable-row-security --exclude-schema=pgboss --exclude-table-data=public.documents --format=custom --compress=zstd --file="$DUMP_FILE" || { rm -f "$DUMP_FILE"; exit 1; }
 \if :SHELL_ERROR
   DO $$ BEGIN RAISE EXCEPTION 'pg_dump failed'; END $$;
 \endif
 
--- 4. Rows per table, as the dump saw them.
+-- 4. Rows per table, as the dump saved them. The PDFs (documents, ADR 0055) are left out: each can
+-- be made again from its bill or ledger, and they would soon outweigh everything else in it.
 \o :counts
-SELECT format('SELECT %L, count(*) FROM %s', c.oid::regclass::text, c.oid::regclass)
+SELECT format('SELECT %L, count(*) FROM %s%s', c.oid::regclass::text, c.oid::regclass,
+              CASE WHEN n.nspname = 'public' AND c.relname = 'documents' THEN ' WHERE false' END)
   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
  WHERE n.nspname <> 'information_schema' AND n.nspname NOT LIKE 'pg\_%' AND n.nspname <> 'pgboss'
    AND c.relkind IN ('r', 'p')

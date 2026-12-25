@@ -435,8 +435,11 @@ export class CreditNotesService {
     };
   }
 
-  /** Read back from what was stored, so a retry and a reprint get the same. */
-  private async view(tx: Transaction, caller: Caller, id: string): Promise<CreditNoteView> {
+  /**
+   * Read back from what was stored, so a retry, a reprint and a PDF get the same; `404` if this
+   * login may not open its bill.
+   */
+  async view(tx: Transaction, caller: Caller, id: string): Promise<CreditNoteView> {
     const [row] = await tx
       .select({
         note: creditNotes,

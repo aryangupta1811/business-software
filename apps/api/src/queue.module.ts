@@ -11,7 +11,7 @@ import { describeError } from './errors.js';
 /** Injection token for the worker's started pg-boss (the job queue), connected as app_queue. */
 export const QUEUE = 'QUEUE';
 
-/** The one queue so far: proves the plumbing end to end. Business queues arrive with P2.7 part 2. */
+/** Proves the plumbing end to end. A queue with real work is with its work (documents/). */
 export const PING_QUEUE = 'system.ping';
 
 /** How long a stop waits for jobs that are running before it gives up on them. */

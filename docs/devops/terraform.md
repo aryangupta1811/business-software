@@ -88,7 +88,7 @@ There's no SSH key and port 22 is closed. Use Systems Manager instead:
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| `images` workflow | GitHub Actions, ARM64 runner | On every push to `main`: builds both images, pushes `ghcr.io/aryangupta1811/business-software-{app,web}:<commit>` |
+| `images` workflow | GitHub Actions, ARM64 runner | On every push to `main`: builds the three images, pushes `ghcr.io/aryangupta1811/business-software-{app,worker,web}:<commit>` |
 | `scripts/deploy/demo.sh [commit]` | Laptop (Git Bash) | Refuses a commit not on `main` or without images, then sends a Run Command |
 | `deploy/demo/install.sh` | Server, from GitHub at that commit | Installs the files below into `/opt/business-software`, downloads Amazon's RDS certificates, runs `bootstrap-db.sh`, writes `release.env` (the commit), restarts the service |
 | `bootstrap-db.sh` | Server | Once: if `business_software` doesn't exist, runs `create-roles.sql` as the master user. Every deploy: `create-backup-role.sql` (does nothing once `app_backup` exists) |
@@ -105,6 +105,10 @@ scripts/deploy/check-live.sh
 ```
 
 **Logs on the server** (Session Manager shell): `journalctl -u business-software` for the boot and deploy steps; `docker compose -f /opt/business-software/compose.yaml --env-file /opt/business-software/release.env logs api` for a service.
+
+**Before the first deploy with PDFs (ADR 0055):** the `images` workflow makes a new package, `business-software-worker`. New GHCR packages are private, and the server pulls without a login, so make it public once: GitHub, the package, Package settings, Change visibility. The worker's image needs about 770 MB more disk.
+
+**Memory with PDFs** (measured 2026-12-25 on a laptop, not yet on the server): the worker is 94 MB idle and at most 238 MB while it makes PDFs one after another; its limit is 768 MB. After the first deploy, compare with `docker stats --no-stream` while downloading a few PDFs (table in ADR 0055).
 
 **The DuckDNS token** lives only in SSM. Terraform made the parameter with a placeholder (`value_wo`, so it never reads the real value back). The owner sets it from their own PowerShell, so it never passes through the chat, a shell history or Terraform state:
 ```powershell

@@ -100,6 +100,10 @@ export const ENTRY_ACTIONS = {
   'udhaar.opening_set': { reasonRequired: true },
   // P1.19 (`03` #15, ADR 0049): the owner opened WhatsApp with a reminder. Prepared, not delivered.
   'udhaar.reminder_prepared': { reasonRequired: false },
+  // P1.15 PR 2 (`02` #30, `03` #14; ADR 0055): somebody asked for the PDF to keep or send.
+  'bill.pdf_requested': { reasonRequired: false },
+  'credit_note.pdf_requested': { reasonRequired: false },
+  'udhaar.statement_requested': { reasonRequired: false }, // after: the period
 } as const satisfies Record<string, { reasonRequired: boolean }>;
 
 export type EntryAction = keyof typeof ENTRY_ACTIONS;

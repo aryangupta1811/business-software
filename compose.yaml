@@ -2,11 +2,12 @@
 # starts everything. See docs/devops/local-database.md.
 name: business-software
 
-# The api, worker and migrate services run the same image with different commands.
+# The api and migrate services run the same image with different commands.
 x-app: &app
   build:
     context: .
     dockerfile: apps/api/Dockerfile
+    target: app
   image: business-software-app:local
   # A tiny init process as PID 1 passes Docker's stop signal on to Node.
   init: true
@@ -80,8 +81,19 @@ services:
         condition: service_completed_successfully
 
   worker:
-    <<: *app
-    command: [node, dist/worker.js]
+    # The app's files plus the Chromium that makes PDFs.
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: worker
+    image: business-software-worker:local
+    init: true
+    # Chromium runs without its own sandbox, so the container is the sandbox (ADR 0055): no
+    # Linux capabilities, no way to gain any, and a cap on processes and memory.
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 300
+    mem_limit: 768m
     environment:
       DATABASE_URL: postgresql://app_runtime:${APP_RUNTIME_PASSWORD}@db:5432/business_software
       # The job queue's own login (ADR 0022). Only the worker gets it, never the api (ADR 0021).

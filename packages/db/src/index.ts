@@ -46,6 +46,7 @@ export {
   creditNotes,
   customers,
   devices,
+  documents,
   entryLog,
   heldBills,
   invoiceCounters,

@@ -10,7 +10,7 @@ PostgreSQL 18 runs in Docker Compose (`compose.yaml`), next to the app's own con
 
 ## Running the whole app in containers
 
-`pnpm app:up` builds the image (the first build downloads every dependency and can take minutes; later builds reuse the cache) and starts, in order:
+`pnpm app:up` builds the images (`worker` has its own, with Chromium for PDFs, ADR 0055; the first build downloads every dependency and can take minutes; later builds reuse the cache) and starts, in order:
 
 1. `db`, until it's healthy;
 2. `migrate`, a one-shot container that applies migrations as `app_owner` and exits (`Exited (0)` is correct);
@@ -27,6 +27,8 @@ PostgreSQL 18 runs in Docker Compose (`compose.yaml`), next to the app's own con
 | Stop (data kept) | `docker compose stop` |
 
 For day-to-day coding, run only the database (`pnpm db:up`) and the API and web app on the host with `pnpm dev`, which rebuilds and reloads on every save (open http://127.0.0.1:5173). Port 3000 can only be used by one of the two at a time, so `docker compose stop api` first if the containers are running.
+
+**PDFs need the worker.** `pnpm dev` starts it too, with the Chrome installed on the computer; if `docker compose up` already runs a `worker`, either one may take the job. `.env` needs `QUEUE_DATABASE_URL`, or the worker stops and downloads never get ready.
 
 ## Every day
 
@@ -93,7 +95,7 @@ Order by `id`: entries written in one transaction share `created_at` (it's the t
   ```bash
   docker compose exec -T -e APP_QUEUE_PASSWORD=<the queue password from .env> db psql -U postgres -d postgres -v ON_ERROR_STOP=1 < packages/db/bootstrap/create-queue-role.sql
   ```
-- **The job queue (ADR 0022).** The worker runs pg-boss as `app_queue`, which owns only schema `pgboss`: it can't read a business table, and `app_runtime` can't touch `pgboss`. Only the worker has `QUEUE_DATABASE_URL`; `pnpm dev` runs the api alone, so nothing is processed there. Queue tables are scratch data: the nightly backup leaves schema `pgboss` out, and the outbox table (a later task) keeps the permanent record.
+- **The job queue (ADR 0022).** The worker runs pg-boss as `app_queue`, which owns only schema `pgboss`: it can't read a business table, and `app_runtime` can't touch `pgboss`. Only the worker has `QUEUE_DATABASE_URL`; `pnpm dev` runs the api and the worker (since P1.15 PR 2, for PDFs). Queue tables are scratch data: the nightly backup leaves schema `pgboss` out, and the outbox table (a later task) keeps the permanent record.
 - **The bootstrap runs only on an empty volume.** Changing a password in `.env` later does nothing by itself. Change it in the database too: `ALTER ROLE app_runtime PASSWORD '...'` as `postgres`.
 - **`docker compose down` is safe.** It removes the container, not the volume.
 - **`docker compose down -v` deletes the database** (the `pgdata` volume). Ask the owner first (`CLAUDE.md` rule 7). It's only ever needed to rerun the bootstrap from scratch.

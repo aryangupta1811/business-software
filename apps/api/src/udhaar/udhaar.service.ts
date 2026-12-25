@@ -9,6 +9,8 @@ import {
   and,
   asc,
   bills,
+  branches,
+  businesses,
   creditNotes,
   customers,
   eq,
@@ -33,11 +35,14 @@ import {
   daysBetween,
   OVERDUE_BUCKETS,
   overdueBreakdown,
+  statementFigures,
   TOP_OWING_COUNT,
   UDHAAR_PAGE_SIZE,
   unpaidEntries,
+  type BillLanguage,
   type OverdueBreakdown,
   type ReminderPreparedInput,
+  type StatementPeriod,
   type UdhaarOwingRow,
   type UdhaarReminderRow,
   type UdhaarSummaryView,
@@ -53,6 +58,7 @@ import {
   type UdhaarOpeningInput,
   type UdhaarPaymentInput,
   type UdhaarReversalInput,
+  type UdhaarStatementView,
 } from '@business-software/shared';
 import { CLOCK, type Clock } from '../auth/clock.js';
 import { SESSION_SERVICE, type SessionService } from '../auth/session.service.js';
@@ -383,6 +389,64 @@ export class UdhaarService {
         ).map(({ entry, unpaidPaise }) => ({ entry: view(entry), unpaidPaise })),
       };
     });
+  }
+
+  /** What a customer's statement for a period prints (`03` #14), in the bill language. */
+  async statement(
+    tx: Transaction,
+    caller: Caller,
+    customerId: string,
+    period: StatementPeriod,
+  ): Promise<UdhaarStatementView> {
+    // Its balance is the one at the end of the last day, which a day to come doesn't have yet.
+    if (period.to > businessDate(this.clock.now())) {
+      throw new UnprocessableEntityException({ code: 'future_date' });
+    }
+    const [customer] = await tx
+      .select({ name: customers.name, phone: customers.phone })
+      .from(customers)
+      .where(eq(customers.id, customerId));
+    if (customer === undefined) throw new NotFoundException({ code: 'customer_not_found' });
+    const [shop] = await tx
+      .select({
+        language: businesses.billLanguage,
+        seller: {
+          businessName: businesses.name,
+          phone: businesses.phone,
+          branchName: branches.name,
+          address: branches.address,
+          pinCode: branches.pinCode,
+          stateCode: branches.stateCode,
+          gstin: branches.gstin,
+          drugLicence: branches.drugLicence,
+          fssai: branches.fssai,
+        },
+      })
+      .from(branches)
+      .innerJoin(businesses, eq(businesses.id, branches.businessId))
+      .where(eq(branches.id, caller.branchId));
+    if (shop === undefined) throw new Error('The caller has no branch');
+    const rows = await tx
+      .select({
+        entry: udhaarEntries,
+        billNumber: bills.number,
+        creditNoteNumber: creditNotes.number,
+      })
+      .from(udhaarEntries)
+      .leftJoin(bills, eq(bills.id, udhaarEntries.billId))
+      .leftJoin(creditNotes, eq(creditNotes.id, udhaarEntries.creditNoteId))
+      .where(eq(udhaarEntries.customerId, customerId))
+      .orderBy(asc(udhaarEntries.id));
+    return {
+      ...period,
+      ...statementFigures(
+        rows.map(({ entry, ...numbers }) => toEntryView(entry, numbers)),
+        period,
+      ),
+      seller: shop.seller,
+      customer,
+      language: shop.language as BillLanguage,
+    };
   }
 
   /** `03` #3, #11: any amount at any time; a retry on the same key answers the first one. */

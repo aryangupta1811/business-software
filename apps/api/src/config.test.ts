@@ -157,6 +157,13 @@ describe('loadWorkerConfig', () => {
     });
   });
 
+  it('takes the browser that makes PDFs from CHROMIUM_PATH (ADR 0055)', () => {
+    const CHROMIUM_PATH = '/usr/bin/chromium-headless-shell';
+    expect(loadWorkerConfig({ DATABASE_URL, QUEUE_DATABASE_URL, CHROMIUM_PATH })).toMatchObject({
+      chromiumPath: CHROMIUM_PATH,
+    });
+  });
+
   it('refuses to start without QUEUE_DATABASE_URL', () => {
     expect(() => loadWorkerConfig({ DATABASE_URL })).toThrow('QUEUE_DATABASE_URL is not set');
   });

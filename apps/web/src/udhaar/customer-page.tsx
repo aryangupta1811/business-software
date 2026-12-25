@@ -11,7 +11,7 @@ import {
   type InfiniteData,
 } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, HandCoins } from 'lucide-react';
+import { ArrowLeft, FileText, HandCoins } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -29,6 +29,7 @@ import { useShortcut } from '../shortcuts/use-shortcut';
 import { UDHAAR_KEY, useLedger } from './api';
 import { OpeningDialog, ReverseDialog, TermsDialog } from './owner-dialogs';
 import { PaymentDialog } from './payment-dialog';
+import { StatementDialog } from './statement-dialog';
 import { balanceKind, daysOverdue, limitUsedPercent } from './standing';
 
 const PAY_KEYS = 'Alt+P';
@@ -96,6 +97,7 @@ function Loaded({
   const [reversing, setReversing] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [stating, setStating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: UDHAAR_KEY });
@@ -170,6 +172,15 @@ function Loaded({
                 {t('udhaar.opening.button')}
               </Button>
             )}
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setStating(true);
+              }}
+            >
+              <FileText aria-hidden="true" />
+              {t('udhaar.statement.button')}
+            </Button>
             {canRecord && (
               <Button
                 aria-keyshortcuts={PAY_KEYS}
@@ -393,6 +404,13 @@ function Loaded({
         }}
         onClose={() => {
           setPaying(false);
+        }}
+      />
+      <StatementDialog
+        open={stating}
+        customer={{ id, name: customer.name, phone: customer.phone }}
+        onClose={() => {
+          setStating(false);
         }}
       />
       <ReverseDialog

@@ -33,6 +33,7 @@ The feature list is ordinary. Getting it **exactly right** is the hard part, so 
 | Suppliers & purchases | A supplier's bill typed in from the keyboard: free goods, discounts, GST, part payment; stock and average cost follow, also when it is cancelled |
 | GST summary | A month or quarter laid out like GSTR-1, with HSN totals and the purchase register, as an Excel file for the accountant |
 | Udhaar | Customer ledgers, credit limits, ageing buckets, who is late, WhatsApp click-to-chat reminders |
+| PDFs | Bills, credit notes and udhaar statements as A4 PDFs in the bill language, made in the background worker |
 | Branches | Several branches, each with its own stock and invoice series |
 | Staff attendance | Daily register, month view, shop holidays, salary rates |
 | Salary & advances | Each month worked out from the register with overtime, bonuses and fines; advances recovered at most 50% a month; part payments; a finalized month is locked for good |
@@ -101,7 +102,7 @@ Every choice has a written decision record with the options rejected: [50 ADRs](
 
 | | |
 | --- | --- |
-| Automated tests | 3,828 (shared, print, web, db, api) |
+| Automated tests | 3,882 (shared, print, web, db, api) |
 | Architecture Decision Records | 50 |
 | Interface languages | 2 (English, Hindi) |
 | Bill save target | under 1 second |

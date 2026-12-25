@@ -151,7 +151,8 @@ export class BillsReadService {
     });
   }
 
-  private async detail(tx: Transaction, caller: Caller, id: string): Promise<BillDetailView> {
+  /** The bill inside the caller's own transaction, or `404` if this login may not open it. */
+  async detail(tx: Transaction, caller: Caller, id: string): Promise<BillDetailView> {
     const [row] = await tx
       .select({
         bill: bills,

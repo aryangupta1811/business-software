@@ -4,26 +4,35 @@ import {
   type PrintSize,
   type ReceiptSize,
 } from '@business-software/shared';
-import { Printer } from 'lucide-react';
+import { FileDown, Printer } from 'lucide-react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/button';
 import { useDateWords } from '../lib/dates';
+import { PdfStatus } from '../printing/pdf-status';
+import type { Pdf } from '../printing/use-pdf';
 
 interface Printing {
   receiptSize: ReceiptSize;
   busy: boolean;
   onPrint: (note: { id: string }, size: PrintSize) => void;
+  pdf: Pdf;
 }
 
-/** Print on the counter's receipt paper, or on A4. */
+/** Print on the counter's receipt paper or on A4, or download the PDF. */
 export function CreditNotePrints({
   note,
   receiptSize,
   busy,
   onPrint,
+  pdf,
 }: Printing & { note: { id: string; number: string } }) {
   const { t } = useTranslation();
+  const pdfPath = `/api/credit-notes/${note.id}/pdf`;
+  const phase = pdf.phase(pdfPath);
+  const which = (
+    <span className="sr-only">, {t('bills.return.notes.of', { number: note.number })}</span>
+  );
   const sizes = [
     { size: receiptSize === 80 ? '80' : '58', words: 'printReceipt' },
     { size: 'a4', words: 'printA4' },
@@ -42,9 +51,20 @@ export function CreditNotePrints({
         >
           <Printer aria-hidden="true" />
           {t(`bills.return.notes.${words}`, { size: receiptSize })}
-          <span className="sr-only">, {t('bills.return.notes.of', { number: note.number })}</span>
+          {which}
         </Button>
       ))}
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-busy={phase === 'making'}
+        onClick={() => void pdf.download(pdfPath)}
+      >
+        <FileDown aria-hidden="true" />
+        {t('printing.pdf.button')}
+        {which}
+      </Button>
+      <PdfStatus phase={phase} className="basis-full" />
     </div>
   );
 }

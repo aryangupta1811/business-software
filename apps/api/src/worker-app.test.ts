@@ -29,7 +29,8 @@ describe('createWorker', () => {
   it('starts and reaches the database', async () => {
     const worker = await createWorker(workerConfig());
     const { pool } = worker.get<Database>(DATABASE);
-    expect(pool.totalCount).toBe(1);
+    // The bell's (documents/bell.ts) and the one for queries.
+    expect(pool.totalCount).toBe(2);
     await worker.close();
     expect(pool.totalCount).toBe(0);
   });

@@ -18,9 +18,11 @@ readonly repo=aryangupta1811/business-software
 sha=$(main_commit "${1:-origin/main}")
 
 # Needs Docker Desktop running; works without a login once the packages are public.
-for image in business-software-app business-software-web; do
-  docker manifest inspect "ghcr.io/aryangupta1811/$image:$sha" >/dev/null || {
-    echo "ghcr.io/aryangupta1811/$image:$sha: not found (images workflow not run yet," \
+images=$(images_of "$sha")
+[[ -n $images ]] || { echo "no images in $sha's deploy/demo/compose.yaml" >&2; exit 1; }
+for image in $images; do
+  docker manifest inspect "$image" >/dev/null || {
+    echo "$image: not found (images workflow not run yet," \
       "package still private, or Docker not running)" >&2
     exit 1
   }

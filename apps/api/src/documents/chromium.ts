@@ -18,16 +18,19 @@ const TIMEOUT_MS = 15_000;
  * container is the sandbox: no root, no Linux capabilities, no way to gain any (compose.yaml). The
  * page itself has no script and no network. `disable-dev-shm-usage`: Docker's /dev/shm is 64 MB.
  */
-const ARGS = ['--disable-dev-shm-usage', '--disable-gpu', '--no-zygote'];
+const ARGS = ['--disable-dev-shm-usage', '--disable-gpu'];
 
 export async function htmlToPdf(html: string, options: ChromiumOptions = {}): Promise<Buffer> {
   const { executablePath, timeoutMs = TIMEOUT_MS } = options;
   const deadline = Date.now() + timeoutMs;
+  const sandbox = executablePath === undefined;
   // A server and not `launch()`, because only a server can be killed; closing asks the browser.
   const server = await chromium.launchServer({
-    ...(executablePath === undefined ? { channel: 'chrome' } : { executablePath }),
-    args: ARGS,
-    chromiumSandbox: executablePath === undefined,
+    ...(sandbox ? { channel: 'chrome' } : { executablePath }),
+    // The zygote only starts sandboxed processes: without a sandbox it is memory for nothing, and
+    // with one, Chromium on Linux refuses to start without it.
+    args: sandbox ? ARGS : [...ARGS, '--no-zygote'],
+    chromiumSandbox: sandbox,
     host: '127.0.0.1',
     timeout: timeoutMs,
   });

@@ -2852,3 +2852,10 @@ Entry format:
 - **The trick for stock:** the old numbers said how much each item needs for six weeks. Instead of adding deliveries on top, I split that number: 60% on the shelf on day one, the rest in weekly deliveries. A test checks that the parts add up, so the same few items still end low.
 - **A real shop isn't tidy:** one supplier bill is typed wrong and cancelled, a customer returns faulty goods, the helper is paid in part. Empty and perfect data both hide how a screen really looks.
 - **Say it like this:** "My demo seed is my biggest end-to-end test: 43 days of a shop, every rule applied, and the stock still equals its ledger at the end."
+
+### 2026-12-25 — Richer test data broke a test that was right by luck `#testing` `#gotcha`
+
+- **What happened:** CI went red on the demo data change. The dashboard was right; its test added up bills with a plain sum that ignored cancelled bills and returns. While the demo shop only sold, both ways gave the same number.
+- **Fix:** the test now works out net sales by hand (bills not cancelled, less goods taken back) and first checks that the week really has a cancelled bill and a return. The best-seller test had the same hole and passed only because its item was never returned.
+- **What I missed:** I ran the demo tests before the push, not the other test that uses the same demo shop. Shared test data has users: search for them before changing it.
+- **Say it like this:** "A test that ignores a rule passes until the data uses that rule. So I assert that the interesting case is in the data."

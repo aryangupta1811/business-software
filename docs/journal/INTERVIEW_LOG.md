@@ -46,7 +46,7 @@ Update this as the project grows.
 | Modules | 10 (00–09) | `docs/requirements/` |
 | ADRs | 55 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 3,899 (2026-12-25): 1,369 shared, 198 print, 1,037 web, 478 db, 817 api | `pnpm test` |
+| Automated tests | 3,903 (2026-12-25): 1,369 shared, 198 print, 1,037 web, 478 db, 821 api | `pnpm test` |
 | Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
@@ -75,7 +75,8 @@ Update this as the project grows.
 | Deploy role | 3 IAM resources (OIDC provider, role, policy), $0; one GitHub environment with a required reviewer and `main` only | Stage 6, ADR 0012 note |
 | First deploy and restore drill | 2026-11-21: release `794fd1f` live after the zone move and the OIDC fix; first backup 87 KB, drill OK on 18 tables (every row count matches); the first normal deploy (backup, deploy, live check) green the same hour | ADRs 0012, 0037, 0042 |
 | Demo shop | 43 days, about 1,535 bills, built through the API with a settable clock: 240 s on the laptop (with tests running beside it), about 5 minutes on the server against RDS | P1.20, ADR 0016 |
-| Migrations | 23 (0001–0023); 0001–0022 run on RDS on 2026-11-29, 0023 with the next deploy | `packages/db/migrations` |
+| Demo shop, v2 | 43 days, 1,293 bills, 18 supplier bills, 4 returns, 3 cancelled bills, 2 finalized salary months: 130 s on the laptop | P2.11 |
+| Migrations | 29 (0001–0029); 0001–0022 run on RDS on 2026-11-29, 0023–0029 with the next deploy | `packages/db/migrations` |
 | Pre-release audit | 3,075 bills recomputed (all exact), 31 tables with forced RLS, 60+ owner routes refused to staff; 10 findings, all fixed with tests (#100–#103) | Session 39 |
 | Fast track | 2026-11-17 to 11-29, 13 days, PRs #19 to #92, closed with the live run | `phase-1.md` |
 
@@ -2844,3 +2845,17 @@ Entry format:
 - **Cause:** going back from a cancelled price, the code met an entry that had already given its price back, saw a price that didn't match, and stopped. Now each step back looks at the shop as it was at that moment, and passes such entries by.
 - **Why it could be found:** the test makes random histories and compares each with the same days without any mistake. It prints its seed, so one CI failure could be replayed on the laptop at once.
 - **Say it like this:** "A red test I didn't expect is a question, not noise. A random test must print its seed, or its best find is lost."
+
+### 2026-12-25 — Demo data that buys, returns and pays salaries `#testing` `#product` → ADR 0016
+
+- **What happened:** the demo shop only sold. The new pages (purchases, returns, salary) would have been empty for a visitor. The seed now does all of it through the same API routes.
+- **The trick for stock:** the old numbers said how much each item needs for six weeks. Instead of adding deliveries on top, I split that number: 60% on the shelf on day one, the rest in weekly deliveries. A test checks that the parts add up, so the same few items still end low.
+- **A real shop isn't tidy:** one supplier bill is typed wrong and cancelled, a customer returns faulty goods, the helper is paid in part. Empty and perfect data both hide how a screen really looks.
+- **Say it like this:** "My demo seed is my biggest end-to-end test: 43 days of a shop, every rule applied, and the stock still equals its ledger at the end."
+
+### 2026-12-25 — Richer test data broke a test that was right by luck `#testing` `#gotcha`
+
+- **What happened:** CI went red on the demo data change. The dashboard was right; its test added up bills with a plain sum that ignored cancelled bills and returns. While the demo shop only sold, both ways gave the same number.
+- **Fix:** the test now works out net sales by hand (bills not cancelled, less goods taken back) and first checks that the week really has a cancelled bill and a return. The best-seller test had the same hole and passed only because its item was never returned.
+- **What I missed:** I ran the demo tests before the push, not the other test that uses the same demo shop. Shared test data has users: search for them before changing it.
+- **Say it like this:** "A test that ignores a rule passes until the data uses that rule. So I assert that the interesting case is in the data."

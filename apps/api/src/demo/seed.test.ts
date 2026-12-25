@@ -9,10 +9,20 @@ import { businessDate, isValidGstin } from '@business-software/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findDemoBusiness } from './registry.js';
 import { assertSeedAllowed, ensureDemoShop } from './reset.js';
-import { gstinWith } from './seed.js';
-import { BUSINESS_CUSTOMER, CUSTOMERS, ITEMS, SERVICE, SHOP, STAFF } from './shop.js';
+import { gstinWith, supplyPlan, totalSupply } from './seed.js';
+import {
+  BUSINESS_CUSTOMER,
+  CATEGORIES,
+  CUSTOMERS,
+  ITEMS,
+  SERVICE,
+  SHOP,
+  STAFF,
+  SUPPLIERS,
+} from './shop.js';
 
-const NOW = new Date('2026-11-28T06:00:00Z');
+// Four days that cross the end of a month, so November's salaries are paid.
+const NOW = new Date('2026-12-02T06:00:00Z');
 const DAYS = 4;
 
 describe('the demo seed', () => {
@@ -73,10 +83,10 @@ describe('the demo seed', () => {
          from bills where business_id = $1`,
       [businessId],
     );
-    expect(businessDate(NOW)).toBe('2026-11-28');
-    expect(range?.first).toBe('2026-11-24');
+    expect(businessDate(NOW)).toBe('2026-12-02');
+    expect(range?.first).toBe('2026-11-28');
     // Today has its morning (NOW is 11:30 in India), so "today vs yesterday" isn't empty.
-    expect(range?.last).toBe('2026-11-28');
+    expect(range?.last).toBe('2026-12-02');
     expect(Number(range?.days)).toBe(DAYS + 1);
     // Nothing from the future: the demo's clock never passes the real one.
     expect(range?.latest.getTime()).toBeLessThanOrEqual(NOW.getTime());
@@ -200,7 +210,8 @@ describe('the demo seed', () => {
     const phones = await rows<{ phone: string }>(
       `select phone from businesses where id = $1 and phone is not null
        union all select phone from customers where business_id = $1 and phone is not null
-       union all select phone from users where business_id = $1 and phone is not null`,
+       union all select phone from users where business_id = $1 and phone is not null
+       union all select phone from suppliers where business_id = $1 and phone is not null`,
       [businessId],
     );
     expect(phones.length).toBeGreaterThan(10);
@@ -212,6 +223,7 @@ describe('the demo seed', () => {
       STAFF.cashier.phone,
       STAFF.helper.phone,
       ...CUSTOMERS.map((customer) => customer.phone),
+      ...SUPPLIERS.map((supplier) => supplier.phone),
     ]) {
       expect(phone).toMatch(/^1\d{9}$/);
     }
@@ -220,6 +232,9 @@ describe('the demo seed', () => {
   it('uses made-up GSTINs that pass the same check as real ones', () => {
     expect(isValidGstin(SHOP.gstin)).toBe(true);
     expect(isValidGstin(gstinWith(BUSINESS_CUSTOMER.gstin.slice(0, 14)))).toBe(true);
+    for (const { gstin } of SUPPLIERS) {
+      if (gstin !== null) expect(isValidGstin(gstinWith(gstin))).toBe(true);
+    }
   });
 
   it('has items with GST rates, HSN codes, MRPs and packs, plus a service', async () => {
@@ -235,6 +250,80 @@ describe('the demo seed', () => {
       [businessId],
     );
     expect(Number(packs?.count)).toBe(ITEMS.filter((item) => item.pack !== undefined).length);
+  });
+
+  it('brings stock in on supplier bills: GST by state, some paid, some on credit', async () => {
+    const bills = await rows<{ supplier: string; igst: string; cgst: string; unpaid: string }>(
+      `select s.name as supplier, p.igst_paise::text as igst, p.cgst_paise::text as cgst,
+              (p.bill_total_paise - coalesce((select sum(m.amount_paise) from purchase_payments m
+                                               where m.purchase_id = p.id), 0))::text as unpaid
+         from purchases p join suppliers s on s.id = p.supplier_id
+        where p.business_id = $1 order by p.id`,
+      [businessId],
+    );
+    expect(bills.map((bill) => bill.supplier)).toEqual(SUPPLIERS.map((supplier) => supplier.name));
+    const [grain, wholesale, dairy] = bills;
+    expect([Number(grain?.cgst) > 0, grain?.igst]).toEqual([true, '0']);
+    expect([wholesale?.cgst, Number(wholesale?.igst) > 0]).toEqual(['0', true]);
+    expect([dairy?.cgst, dairy?.igst, dairy?.unpaid]).toEqual(['0', '0', '0']);
+    expect(Number(wholesale?.unpaid)).toBeGreaterThan(0);
+    // The average cost of what is on the shelf is known for every item.
+    expect(
+      await rows(
+        `select item_id from item_stock where business_id = $1 and quantity > 0 and average_cost is null`,
+        [businessId],
+      ),
+    ).toEqual([]);
+  });
+
+  it('has a cancelled bill and goods that came back', async () => {
+    if (first.action !== 'created') throw new Error('Expected a new shop');
+    expect(first.result).toMatchObject({ cancelledBills: 1, returns: 1, purchases: 3 });
+    expect(
+      await one(
+        `select (select count(*) from bill_cancellations where business_id = $1)::int as cancelled,
+                (select count(*) from credit_notes where business_id = $1)::int as returned`,
+        [businessId],
+      ),
+    ).toEqual({ cancelled: 1, returned: 1 });
+  });
+
+  it('pays November on the 1st: the cashier in full, the helper in part, the advance recovered', async () => {
+    const months = await rows<{
+      name: string;
+      month: string;
+      recovery: string;
+      overtime: string;
+      due: string;
+    }>(
+      `select m.person_name as name, m.month::text, m.recovery_paise::text as recovery,
+              m.overtime_paise::text as overtime, a.due_paise::text as due
+         from salary_months m join salary_accounts a on a.user_id = m.user_id
+        where m.business_id = $1 order by m.person_name`,
+      [businessId],
+    );
+    expect(months.map(({ name, month }) => [name, month])).toEqual([
+      [STAFF.cashier.name, '2026-11-01'],
+      [STAFF.helper.name, '2026-11-01'],
+    ]);
+    const [cashier, helper] = months;
+    expect(cashier).toMatchObject({ due: '0', recovery: '0' });
+    expect(helper).toMatchObject({ recovery: '300000', overtime: '12000' });
+    expect(Number(helper?.due)).toBeGreaterThan(0);
+  });
+
+  it('delivers every category once, and no more in all than the history is planned for', () => {
+    expect(SUPPLIERS.flatMap((supplier) => supplier.categories).sort()).toEqual(
+      [...CATEGORIES].sort(),
+    );
+    for (const item of ITEMS) {
+      for (const days of [1, 4, 42]) {
+        const plan = supplyPlan(item, days);
+        expect(plan.reduce((sum, part) => sum + part, 0)).toBe(totalSupply(item, days));
+        expect(plan.every((part) => part >= 0 && part % 1_000 === 0)).toBe(true);
+      }
+      expect(supplyPlan(item, 42)).toHaveLength(7);
+    }
   });
 
   it('gives the same shop for the same seed and the same day', async () => {

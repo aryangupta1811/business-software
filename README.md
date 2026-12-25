@@ -7,9 +7,9 @@
 ![AWS Mumbai](https://img.shields.io/badge/AWS-ap--south--1-FF9900?logo=amazonaws&logoColor=white)
 ![Terraform](https://img.shields.io/badge/IaC-Terraform-844FBA?logo=terraform&logoColor=white)
 
-**One web app that runs an Indian shop end to end:** GST billing at the counter, inventory, udhaar (customer credit), staff and attendance, alerts and an owner dashboard, in English and Hindi. Many shops can sign up; the database itself keeps each shop's data apart, and nothing is ever hard-deleted.
+**One web app that runs an Indian shop end to end:** GST billing at the counter, inventory, purchases, returns, udhaar (customer credit), staff attendance and salaries, a GST summary for the accountant, alerts and dashboards, in English and Hindi. Many shops can sign up; the database itself keeps each shop's data apart, and nothing is ever hard-deleted.
 
-**Live demo:** https://business-software.duckdns.org → **Try as the owner** opens a seeded kirana shop with six weeks of history (about 1,450 bills). It runs on the AWS Free plan with a ₹0 budget, so the server is switched off when idle; if it doesn't load, it's asleep.
+**Live demo:** https://business-software.duckdns.org → **Try as the owner** opens a seeded kirana shop with six weeks of history: about 1,300 bills, supplier bills, returns, attendance and a paid salary month. It runs on the AWS Free plan with a ₹0 budget, so the server is switched off when idle; if it doesn't load, it's asleep.
 
 ## Why it's interesting
 
@@ -96,14 +96,14 @@ More diagrams (startup order, the save-a-bill sequence, the four layers of acces
 | CI/CD | GitHub Actions, GHCR, deploy over Systems Manager | [0024](docs/decisions/0024-ci-pipeline.md), [0034](docs/decisions/0034-image-registry-and-demo-deploy.md) |
 | Cloud | AWS EC2 + RDS + S3 in Mumbai, Terraform | [0011](docs/decisions/0011-hosting-aws-terraform.md), [0033](docs/decisions/0033-new-aws-account-mumbai.md) |
 
-Every choice has a written decision record with the options rejected: [50 ADRs](docs/decisions/).
+Every choice has a written decision record with the options rejected: [55 ADRs](docs/decisions/).
 
 ## By the numbers
 
 | | |
 | --- | --- |
-| Automated tests | 3,899 (shared, print, web, db, api) |
-| Architecture Decision Records | 50 |
+| Automated tests | 3,903 (shared, print, web, db, api) |
+| Architecture Decision Records | 55 |
 | Interface languages | 2 (English, Hindi) |
 | Bill save target | under 1 second |
 | Max data loss in a disaster | 5 minutes (RDS point-in-time restore) |

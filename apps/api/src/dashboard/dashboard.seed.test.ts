@@ -40,6 +40,25 @@ describe('the dashboard on the seeded demo shop', () => {
       (await admin.pool.query<{ n: string | null }>(text, [businessId, ...values])).rows[0]?.n ?? 0,
     );
 
+  /**
+   * Net sales by hand: the bills of the days that were not cancelled, less the goods taken back on
+   * those days (08 #6). The seeded week has one of each.
+   */
+  const LIVE = 'not exists (select 1 from bill_cancellations c where c.bill_id = b.id)';
+  const netSales = async (bill: string, note: string, days: string[]) => {
+    const sold = await sum(
+      `select sum(b.${bill}) n from bills b
+        where b.business_id = $1 and b.business_date between $2 and $3 and ${LIVE}`,
+      days,
+    );
+    const back = await sum(
+      `select sum(${note}) n from credit_notes
+        where business_id = $1 and business_date between $2 and $3`,
+      days,
+    );
+    return sold - back;
+  };
+
   beforeAll(async () => {
     server = await startTestDatabase();
     admin = createDatabase(server.adminUrl, () => undefined);
@@ -93,28 +112,44 @@ describe('the dashboard on the seeded demo shop', () => {
   it('adds the same bills as a plain sum, with and without GST', async () => {
     const week = await get<SalesWidget>('sales?range=week');
     const days = [week.range.from, week.range.to];
-    const where = 'business_id = $1 and business_date between $2 and $3';
+    expect(
+      await sum('select count(*) n from bill_cancellations where business_id = $1'),
+    ).toBeGreaterThan(0);
+    expect(await sum('select count(*) n from credit_notes where business_id = $1')).toBeGreaterThan(
+      0,
+    );
     expect(week.inclusivePaise.current).toBe(
-      await sum(`select sum(grand_total_paise) n from bills where ${where}`, days),
+      await netSales('grand_total_paise', 'refund_paise', days),
     );
     expect(week.exclusivePaise.current).toBe(
-      await sum(`select sum(taxable_paise) n from bills where ${where}`, days),
+      await netSales('taxable_paise', 'taxable_paise', days),
     );
-    expect(week.bills.current).toBe(await sum(`select count(*) n from bills where ${where}`, days));
+    expect(week.bills.current).toBe(
+      await sum(
+        `select count(*) n from bills b
+          where b.business_id = $1 and b.business_date between $2 and $3 and ${LIVE}`,
+        days,
+      ),
+    );
     expect(week.exclusivePaise.current).toBeLessThan(week.inclusivePaise.current);
     const before = [week.range.compareFrom, week.range.compareTo];
     expect(week.inclusivePaise.previous).toBe(
-      await sum(`select sum(grand_total_paise) n from bills where ${where}`, before),
+      await netSales('grand_total_paise', 'refund_paise', before),
     );
   });
 
-  it("pays out as much as it sells: the day's payments add up to its sales", async () => {
+  it('adds the payments up to the sales, once the goods taken back are added again', async () => {
+    const back = await sum(
+      `select sum(refund_paise) n from credit_notes
+        where business_id = $1 and business_date between $2 and $3`,
+      ['2026-11-20', '2026-11-27'],
+    );
     const [sales, payments] = await Promise.all([
       get<SalesWidget>('sales?range=custom&from=2026-11-20&to=2026-11-27'),
       get<PaymentsWidget>('payments?range=custom&from=2026-11-20&to=2026-11-27'),
     ]);
     expect(payments.sales.reduce((total, row) => total + row.amountPaise, 0)).toBe(
-      sales.inclusivePaise.current,
+      sales.inclusivePaise.current + back,
     );
     expect(payments.sales.map((row) => row.mode)).toEqual(expect.arrayContaining(['cash', 'upi']));
   });
@@ -148,13 +183,20 @@ describe('the dashboard on the seeded demo shop', () => {
     const top = await get<TopItemsWidget>('top-items?range=week');
     const first = top.byMoney[0];
     expect(first).toBeDefined();
-    expect(first?.salesPaise).toBe(
-      await sum(
-        `select sum(l.total_paise) n from bill_lines l join bills b on b.id = l.bill_id
-          where l.business_id = $1 and l.item_id = $2 and b.business_date between $3 and $4`,
-        [first?.itemId, top.range.from, top.range.to],
-      ),
+    const values = [first?.itemId, top.range.from, top.range.to];
+    const sold = await sum(
+      `select sum(l.total_paise) n from bill_lines l join bills b on b.id = l.bill_id
+        where l.business_id = $1 and l.item_id = $2 and b.business_date between $3 and $4
+          and ${LIVE}`,
+      values,
     );
+    const back = await sum(
+      `select sum(r.total_paise) n from credit_note_lines r
+         join credit_notes n on n.id = r.credit_note_id join bill_lines l on l.id = r.bill_line_id
+        where r.business_id = $1 and l.item_id = $2 and n.business_date between $3 and $4`,
+      values,
+    );
+    expect(first?.salesPaise).toBe(sold - back);
     expect(top.byMoney.length).toBeGreaterThan(2);
   });
 

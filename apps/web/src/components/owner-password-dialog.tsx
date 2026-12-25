@@ -32,8 +32,8 @@ export function OwnerPasswordDialog({
   open: boolean;
   title: string;
   confirm: string;
-  /** For any failure that isn't about the owner's password. */
-  failedText?: string;
+  /** For any failure that isn't about the owner's password: one text, or one per failure. */
+  failedText?: string | ((error: unknown) => string);
   /** Off when `children` has a field the owner types first. */
   autoFocusOwner?: boolean;
   children?: ReactNode | ((fieldErrors: FieldErrors) => ReactNode);
@@ -52,6 +52,9 @@ export function OwnerPasswordDialog({
     setFailure(null);
     setFieldErrors({});
   }
+
+  const failed = (error: unknown) =>
+    typeof failedText === 'function' ? failedText(error) : (failedText ?? t('account.failed'));
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -78,9 +81,9 @@ export function OwnerPasswordDialog({
         setFailure(t('login.tooMany', { time: retryTime(error) }));
       } else if (error instanceof ApiError && error.code === 'invalid_body') {
         setFieldErrors(error.fields);
-        if (Object.keys(error.fields).length === 0) setFailure(failedText ?? t('account.failed'));
+        if (Object.keys(error.fields).length === 0) setFailure(failed(error));
       } else {
-        setFailure(failedText ?? t('account.failed'));
+        setFailure(failed(error));
       }
     } finally {
       setSending(false);

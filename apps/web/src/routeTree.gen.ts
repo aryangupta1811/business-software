@@ -31,6 +31,8 @@ import { Route as AppPurchasesIndexRouteImport } from './routes/_app/purchases.i
 import { Route as AppPurchasesIdRouteImport } from './routes/_app/purchases.$id'
 import { Route as AppPurchasesNewRouteImport } from './routes/_app/purchases.new'
 import { Route as AppPurchasesSuppliersRouteImport } from './routes/_app/purchases.suppliers'
+import { Route as AppSalaryIndexRouteImport } from './routes/_app/salary.index'
+import { Route as AppSalaryIdRouteImport } from './routes/_app/salary.$id'
 import { Route as AppStaffIndexRouteImport } from './routes/_app/staff.index'
 import { Route as AppStaffIdRouteImport } from './routes/_app/staff.$id'
 import { Route as AppStaffNewRouteImport } from './routes/_app/staff.new'
@@ -146,6 +148,16 @@ const AppPurchasesSuppliersRoute = AppPurchasesSuppliersRouteImport.update({
   path: '/purchases/suppliers',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSalaryIndexRoute = AppSalaryIndexRouteImport.update({
+  id: '/salary/',
+  path: '/salary/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSalaryIdRoute = AppSalaryIdRouteImport.update({
+  id: '/salary/$id',
+  path: '/salary/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppStaffIndexRoute = AppStaffIndexRouteImport.update({
   id: '/staff/',
   path: '/staff/',
@@ -196,6 +208,7 @@ export interface FileRoutesByFullPath {
   '/purchases/$id': typeof AppPurchasesIdRoute
   '/purchases/new': typeof AppPurchasesNewRoute
   '/purchases/suppliers': typeof AppPurchasesSuppliersRoute
+  '/salary/$id': typeof AppSalaryIdRoute
   '/staff/$id': typeof AppStaffIdRoute
   '/staff/new': typeof AppStaffNewRoute
   '/signup/recovery-key': typeof PublicSignupRecoveryKeyRoute
@@ -203,6 +216,7 @@ export interface FileRoutesByFullPath {
   '/customers/': typeof AppCustomersIndexRoute
   '/items/': typeof AppItemsIndexRoute
   '/purchases/': typeof AppPurchasesIndexRoute
+  '/salary/': typeof AppSalaryIndexRoute
   '/staff/': typeof AppStaffIndexRoute
   '/confirm-email/$businessId/$token': typeof PublicConfirmEmailBusinessIdTokenRoute
   '/reset/$businessId/$token': typeof PublicResetBusinessIdTokenRoute
@@ -224,6 +238,7 @@ export interface FileRoutesByTo {
   '/purchases/$id': typeof AppPurchasesIdRoute
   '/purchases/new': typeof AppPurchasesNewRoute
   '/purchases/suppliers': typeof AppPurchasesSuppliersRoute
+  '/salary/$id': typeof AppSalaryIdRoute
   '/staff/$id': typeof AppStaffIdRoute
   '/staff/new': typeof AppStaffNewRoute
   '/signup/recovery-key': typeof PublicSignupRecoveryKeyRoute
@@ -231,6 +246,7 @@ export interface FileRoutesByTo {
   '/customers': typeof AppCustomersIndexRoute
   '/items': typeof AppItemsIndexRoute
   '/purchases': typeof AppPurchasesIndexRoute
+  '/salary': typeof AppSalaryIndexRoute
   '/staff': typeof AppStaffIndexRoute
   '/confirm-email/$businessId/$token': typeof PublicConfirmEmailBusinessIdTokenRoute
   '/reset/$businessId/$token': typeof PublicResetBusinessIdTokenRoute
@@ -255,6 +271,7 @@ export interface FileRoutesById {
   '/_app/purchases/$id': typeof AppPurchasesIdRoute
   '/_app/purchases/new': typeof AppPurchasesNewRoute
   '/_app/purchases/suppliers': typeof AppPurchasesSuppliersRoute
+  '/_app/salary/$id': typeof AppSalaryIdRoute
   '/_app/staff/$id': typeof AppStaffIdRoute
   '/_app/staff/new': typeof AppStaffNewRoute
   '/_public/signup_/recovery-key': typeof PublicSignupRecoveryKeyRoute
@@ -262,6 +279,7 @@ export interface FileRoutesById {
   '/_app/customers/': typeof AppCustomersIndexRoute
   '/_app/items/': typeof AppItemsIndexRoute
   '/_app/purchases/': typeof AppPurchasesIndexRoute
+  '/_app/salary/': typeof AppSalaryIndexRoute
   '/_app/staff/': typeof AppStaffIndexRoute
   '/_public/confirm-email/$businessId/$token': typeof PublicConfirmEmailBusinessIdTokenRoute
   '/_public/reset/$businessId/$token': typeof PublicResetBusinessIdTokenRoute
@@ -285,6 +303,7 @@ export interface FileRouteTypes {
     | '/purchases/$id'
     | '/purchases/new'
     | '/purchases/suppliers'
+    | '/salary/$id'
     | '/staff/$id'
     | '/staff/new'
     | '/signup/recovery-key'
@@ -292,6 +311,7 @@ export interface FileRouteTypes {
     | '/customers/'
     | '/items/'
     | '/purchases/'
+    | '/salary/'
     | '/staff/'
     | '/confirm-email/$businessId/$token'
     | '/reset/$businessId/$token'
@@ -313,6 +333,7 @@ export interface FileRouteTypes {
     | '/purchases/$id'
     | '/purchases/new'
     | '/purchases/suppliers'
+    | '/salary/$id'
     | '/staff/$id'
     | '/staff/new'
     | '/signup/recovery-key'
@@ -320,6 +341,7 @@ export interface FileRouteTypes {
     | '/customers'
     | '/items'
     | '/purchases'
+    | '/salary'
     | '/staff'
     | '/confirm-email/$businessId/$token'
     | '/reset/$businessId/$token'
@@ -343,6 +365,7 @@ export interface FileRouteTypes {
     | '/_app/purchases/$id'
     | '/_app/purchases/new'
     | '/_app/purchases/suppliers'
+    | '/_app/salary/$id'
     | '/_app/staff/$id'
     | '/_app/staff/new'
     | '/_public/signup_/recovery-key'
@@ -350,6 +373,7 @@ export interface FileRouteTypes {
     | '/_app/customers/'
     | '/_app/items/'
     | '/_app/purchases/'
+    | '/_app/salary/'
     | '/_app/staff/'
     | '/_public/confirm-email/$businessId/$token'
     | '/_public/reset/$businessId/$token'
@@ -516,6 +540,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPurchasesSuppliersRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/salary/': {
+      id: '/_app/salary/'
+      path: '/salary'
+      fullPath: '/salary/'
+      preLoaderRoute: typeof AppSalaryIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/salary/$id': {
+      id: '/_app/salary/$id'
+      path: '/salary/$id'
+      fullPath: '/salary/$id'
+      preLoaderRoute: typeof AppSalaryIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/staff/': {
       id: '/_app/staff/'
       path: '/staff'
@@ -575,12 +613,14 @@ interface AppRouteChildren {
   AppPurchasesIdRoute: typeof AppPurchasesIdRoute
   AppPurchasesNewRoute: typeof AppPurchasesNewRoute
   AppPurchasesSuppliersRoute: typeof AppPurchasesSuppliersRoute
+  AppSalaryIdRoute: typeof AppSalaryIdRoute
   AppStaffIdRoute: typeof AppStaffIdRoute
   AppStaffNewRoute: typeof AppStaffNewRoute
   AppAttendanceIndexRoute: typeof AppAttendanceIndexRoute
   AppCustomersIndexRoute: typeof AppCustomersIndexRoute
   AppItemsIndexRoute: typeof AppItemsIndexRoute
   AppPurchasesIndexRoute: typeof AppPurchasesIndexRoute
+  AppSalaryIndexRoute: typeof AppSalaryIndexRoute
   AppStaffIndexRoute: typeof AppStaffIndexRoute
 }
 
@@ -598,12 +638,14 @@ const AppRouteChildren: AppRouteChildren = {
   AppPurchasesIdRoute: AppPurchasesIdRoute,
   AppPurchasesNewRoute: AppPurchasesNewRoute,
   AppPurchasesSuppliersRoute: AppPurchasesSuppliersRoute,
+  AppSalaryIdRoute: AppSalaryIdRoute,
   AppStaffIdRoute: AppStaffIdRoute,
   AppStaffNewRoute: AppStaffNewRoute,
   AppAttendanceIndexRoute: AppAttendanceIndexRoute,
   AppCustomersIndexRoute: AppCustomersIndexRoute,
   AppItemsIndexRoute: AppItemsIndexRoute,
   AppPurchasesIndexRoute: AppPurchasesIndexRoute,
+  AppSalaryIndexRoute: AppSalaryIndexRoute,
   AppStaffIndexRoute: AppStaffIndexRoute,
 }
 

@@ -77,10 +77,15 @@ The AI example "How many holidays has Rahul taken this month so far?" depends on
 
 ## Open questions
 
-None. Out of v1, in `ideas-backlog.md`: commission on sales; PF and ESI deductions. To check when building P2.4 (not owner decisions): the current Labour Codes' caps on deductions and fines, which the warning in #18 refers to.
+None. Out of v1, in `ideas-backlog.md`: commission on sales; PF and ESI deductions.
+
+The caps the warning in #18 refers to were checked for P2.4: under the Code on Wages, 2019, all deductions together at most 50% of the month's wages, and fines at most 3% (sources in `docs/plans/2026-12-25-p2.4-salary-design.md`, section 3). A CA or labour consultant should confirm them for the shop's state.
+
+Gaps filled while building P2.4 are marked **Claude's call** in that design, section 9; the owner can change any of them. The two that touch a point above: a month with no salary at all can still be given one (#30 is about changes), and a daily-wage person's paid leave within the quota is paid (#12 doesn't mention leave).
 
 ## Change log
 
 - 2026-10-29 — Draft created from the planning chat on claude.ai.
 - 2026-11-19 — Finalized in fast-track sitting 2 (`docs/plans/2026-11-18-sitting-2.md`, items 11–16): the owner took every recommendation. Commission on sales and PF/ESI moved to the ideas backlog; attendance states reshaped into one status per day plus late and overtime.
 - 2026-11-22 — P2.3 design (`docs/plans/2026-11-22-p2.3-staff-attendance-design.md`): the owner took every recommendation; added #29–#33.
+- 2026-12-25 — P2.4 design (`docs/plans/2026-12-25-p2.4-salary-design.md`): no DECIDED point changed; recorded the labour-law caps and where Claude's calls are listed.

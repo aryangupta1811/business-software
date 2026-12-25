@@ -22,7 +22,8 @@ export function RegisterRowItem({
   onChange: (next: MarkedDay) => void;
 }) {
   const { t } = useTranslation();
-  const locked = mine || busy;
+  // A finalized month's days are what was paid for (`05` #19).
+  const locked = mine || busy || row.locked;
   const present = row.status === 'present';
   return (
     <li
@@ -32,6 +33,7 @@ export function RegisterRowItem({
       <div className="flex w-44 shrink-0 flex-col">
         <span className="truncate font-medium">{row.name}</span>
         {mine && <span className="text-label text-muted">{t('attendance.own')}</span>}
+        {row.locked && <span className="text-label text-muted">{t('attendance.finalized')}</span>}
         {row.paidLeavesPerMonth > 0 && (
           <span className="text-label text-muted">
             {t('attendance.leavesUsed', {

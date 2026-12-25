@@ -124,6 +124,10 @@ describe('billing counter', () => {
 
   const minuteBefore = (iso: string) => new Date(Date.parse(iso) - 60_000).toISOString();
 
+  // `serverTime` is read from the API's clock, which is this process's. The database's `now()` is
+  // another clock (Docker's) that can run ahead, so a stamp compared with `serverTime` comes from here.
+  const secondAgo = () => new Date(Date.now() - 1_000);
+
   beforeAll(async () => {
     server = await startTestDatabase();
     admin = createDatabase(server.adminUrl, () => undefined);
@@ -246,7 +250,13 @@ describe('billing counter', () => {
     expect(entryOf(body, changed.id)).toBeDefined();
     expect(entryOf(body, before.id)).toMatchObject({ sellingPrice: 12_500, version: 2 });
 
-    // Nothing changed after this sync: an exact-time sync finds nothing new.
+    // Nothing changed after this sync: an exact-time sync finds nothing new. New items carry the
+    // database's time, so they're put on the API's clock first; the edited one already is.
+    await admin.pool.query('update items set updated_at = $1 where business_id = $2 and id <> $3', [
+      secondAgo(),
+      a.businessId,
+      before.id,
+    ]);
     const later = (await catalogue(a, (await catalogue(a)).body.serverTime)).body;
     expect(later.items).toEqual([]);
   });
@@ -256,12 +266,12 @@ describe('billing counter', () => {
     const client = await admin.pool.connect();
     let synced: CatalogueView;
     try {
-      // Another counter's save: stamped now, committed only after this counter syncs.
+      // Another counter's save: stamped before this counter syncs, committed only after.
       await client.query('begin');
       await client.query(
-        `update items set name = 'Slow edit, saved', version = version + 1, updated_at = now()
+        `update items set name = 'Slow edit, saved', version = version + 1, updated_at = $2
           where id = $1`,
-        [slow.id],
+        [slow.id, secondAgo()],
       );
       synced = (await catalogue(a)).body;
       expect(entryOf(synced, slow.id)).toMatchObject({ name: 'Slow edit' });

@@ -273,6 +273,8 @@ export interface PaymentsWidget {
   sales: { mode: string; amountPaise: number }[];
   /** Money taken against udhaar, by mode, after any payment that was reversed. */
   collections: { mode: string; amountPaise: number }[];
+  /** Given back on credit notes made in the range, by `RefundMode`; not taken off `sales`. */
+  refunds: { mode: string; amountPaise: number }[];
 }
 
 export interface Debtor {

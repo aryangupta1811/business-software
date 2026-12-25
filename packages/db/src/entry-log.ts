@@ -69,6 +69,11 @@ export const ENTRY_ACTIONS = {
   'settings.printing_changed': { reasonRequired: false },
   'device.printing_changed': { reasonRequired: false },
   'bill.reprinted': { reasonRequired: false },
+  // P1.16 (`02` #13; ADR 0051): the bill stays, this says who cancelled it and why.
+  'bill.cancelled': { reasonRequired: true },
+  // P1.16 PR 2 (`02` #15, #42): goods that came back; the reason is one of `RETURN_REASONS`.
+  'credit_note.created': { reasonRequired: true },
+  'credit_note.reprinted': { reasonRequired: false },
   // P1.18 (`03` #9, #11, #20, #21): the owner's OK past a credit limit, payments, the old notebook.
   'credit_limit.approved': { reasonRequired: false },
   'udhaar.payment_recorded': { reasonRequired: false },

@@ -25,6 +25,8 @@ import {
   PAYMENT_MODES,
   PRICE_LISTS,
   RECEIPT_SIZES,
+  REFUND_MODES,
+  RETURN_REASONS,
   SALARY_KINDS,
   STOCK_MOVEMENT_KINDS,
   UDHAAR_ENTRY_KINDS,
@@ -1240,6 +1242,246 @@ export const billPayments = pgTable(
   ],
 );
 
+// A cancelled bill (P1.16; `02` #13, #35; ADR 0051): the bill itself never changes, this row says
+// it doesn't count. Append-only (the migration revokes UPDATE), and at most one per bill.
+export const billCancellations = pgTable(
+  'bill_cancellations',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    billId: uuid('bill_id').notNull(),
+    branchId: uuid('branch_id').notNull(),
+    /** The IST day it was cancelled (`06` #7): the bill's own day (`02` #35). */
+    businessDate: date('business_date', { mode: 'string' }).notNull(),
+    /** Idempotency (ADR 0007 rule 7): a retried request finds its first cancellation. */
+    requestKey: uuid('request_key').notNull(),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('bill_cancellations_business_id_id_unique').on(t.businessId, t.id),
+    unique('bill_cancellations_bill_unique').on(t.businessId, t.billId),
+    unique('bill_cancellations_request_key_unique').on(t.businessId, t.requestKey),
+    foreignKey({
+      name: 'bill_cancellations_bill_fk',
+      columns: [t.businessId, t.billId],
+      foreignColumns: [bills.businessId, bills.id],
+    }),
+    foreignKey({
+      name: 'bill_cancellations_branch_fk',
+      columns: [t.businessId, t.branchId],
+      foreignColumns: [branches.businessId, branches.id],
+    }),
+    foreignKey({
+      name: 'bill_cancellations_created_by_fk',
+      columns: [t.businessId, t.createdBy],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    check('bill_cancellations_reason_check', sql`char_length(${t.reason}) between 1 and 200`),
+  ],
+);
+
+// ---- Credit notes (P1.16 PR 2, design section 6; `02` #15, #37-#42; ADR 0051) ----
+// Goods that came back from a saved bill: append-only like the bill (the migration revokes
+// UPDATE; DELETE was never granted). The amounts are a share of the bill's own.
+
+// The last credit note number per branch per financial year, as `invoice_counters` is for bills.
+export const creditNoteCounters = pgTable(
+  'credit_note_counters',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    branchId: uuid('branch_id').notNull(),
+    /** `2026-27`: the year the credit note is made in, not the bill's. */
+    financialYear: text('financial_year').notNull(),
+    lastNumber: integer('last_number').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('credit_note_counters_business_id_id_unique').on(t.businessId, t.id),
+    unique('credit_note_counters_branch_year_unique').on(t.businessId, t.branchId, t.financialYear),
+    foreignKey({
+      name: 'credit_note_counters_branch_fk',
+      columns: [t.businessId, t.branchId],
+      foreignColumns: [branches.businessId, branches.id],
+    }),
+    check('credit_note_counters_year_check', sql`${t.financialYear} ~ '^[0-9]{4}-[0-9]{2}$'`),
+    check('credit_note_counters_last_number_check', sql`${t.lastNumber} >= 1`),
+  ],
+);
+
+export const creditNotes = pgTable(
+  'credit_notes',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    billId: uuid('bill_id').notNull(),
+    branchId: uuid('branch_id').notNull(),
+    /** Idempotency (ADR 0007 rule 7): a retry with the same request finds its credit note. */
+    requestKey: uuid('request_key').notNull(),
+    requestHash: text('request_hash').notNull(),
+    financialYear: text('financial_year').notNull(),
+    sequence: integer('sequence').notNull(),
+    /** As printed: `ABC/26-27/C1`. */
+    number: text('number').notNull(),
+    /** The IST day the goods came back (`06` #7): the reports count it on this day (`08` #6). */
+    businessDate: date('business_date', { mode: 'string' }).notNull(),
+    reason: text('reason').notNull(),
+    note: text('note'),
+    taxablePaise: money('taxable_paise').notNull(),
+    cgstPaise: money('cgst_paise').notNull(),
+    sgstPaise: money('sgst_paise').notNull(),
+    igstPaise: money('igst_paise').notNull(),
+    totalPaise: money('total_paise').notNull(),
+    roundOffPaise: money('round_off_paise').notNull(),
+    refundPaise: money('refund_paise').notNull(),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('credit_notes_business_id_id_unique').on(t.businessId, t.id),
+    // What `udhaar_entries` points at, so an entry can't name a credit note of another bill.
+    unique('credit_notes_id_bill_unique').on(t.businessId, t.id, t.billId),
+    unique('credit_notes_request_key_unique').on(t.businessId, t.requestKey),
+    unique('credit_notes_sequence_unique').on(
+      t.businessId,
+      t.branchId,
+      t.financialYear,
+      t.sequence,
+    ),
+    unique('credit_notes_number_unique').on(t.businessId, t.financialYear, t.number),
+    foreignKey({
+      name: 'credit_notes_bill_fk',
+      columns: [t.businessId, t.billId],
+      foreignColumns: [bills.businessId, bills.id],
+    }),
+    foreignKey({
+      name: 'credit_notes_branch_fk',
+      columns: [t.businessId, t.branchId],
+      foreignColumns: [branches.businessId, branches.id],
+    }),
+    foreignKey({
+      name: 'credit_notes_created_by_fk',
+      columns: [t.businessId, t.createdBy],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    // A bill's credit notes, oldest first.
+    index('credit_notes_bill_idx').on(t.businessId, t.billId, t.id),
+    check('credit_notes_year_check', sql`${t.financialYear} ~ '^[0-9]{4}-[0-9]{2}$'`),
+    check('credit_notes_sequence_check', sql`${t.sequence} >= 1`),
+    check('credit_notes_number_check', sql`${t.number} ~ '^[A-Z0-9/-]{1,16}$'`),
+    check('credit_notes_reason_check', sql`${t.reason} in (${literals(RETURN_REASONS)})`),
+    check(
+      'credit_notes_note_check',
+      sql`char_length(${t.note}) between 1 and 200
+        and (${t.reason} <> 'other' or ${t.note} is not null)`,
+    ),
+    check(
+      'credit_notes_amounts_check',
+      sql`${t.taxablePaise} >= 0 and ${t.cgstPaise} >= 0 and ${t.sgstPaise} >= 0 and ${t.igstPaise} >= 0 and ${t.refundPaise} >= 0`,
+    ),
+    check(
+      'credit_notes_total_check',
+      sql`${t.totalPaise} = ${t.taxablePaise} + ${t.cgstPaise} + ${t.sgstPaise} + ${t.igstPaise}`,
+    ),
+    // Wider than a bill's -49 to 50: this round-off is the difference of two roundings.
+    check(
+      'credit_notes_refund_check',
+      sql`${t.roundOffPaise} between -99 and 99 and ${t.refundPaise} = ${t.totalPaise} + ${t.roundOffPaise} and ${t.refundPaise} % 100 = 0`,
+    ),
+  ],
+);
+
+// What the bill's line was is read from the line itself, which never changes.
+export const creditNoteLines = pgTable(
+  'credit_note_lines',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    creditNoteId: uuid('credit_note_id').notNull(),
+    billLineId: uuid('bill_line_id').notNull(),
+    /** In the bill line's own unit. */
+    quantityThousandths: bigint('quantity_thousandths', { mode: 'number' }).notNull(),
+    /** Thousandths of the stock unit that came back, 0 if too little to count; null for a service. */
+    stockQuantity: bigint('stock_quantity', { mode: 'number' }),
+    /** False: damaged, written off as soon as it was back. Null for a service. */
+    toShelf: boolean('to_shelf'),
+    taxablePaise: money('taxable_paise').notNull(),
+    cgstPaise: money('cgst_paise').notNull(),
+    sgstPaise: money('sgst_paise').notNull(),
+    igstPaise: money('igst_paise').notNull(),
+    totalPaise: money('total_paise').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('credit_note_lines_business_id_id_unique').on(t.businessId, t.id),
+    unique('credit_note_lines_line_unique').on(t.businessId, t.creditNoteId, t.billLineId),
+    foreignKey({
+      name: 'credit_note_lines_credit_note_fk',
+      columns: [t.businessId, t.creditNoteId],
+      foreignColumns: [creditNotes.businessId, creditNotes.id],
+    }),
+    foreignKey({
+      name: 'credit_note_lines_bill_line_fk',
+      columns: [t.businessId, t.billLineId],
+      foreignColumns: [billLines.businessId, billLines.id],
+    }),
+    // How much of a bill line has come back.
+    index('credit_note_lines_bill_line_idx').on(t.businessId, t.billLineId),
+    check('credit_note_lines_quantity_check', sql`${t.quantityThousandths} > 0`),
+    check(
+      'credit_note_lines_stock_check',
+      sql`${t.stockQuantity} >= 0 and (${t.stockQuantity} is null) = (${t.toShelf} is null)`,
+    ),
+    check(
+      'credit_note_lines_amounts_check',
+      sql`${t.taxablePaise} >= 0 and ${t.cgstPaise} >= 0 and ${t.sgstPaise} >= 0 and ${t.igstPaise} >= 0`,
+    ),
+    check(
+      'credit_note_lines_total_check',
+      sql`${t.totalPaise} = ${t.taxablePaise} + ${t.cgstPaise} + ${t.sgstPaise} + ${t.igstPaise}`,
+    ),
+  ],
+);
+
+// How the refund was given (`02` #38). A refund of ₹0 has no rows.
+export const creditNoteRefunds = pgTable(
+  'credit_note_refunds',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    creditNoteId: uuid('credit_note_id').notNull(),
+    mode: text('mode').notNull(),
+    amountPaise: money('amount_paise').notNull(),
+    /** The UPI or card refund's own number. */
+    reference: text('reference'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('credit_note_refunds_business_id_id_unique').on(t.businessId, t.id),
+    unique('credit_note_refunds_mode_unique').on(t.businessId, t.creditNoteId, t.mode),
+    foreignKey({
+      name: 'credit_note_refunds_credit_note_fk',
+      columns: [t.businessId, t.creditNoteId],
+      foreignColumns: [creditNotes.businessId, creditNotes.id],
+    }),
+    check('credit_note_refunds_mode_check', sql`${t.mode} in (${literals(REFUND_MODES)})`),
+    check('credit_note_refunds_amount_check', sql`${t.amountPaise} > 0`),
+    check(
+      'credit_note_refunds_reference_check',
+      sql`char_length(${t.reference}) between 1 and 40
+        and (${t.reference} is null or ${t.mode} in ('upi', 'card'))`,
+    ),
+  ],
+);
+
 // ---- Stock (P1.8, design `docs/plans/2026-11-20-p1.8-stock-ledger-design.md`; ADR 0007 rule 4) ----
 // Both tables are written only by moveStock (src/stock.ts), in the action's own transaction.
 
@@ -1302,8 +1544,10 @@ export const stockMovements = pgTable(
     actorId: uuid('actor_id').notNull(),
     /** Idempotency (ADR 0007 rule 7): a retried request finds its first movement. */
     requestKey: uuid('request_key'),
-    /** The bill a sale belongs to (P1.14). */
+    /** The bill a sale, or its cancellation, belongs to (P1.14, P1.16). */
     billId: uuid('bill_id'),
+    /** The credit note a `sale_return` belongs to (P1.16). */
+    creditNoteId: uuid('credit_note_id'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -1326,6 +1570,11 @@ export const stockMovements = pgTable(
       foreignColumns: [bills.businessId, bills.id],
     }),
     foreignKey({
+      name: 'stock_movements_credit_note_fk',
+      columns: [t.businessId, t.creditNoteId],
+      foreignColumns: [creditNotes.businessId, creditNotes.id],
+    }),
+    foreignKey({
       name: 'stock_movements_actor_fk',
       columns: [t.businessId, t.actorId],
       foreignColumns: [users.businessId, users.id],
@@ -1334,10 +1583,19 @@ export const stockMovements = pgTable(
     index('stock_movements_item_idx').on(t.businessId, t.branchId, t.itemId, t.id),
     check('stock_movements_kind_check', sql`${t.kind} in (${literals(STOCK_MOVEMENT_KINDS)})`),
     check('stock_movements_quantity_check', sql`${t.quantity} <> 0`),
-    // Exactly the sales carry their bill, and a sale only takes stock out.
+    // Exactly the sales and their cancellations carry their bill; a sale only takes stock out,
+    // and a cancelled one only brings it back.
     check(
       'stock_movements_bill_check',
-      sql`(${t.kind} = 'sale') = (${t.billId} is not null) and (${t.kind} <> 'sale' or ${t.quantity} < 0)`,
+      sql`(${t.kind} in ('sale', 'sale_cancelled')) = (${t.billId} is not null)
+        and (${t.kind} <> 'sale' or ${t.quantity} < 0)
+        and (${t.kind} <> 'sale_cancelled' or ${t.quantity} > 0)`,
+    ),
+    // Goods returned carry their credit note, which knows the bill; they only come back.
+    check(
+      'stock_movements_credit_note_check',
+      sql`(${t.kind} = 'sale_return') = (${t.creditNoteId} is not null)
+        and (${t.kind} <> 'sale_return' or ${t.quantity} > 0)`,
     ),
     check('stock_movements_unit_cost_check', sql`${t.unitCost} >= 0`),
     // Only adjustments carry a reason, and every adjustment has one (Module 01 #11).
@@ -1610,8 +1868,10 @@ export const udhaarEntries = pgTable(
     amountPaise: money('amount_paise').notNull(),
     /** The customer's balance once this entry counts, so the ledger page needs no window function. */
     balanceAfterPaise: money('balance_after_paise').notNull(),
-    /** For a `bill` and an `advance_used`. */
+    /** For a `bill`, an `advance_used`, a `bill_cancelled` and a `credit_note`. */
     billId: uuid('bill_id'),
+    /** For a `credit_note`. */
+    creditNoteId: uuid('credit_note_id'),
     /** For a `payment`: how the money came; a cheque carries its number. */
     mode: text('mode'),
     reference: text('reference'),
@@ -1647,6 +1907,12 @@ export const udhaarEntries = pgTable(
       columns: [t.businessId, t.billId],
       foreignColumns: [bills.businessId, bills.id],
     }),
+    // With the bill in the key, so the entry's bill is always its credit note's own.
+    foreignKey({
+      name: 'udhaar_entries_credit_note_fk',
+      columns: [t.businessId, t.creditNoteId, t.billId],
+      foreignColumns: [creditNotes.businessId, creditNotes.id, creditNotes.billId],
+    }),
     foreignKey({
       name: 'udhaar_entries_reverses_fk',
       columns: [t.businessId, t.reversesEntryId],
@@ -1660,7 +1926,8 @@ export const udhaarEntries = pgTable(
     // A customer's ledger, newest first, and the audit's sum.
     index('udhaar_entries_customer_idx').on(t.businessId, t.customerId, t.id),
     // A payment is reversed once; a customer has one opening balance; a bill makes at most one
-    // `bill` entry and one `advance_used` entry, so a retried save can't count twice.
+    // `bill`, one `advance_used` and one `bill_cancelled` entry, so a retry can't count twice. A
+    // bill can have several credit notes, so those are held to one entry each instead.
     uniqueIndex('udhaar_entries_reverses_unique')
       .on(t.businessId, t.reversesEntryId)
       .where(sql`${t.reversesEntryId} is not null`),
@@ -1669,17 +1936,24 @@ export const udhaarEntries = pgTable(
       .where(sql`${t.kind} = 'opening'`),
     uniqueIndex('udhaar_entries_bill_unique')
       .on(t.businessId, t.billId, t.kind)
-      .where(sql`${t.billId} is not null`),
+      .where(sql`${t.billId} is not null and ${t.kind} <> 'credit_note'`),
+    uniqueIndex('udhaar_entries_credit_note_unique')
+      .on(t.businessId, t.creditNoteId)
+      .where(sql`${t.creditNoteId} is not null`),
     check('udhaar_entries_kind_check', sql`${t.kind} in (${literals(UDHAAR_ENTRY_KINDS)})`),
     check(
       'udhaar_entries_amount_check',
       sql`(${t.kind} in ('bill', 'advance_used', 'payment_reversal') and ${t.amountPaise} > 0)
-        or (${t.kind} = 'payment' and ${t.amountPaise} < 0)
+        or (${t.kind} in ('payment', 'bill_cancelled', 'credit_note') and ${t.amountPaise} < 0)
         or (${t.kind} = 'opening' and ${t.amountPaise} <> 0)`,
     ),
     check(
       'udhaar_entries_bill_check',
-      sql`(${t.kind} in ('bill', 'advance_used')) = (${t.billId} is not null)`,
+      sql`(${t.kind} in ('bill', 'advance_used', 'bill_cancelled', 'credit_note')) = (${t.billId} is not null)`,
+    ),
+    check(
+      'udhaar_entries_credit_note_check',
+      sql`(${t.kind} = 'credit_note') = (${t.creditNoteId} is not null)`,
     ),
     check(
       'udhaar_entries_reverses_check',

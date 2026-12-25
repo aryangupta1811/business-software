@@ -44,9 +44,9 @@ Update this as the project grows.
 | Largest exact amount in JavaScript | ≈ ₹90 lakh crore in paise (2^53) | ADR 0008 |
 | Business types in v1 | 5 | Module 00 |
 | Modules | 10 (00–09) | `docs/requirements/` |
-| ADRs | 50 (16 at kickoff) | `docs/decisions/` |
+| ADRs | 51 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 3,024 on `main` (2026-12-24, after #104): 1,225 shared, 127 print, 710 web, 371 db, 591 api | `pnpm test` |
+| Automated tests | 3,407 (2026-12-25, with returns): 1,259 shared, 173 print, 858 web, 436 db, 681 api | `pnpm test` |
 | Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
@@ -2011,7 +2011,6 @@ Entry format:
 - **Say it in an interview:** "My job queue needs table-creation and delete rights, so it logs in as its own role that owns only a `pgboss` schema, and my tests prove it can't read business tables and the app's role can't touch the queue. Adding the schema broke my nightly backup restore, because the dump named a role the empty restore server didn't have. The drill tests caught it before deploy, and the queue's scratch data is excluded since the outbox table keeps the permanent record."
 - **Follow-ups to expect:** why not one role with more rights? (the role that touches business data would also get CREATE, and owners skip row-level security) What if a job is lost? (delivery is at least once; the outbox table is the permanent record and can be replayed) Why a bounded retry at startup? (a server may boot before its database, but a worker with no queue should fail loudly, not sit idle)
 
-
 ### 2026-11-22 — Staff permissions: store the changes from the defaults, not the list `#database` `#architecture` `#security` `#decision` → ADR 0044
 - **What happened:** P1.5 lets the owner choose what each cashier may do. The obvious design stores each person's full permission list. But every later module adds permissions, and some are on for staff by default (recording an udhaar payment). A login made before that module would miss the permission, and a migration can't fix it: the migration role sees no `users` rows under forced row-level security. So each login stores only two arrays, `permissions_added` and `permissions_removed`, and the effective set is `((defaults ∪ added) − removed)`, minus any switch whose parent is off, plus `session.own`. The defaults live in code (`STAFF_SWITCHES`). The database does not check the names, because the list would need a migration with every module; Zod checks them on the way in and the reader ignores any name it doesn't know or that is owner-only, so bad data can never grant anything.
 - **Why / what I learned:** where a default lives decides who it applies to. A default in code applies to everyone who never made a choice, including people created before the feature existed; a stored full list freezes the past. I also learned to write the "can't grant by accident" rule as a test (a stored `staff.manage` is ignored) rather than rely on the writer being careful.
@@ -2101,7 +2100,6 @@ Entry format:
 - **Why / what I learned:** JavaScript dates have millisecond precision and PostgreSQL timestamps have microseconds. `now()` is the transaction start, say 01.088400; a `new Date()` taken a few microseconds later is truncated to 01.088, which is *earlier*. Two clocks with different precision can disagree about order inside one millisecond. The app avoids it by stamping both columns with the database's `now()`. The test now raises the alert a minute earlier (#67).
 - **Say it in an interview:** "A flaky test turned out to be a precision race: the test's clock had milliseconds and the database's microseconds, so a 'later' timestamp could sort earlier. In production every timestamp in a row comes from one clock, the database's, and in tests I never mix the two for values a constraint compares."
 - **Follow-ups to expect:** why didn't it fail locally? (it needs the insert to land in the same millisecond as the transaction start, which is rare and depends on machine speed).
-
 
 ### 2026-11-22 — A password that must come back for a second request, without living in React state `#frontend` `#security` `#gotcha`
 - **What happened:** the owner's first login on a new computer in a business with two shops answers `409 choose_branch` and the browser must ask "which shop is this computer in?" and then send the same login again with the choice. Keeping the password for that second request would normally mean storing it in React state. Instead the login form stays mounted and its email and password boxes keep their text; the branch list appears inside the same form, and the second submit reads the boxes again. Two smaller things the same day: a route's `staticData` (`branchPicker: true`) decides which pages show the branch picker, so the picker never appears on a page that ignores it; and a context plus its hook had to live in a separate file from the provider component, or the `react-refresh/only-export-components` lint rule fails.
@@ -2504,3 +2502,75 @@ Entry format:
 - **Why / what I learned:** a PR is a unit of review and of undoing. Splitting by layer (database, then API, then screens) gives PRs that do nothing useful alone; splitting by working slice gives PRs I can ship or revert. Risky changes stay separate because reverting one shouldn't take a feature with it. I left the old history alone: rewriting it breaks links and clones, and gains nothing.
 - **Say it in an interview:** "I counted my pull requests, found a third were only docs, and changed the rule to one per feature, except for risky changes, which stay small so they can be reverted alone."
 - **Follow-ups to expect:** aren't small PRs better? (small and complete is best; small and useless alone isn't); when would you split a feature? (when a reviewer can't hold it in their head, and then into slices that each work).
+
+### 2026-12-25 — The search box that looked ready but lost every key `#frontend` `#bug` `#debugging`
+- **What happened:** after the payment, discount or owner's-OK box closed, the billing search box had its focus ring, but typing or scanning the next item did nothing. When Chrome closes a `<dialog>`, it gives the focus back to the page's field but leaves the text caret inside the dialog. Our dialog then removes its fields, so the caret points at nothing: the keys reach the search box and no text goes in. Every dialog now shares one hook (`useModal`) that leaves the focused text field and enters it again once the dialog has closed, which puts the caret back. In the same PR the Staff and Items tables fit a 1024 px screen, and very long names scroll inside the card instead of cutting off the buttons.
+- **Why / what I learned:** focus and the caret are two different things, and `focus()` on a field that already has the focus does nothing. My first idea (close the dialog before removing its fields) sounded right and failed in a small test page, so I tested each idea there before touching the app. The way a test types matters too: DevTools has two ways to send text, and the one that inserts it directly worked even with the bug, so it would have hidden it. The test DOM (jsdom) has no real caret, so the unit test checks the leave-and-enter-again step and real browsers check the typing.
+- **Say it in an interview:** "Cashiers would have lost the first scan after each payment. I reduced it to a ten-line page, compared the fixes there using real key events, and found that Chrome restores focus without the caret. One shared hook fixed every dialog, and I ran the same script on the old and new code in Chrome and Edge."
+- **Follow-ups to expect:** why not call `focus()` again in each screen? (it does nothing on a field that already has the focus, and the next dialog would forget it); how do you test what jsdom can't show? (check the step in a unit test, and the result in a real browser driven over the DevTools protocol).
+
+### 2026-12-25 — Cancelling a bill without touching the bill `#architecture` `#database` `#money`
+- **What happened:** a cancelled bill is a new row in `bill_cancellations`; the bill never changes (ADR 0051). One transaction writes that row, brings the stock back at the cost it left at, takes the bill's udhaar and advance off the customer's account, and logs it. In the real app I cancelled a cash bill, a split cash, UPI and udhaar bill, and an advance bill: stock, balances, sales and profit came back to exactly what they were.
+- **Why / what I learned:** the app's database user may not update `bills`, and PostgreSQL asks for that right even to lock a row with `SELECT … FOR UPDATE`. So both cancels take an advisory lock on the bill's id, and look for an earlier cancellation only after they hold it. A unique key on the bill stands behind that.
+- **Say it in an interview:** "A saved bill is a legal document, so undoing it is a new record, not an edit. Two people can press Cancel together: an advisory lock makes them queue, and a unique constraint is the backstop."
+- **Follow-ups to expect:** why check after the lock? (before it, you can't see what the other transaction is about to commit); what protects an advisory lock? (only convention, so every correction calls the same function).
+
+### 2026-12-25 — A cancelled bill is not a payment `#money` `#mistake`
+- **What happened:** udhaar payments clear the oldest bill first. If a cancellation were just a negative entry, it would act like a payment: a customer with an old unpaid ₹600 bill and a new, cancelled ₹600 bill would be shown owing the new one, and the old one's overdue date would vanish. The rule now leaves out every entry of a cancelled bill.
+- **Why / what I learned:** a balance can be right while the story behind it is wrong. Test what the ledger says is owed, not only the total.
+- **Say it in an interview:** "The sum was correct either way. The bug would have been in which bill counted as overdue, so I tested that."
+- **Follow-ups to expect:** why compute it instead of storing it? (ADR 0050: a stored allocation can drift from the ledger).
+
+### 2026-12-25 — A barcode scanner is a keyboard that presses Enter `#frontend` `#gotcha`
+- **What happened:** the cancel box asks for a reason. In a normal form, Enter submits, so one stray scan would have cancelled a bill for good. Enter in that field now does nothing; only the red button does it. Each opening of the box has one request key, so pressing again after a lost connection gets the first answer instead of a second cancellation.
+- **Why / what I learned:** know the devices on the counter, not only the browser. And no reply doesn't mean nothing happened.
+- **Say it in an interview:** "For an action you can't undo, I removed the convenient shortcut on purpose, because the scanner would have used it."
+- **Follow-ups to expect:** is it still usable without a mouse? (yes: Tab to the button, then Enter).
+
+### 2026-12-25 — The generated migration silently missed two rules `#database` `#gotcha`
+- **What happened:** the migration generator reads our shared package from its built output, not its source. The build was old, so the new stock and udhaar kinds were missing from the generated database checks. Building first fixed it.
+- **Why / what I learned:** generated SQL is a draft. Build what it reads, then read what it wrote.
+- **Say it in an interview:** "I review generated migrations line by line, and this time that is how a missing constraint was found."
+- **Follow-ups to expect:** what would have caught it otherwise? (the first cancellation in the tests: the old check refuses the new kind).
+
+### 2026-12-25 — The backup test that failed only on a busy computer `#testing` `#devops`
+- **What happened:** the restore drill failed in full test runs and passed alone. The error was the 30-second limit, not a wrong count: the test starts a second PostgreSQL, which is slow when other test suites are running. That file now allows 180 seconds.
+- **Why / what I learned:** read the error before calling a test flaky, above all one that guards your data. A time limit should catch a hang, not measure how busy the computer is.
+- **Say it in an interview:** "I raised a timeout only after checking that no assertion had failed."
+- **Follow-ups to expect:** how do you tell slow from broken? (run it alone, and read which line gave up).
+
+### 2026-12-25 — Returns: the parts must add up to the bill, to the paisa `#money` `#gst` `#testing`
+- **What happened:** a bill can come back in parts, each on its own credit note. If each part were rounded alone, three returns of one ₹100 item bought as a set of three could refund ₹99 or ₹101. Instead each credit note gives back "what should have been returned by now, minus what already was". In the real app, a cash bill, a split bill and an advance bill were returned in parts, and value, each tax and total matched the bill exactly.
+- **Why / what I learned:** round the running total and take the difference; the last part then absorbs whatever is left. A random test with thousands of bills proved it, and breaking the code on purpose proved the test.
+- **Say it in an interview:** "I never round the pieces independently. I round the cumulative amount and subtract, so any number of partial returns ends at exactly the original bill."
+- **Follow-ups to expect:** why not refund the item's price? (a discount on the whole bill is shared over its lines, so the customer paid less than that).
+
+### 2026-12-25 — A return counts on its own day `#product` `#money`
+- **What happened:** goods sold on Monday and returned on Wednesday make Wednesday's sales and profit smaller; Monday's report never changes. The cost comes off too, at the cost the goods left at, so a full return cancels the profit exactly. A day with only returns shows a minus figure.
+- **Why / what I learned:** a report someone has already read shouldn't change behind them. A cancellation is the opposite: it is only allowed the same day, so it can remove the bill completely.
+- **Say it in an interview:** "Cancelling erases a mistake on the same day. A return is a new event, so it lands on the day it happened."
+- **Follow-ups to expect:** what about GST? (a credit note reduces the tax in the month it is issued, up to 30 November after the financial year).
+
+### 2026-12-25 — One index allowed one entry per bill, and returns needed several `#database` `#gotcha`
+- **What happened:** the udhaar ledger had a unique index of one entry of each kind per bill, so a bill's second credit note would have failed. We left only credit notes out of it and gave them their own unique index, plus a three-column foreign key so an entry can't name another bill's credit note.
+- **Why / what I learned:** when a rule blocks a new feature, narrow it for the new case and replace it with an equal one; don't drop it.
+- **Say it in an interview:** "The constraint was right for the old kinds, so I kept it for them and wrote the matching rule for the new kind."
+- **Follow-ups to expect:** is replacing an index safe during a deploy? (one transaction, the table is locked for a moment, and no running code names the index).
+
+### 2026-12-25 — No answer is not a no `#frontend` `#security` `#money`
+- **What happened:** if the connection drops while a return is being saved, it may or may not be saved. The box then freezes, and the only thing it can send is the very same request with the same key. If the quantities could be changed first, one lost answer could become two refunds.
+- **Why / what I learned:** a request key only protects a request that is really the same. The screen has to help the server here.
+- **Say it in an interview:** "Idempotency is a contract between both sides: the server remembers the key, and the client must not change the request behind it."
+- **Follow-ups to expect:** what does the server do with the same key and a different body? (refuses it, so nothing is refunded).
+
+### 2026-12-25 — Recognise a retry before asking if it is still allowed `#backend` `#money` `#gotcha`
+- **What happened:** a full return makes the bill "all returned". If the server checked that first, the retry of the very request that succeeded would be refused, and the cashier would think the return had failed. So the request key is looked up right after the lock, before every other rule.
+- **Why / what I learned:** the order of checks is part of idempotency. A retry asks "what happened?", not "may I do this?".
+- **Say it in an interview:** "The first thing the server does after taking the lock is look for the key. A test sends the same full return twice, and once more after the deadline, and nothing is written again."
+- **Follow-ups to expect:** why after the lock? (two copies arriving together: the second waits, then finds the first one's result).
+
+### 2026-12-25 — Tests that pass the first time prove little `#testing`
+- **What happened:** 58 returns tests passed on the first run. So the code was broken on purpose in eight ways (no bill lock, wrong cost, no account lock and so on), and each break made at least one test fail. Also, all screen tests passed while the Save button was cut off at 1024 × 768, because the test browser has no layout; a real screenshot showed it.
+- **Why / what I learned:** a test is only worth something once it has failed for the right reason, and layout needs a real browser.
+- **Say it in an interview:** "I use mutation checks on money code: break it on purpose and see that a test notices."
+- **Follow-ups to expect:** why not do this everywhere? (it costs time, so I keep it for money, stock and locking).

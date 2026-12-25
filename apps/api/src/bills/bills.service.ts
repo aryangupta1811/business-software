@@ -51,7 +51,6 @@ import {
   documentFor,
   effectiveDiscountLimit,
   financialYear,
-  invoiceLabel,
   invoiceNumber,
   needsBuyerDetails,
   paymentIssues,
@@ -74,6 +73,7 @@ import { CLOCK, type Clock } from '../auth/clock.js';
 import { DATABASE } from '../database.module.js';
 import { inBusiness } from '../items/conflicts.js';
 import type { Caller } from '../http/session.js';
+import { labelNow } from './invoice-labels.js';
 
 /** A retry must be the same request to get the saved bill back (ADR 0007 rule 7). */
 function hashOf(draft: BillDraft): string {
@@ -335,15 +335,7 @@ export class BillsService {
     // wait on the counter row until this transaction ends (ADR 0007 rule 5).
     const date = businessDate(now);
     const year = financialYear(date);
-    const [active] = await tx
-      .select({ count: sql<number>`count(*)::int` })
-      .from(branches)
-      .where(isNull(branches.archivedAt));
-    const label = invoiceLabel({
-      prefix: business.invoicePrefix,
-      branchCode: branch.code,
-      branchCount: active?.count ?? 1,
-    });
+    const label = await labelNow(tx, { prefix: business.invoicePrefix, branchCode: branch.code });
     const sequence = await takeInvoiceSequence(tx, {
       branchId: caller.branchId,
       financialYear: year,
@@ -773,11 +765,18 @@ export class BillsService {
       .select({ amountPaise: billPayments.amountPaise, tenderedPaise: billPayments.tenderedPaise })
       .from(billPayments)
       .where(eq(billPayments.billId, billId));
-    // Under `warn` a sale can end below zero; under `block` it never does.
+    // Under `warn` a sale can end below zero; under `block` it never does. Only the sale counts: a
+    // cancellation's movements carry the bill too, and would change the answer a retry gets.
     const below = await tx
       .select({ itemId: stockMovements.itemId, balanceAfter: stockMovements.balanceAfter })
       .from(stockMovements)
-      .where(and(eq(stockMovements.billId, billId), sql`${stockMovements.balanceAfter} < 0`))
+      .where(
+        and(
+          eq(stockMovements.billId, billId),
+          eq(stockMovements.kind, 'sale'),
+          sql`${stockMovements.balanceAfter} < 0`,
+        ),
+      )
       .orderBy(asc(stockMovements.id));
     // Udhaar this bill put past the customer's credit limit, for the owner's warning (`03` #9).
     const [credit] = await tx

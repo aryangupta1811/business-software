@@ -1,15 +1,18 @@
 // Reading saved bills (P1.15; `02` #32, #33): the Bills page's list, one bill for printing, and
 // the entry-log row a reprint leaves. A bill is append-only (ADR 0047), so nothing here writes
-// one. Staff see only the branch they are logged in at; the owner sees every branch's.
+// one. Staff see only the branch they are logged in at; the owner sees every branch's. A cancelled
+// bill stays in both, marked (ADR 0051).
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   and,
   asc,
+  billCancellations,
   billLines,
   billPayments,
   bills,
   branches,
   businesses,
+  creditNotes,
   customers,
   desc,
   eq,
@@ -21,15 +24,21 @@ import {
   type SQL,
   type Transaction,
 } from '@business-software/db';
-import type {
-  BillBuyerView,
-  BillDetailView,
-  BillLanguage,
-  BillListPage,
-  BillListQuery,
-  BillSellerView,
-  PaymentMode,
-  ReprintView,
+import {
+  businessDate,
+  cancelBlock,
+  MONEY_PAYMENT_MODES,
+  type BillBuyerView,
+  type BillCancellationView,
+  type BillDetailView,
+  type BillLanguage,
+  type BillListPage,
+  type BillListItem,
+  type BillListQuery,
+  type BillSellerView,
+  type CreditNoteSummary,
+  type PaymentMode,
+  type ReprintView,
 } from '@business-software/shared';
 import { CLOCK, type Clock } from '../auth/clock.js';
 import { branchScope } from '../branches/scope.js';
@@ -82,6 +91,15 @@ export class BillsReadService {
             PaymentMode[]
           >`coalesce((select array_agg(distinct p.mode order by p.mode)
             from bill_payments p where p.bill_id = ${bills.id}), '{}')`,
+          cancelled: sql<boolean>`exists (select 1 from bill_cancellations c
+            where c.bill_id = ${bills.id})`,
+          returned: sql<BillListItem['returned']>`case
+            when not exists (select 1 from credit_notes n where n.bill_id = ${bills.id}) then 'none'
+            when exists (select 1 from bill_lines l
+              where l.bill_id = ${bills.id} and l.quantity_thousandths >
+                (select coalesce(sum(r.quantity_thousandths), 0) from credit_note_lines r
+                  where r.bill_line_id = l.id)) then 'part'
+            else 'all' end`,
         })
         .from(bills)
         .innerJoin(
@@ -148,12 +166,7 @@ export class BillsReadService {
         customers,
         and(eq(customers.businessId, bills.businessId), eq(customers.id, bills.customerId)),
       )
-      .where(
-        and(
-          eq(bills.id, id),
-          caller.role === 'owner' ? undefined : eq(bills.branchId, caller.branchId),
-        ),
-      );
+      .where(and(eq(bills.id, id), billsVisibleTo(caller)));
     if (row === undefined) throw new NotFoundException({ code: 'not_found' });
     const { bill } = row;
     const lines = await tx
@@ -166,6 +179,8 @@ export class BillsReadService {
       .from(billPayments)
       .where(eq(billPayments.billId, id))
       .orderBy(asc(billPayments.id));
+    const cancellation = await cancellationOf(tx, id, payments);
+    const returns = await creditNotesOf(tx, id);
     return {
       id: bill.id,
       number: bill.number,
@@ -219,10 +234,70 @@ export class BillsReadService {
       roundOffPaise: bill.roundOffPaise,
       grandTotalPaise: bill.grandTotalPaise,
       changePaise: changeOf(payments),
+      cancellation,
+      cancelBlock: cancelBlock({
+        cancelled: cancellation !== null,
+        hasCreditNotes: returns.length > 0,
+        billDate: bill.businessDate,
+        today: businessDate(this.clock.now()),
+        sameBranch: bill.branchId === caller.branchId,
+      }),
+      creditNotes: returns,
       language: row.language as BillLanguage,
       footerNote: row.footerNote,
     };
   }
+}
+
+/** The bills a caller may open: the owner every branch's, staff those of the branch they are at. */
+export function billsVisibleTo(caller: Caller): SQL | undefined {
+  return caller.role === 'owner' ? undefined : eq(bills.branchId, caller.branchId);
+}
+
+/** What cancelling the bill did, or null if nobody did. `payments` are the bill's own. */
+export async function cancellationOf(
+  tx: Transaction,
+  billId: string,
+  payments: readonly { mode: string; amountPaise: number }[],
+): Promise<BillCancellationView | null> {
+  const [row] = await tx
+    .select({
+      businessDate: billCancellations.businessDate,
+      createdAt: billCancellations.createdAt,
+      cancelledBy: sql<string | null>`coalesce(${users.name}, ${users.username})`,
+      reason: billCancellations.reason,
+    })
+    .from(billCancellations)
+    .innerJoin(users, eq(users.id, billCancellations.createdBy))
+    .where(eq(billCancellations.billId, billId));
+  if (row === undefined) return null;
+  // What each payment settled, not the cash handed over: the change was given back at the sale.
+  const paidIn = (mode: PaymentMode) =>
+    payments.reduce((sum, payment) => sum + (payment.mode === mode ? payment.amountPaise : 0), 0);
+  const { createdAt, ...cancellation } = row;
+  return {
+    ...cancellation,
+    cancelledAt: createdAt.toISOString(),
+    handBack: MONEY_PAYMENT_MODES.map((mode) => ({ mode, amountPaise: paidIn(mode) })).filter(
+      ({ amountPaise }) => amountPaise > 0,
+    ),
+    udhaarPaise: paidIn('udhaar'),
+    advancePaise: paidIn('advance'),
+  };
+}
+
+/** The bill's credit notes, oldest first. */
+export function creditNotesOf(tx: Transaction, billId: string): Promise<CreditNoteSummary[]> {
+  return tx
+    .select({
+      id: creditNotes.id,
+      number: creditNotes.number,
+      businessDate: creditNotes.businessDate,
+      refundPaise: creditNotes.refundPaise,
+    })
+    .from(creditNotes)
+    .where(eq(creditNotes.billId, billId))
+    .orderBy(asc(creditNotes.id));
 }
 
 /** The cash handed over beyond what it paid: the change the counter showed at saving. */

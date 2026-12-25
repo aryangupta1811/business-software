@@ -165,6 +165,8 @@ test('lists items with prices, and the cost column only for someone allowed to s
   expect(within(row).getByText('₹52.00')).toBeInTheDocument();
   expect(within(row).getByText('5%')).toBeInTheDocument();
   expect(within(table).getByRole('columnheader', { name: 'Cost' })).toBeInTheDocument();
+  // Too wide for the card (long names)? Then it scrolls: Cost and GST are never cut off.
+  expect(table.parentElement).toHaveClass('overflow-x-auto');
   expect(within(row).getByText('₹45.00')).toBeInTheDocument();
   expect(
     within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: /^Items/ }),

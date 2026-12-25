@@ -39,8 +39,10 @@ export interface MoveUdhaarInput {
   amountPaise: number;
   /** The day an entry above 0 falls due from; the business date unless an opening says so. */
   dueFrom?: string;
-  /** For `bill` and `advance_used`. */
+  /** For `bill`, `advance_used`, `bill_cancelled` and `credit_note`. */
   billId?: string;
+  /** For `credit_note`: one of that bill's. */
+  creditNoteId?: string;
   /** For `payment`. */
   mode?: 'cash' | 'upi' | 'card' | 'cheque';
   reference?: string | null;
@@ -68,6 +70,10 @@ function isValid(input: MoveUdhaarInput): boolean {
     case 'bill':
     case 'advance_used':
       return amount > 0 && input.billId !== undefined;
+    case 'bill_cancelled':
+      return amount < 0 && input.billId !== undefined;
+    case 'credit_note':
+      return amount < 0 && input.billId !== undefined && input.creditNoteId !== undefined;
     case 'payment':
       return (
         amount < 0 &&
@@ -150,6 +156,7 @@ export async function moveUdhaar(tx: Transaction, input: MoveUdhaarInput): Promi
       amountPaise: input.amountPaise,
       balanceAfterPaise: after,
       billId: input.billId ?? null,
+      creditNoteId: input.creditNoteId ?? null,
       mode: kind === 'payment' ? (input.mode ?? null) : null,
       reference: kind === 'payment' ? (input.reference ?? null) : null,
       reversesEntryId: input.reversesEntryId ?? null,

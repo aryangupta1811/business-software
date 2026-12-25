@@ -10,6 +10,9 @@ import {
   billPayments,
   bills,
   branches,
+  creditNoteLines,
+  creditNoteRefunds,
+  creditNotes,
   customers,
   desc,
   eq,
@@ -38,6 +41,7 @@ import {
   unpaidEntries,
   type AttendanceStatus,
   type AttendanceWidget,
+  type BillDocument,
   type BuiltInUnit,
   type DashboardLayout,
   type DashboardQuery,
@@ -72,7 +76,7 @@ const LOW_STOCK_ROWS = 8;
 interface Span {
   from: string;
   to: string;
-  /** Bills made after this instant don't count (only yesterday's side of "today"). */
+  /** Bills and credit notes made after this instant don't count (only yesterday's side of "today"). */
   until?: Date;
 }
 
@@ -113,7 +117,7 @@ export class DashboardService {
     });
   }
 
-  /** What bills were paid with, and udhaar money taken, apart (08 #5). */
+  /** What bills were paid with, udhaar money taken and refunds given, all apart (08 #5). */
   payments(caller: Caller, query: DashboardQuery): Promise<PaymentsWidget> {
     const { range, now, branch } = this.read(caller, query);
     const [current] = spans(range, now);
@@ -142,7 +146,17 @@ export class DashboardService {
         )
         .groupBy(sql`coalesce(${udhaarEntries.mode}, 'cash')`)
         .orderBy(asc(sql`coalesce(${udhaarEntries.mode}, 'cash')`));
-      return { range: rangeView(range), sales, collections };
+      const refunds = await tx
+        .select({
+          mode: creditNoteRefunds.mode,
+          amountPaise: num(sql`sum(${creditNoteRefunds.amountPaise})`),
+        })
+        .from(creditNoteRefunds)
+        .innerJoin(creditNotes, eq(creditNotes.id, creditNoteRefunds.creditNoteId))
+        .where(creditNotesWhere(current, branch))
+        .groupBy(creditNoteRefunds.mode)
+        .orderBy(asc(creditNoteRefunds.mode));
+      return { range: rangeView(range), sales, collections, refunds };
     });
   }
 
@@ -176,6 +190,7 @@ export class DashboardService {
                 amountPaise: udhaarEntries.amountPaise,
                 dueDate: udhaarEntries.dueDate,
                 reversesEntryId: udhaarEntries.reversesEntryId,
+                billId: udhaarEntries.billId,
               })
               .from(udhaarEntries)
               .where(
@@ -325,13 +340,38 @@ export class DashboardService {
     });
   }
 
-  /** The best sellers of the range, ranked by money (GST included) and by quantity. */
+  /**
+   * The best sellers of the range, ranked by money (GST included) and by quantity, less what came
+   * back in it. An item that only came back, or came back whole, isn't one.
+   */
   topItems(caller: Caller, query: DashboardQuery): Promise<TopItemsWidget> {
     const { range, now, branch } = this.read(caller, query);
     const [current] = spans(range, now);
     return inBusiness(this.database, caller, async (tx) => {
-      const salesPaise = num(sql`sum(${billLines.totalPaise})`);
-      const quantity = num(sql`coalesce(sum(${billLines.stockQuantity}), 0)`);
+      const moved = tx
+        .select({
+          itemId: billLines.itemId,
+          totalPaise: sql`${billLines.totalPaise}`.as('total_paise'),
+          stockQuantity: sql`${billLines.stockQuantity}`.as('stock_quantity'),
+        })
+        .from(billLines)
+        .innerJoin(bills, eq(bills.id, billLines.billId))
+        .where(billsWhere(current, branch))
+        .unionAll(
+          tx
+            .select({
+              itemId: billLines.itemId,
+              totalPaise: sql`-${creditNoteLines.totalPaise}`.as('total_paise'),
+              stockQuantity: sql`-${creditNoteLines.stockQuantity}`.as('stock_quantity'),
+            })
+            .from(creditNoteLines)
+            .innerJoin(creditNotes, eq(creditNotes.id, creditNoteLines.creditNoteId))
+            .innerJoin(billLines, eq(billLines.id, creditNoteLines.billLineId))
+            .where(creditNotesWhere(current, branch)),
+        )
+        .as('moved');
+      const salesPaise = num(sql`sum(${moved.totalPaise})`);
+      const quantity = num(sql`coalesce(sum(${moved.stockQuantity}), 0)`);
       // A service has no stock quantity, so it can be a best seller by money but not by quantity.
       const ranked = (by: 'money' | 'quantity') =>
         tx
@@ -343,12 +383,10 @@ export class DashboardService {
             salesPaise,
             quantity,
           })
-          .from(billLines)
-          .innerJoin(bills, eq(bills.id, billLines.billId))
-          .innerJoin(items, eq(items.id, billLines.itemId))
-          .where(billsWhere(current, branch))
+          .from(moved)
+          .innerJoin(items, eq(items.id, moved.itemId))
           .groupBy(items.id, items.name, items.hindiName, items.stockUnit)
-          .having(by === 'money' ? sql`true` : sql`sum(${billLines.stockQuantity}) > 0`)
+          .having(sql`${by === 'money' ? salesPaise : quantity} > 0`)
           .orderBy(
             by === 'money' ? desc(salesPaise) : desc(quantity),
             asc(items.name),
@@ -394,6 +432,7 @@ export class DashboardService {
     };
   }
 
+  /** What the bills came to, less the credit notes made on these days; the count is the bills'. */
   private async salesIn(tx: Transaction, span: Span, branch: string) {
     const [row] = await tx
       .select({
@@ -403,13 +442,23 @@ export class DashboardService {
       })
       .from(bills)
       .where(billsWhere(span, branch));
-    return row ?? { bills: 0, inclusive: 0, exclusive: 0 };
+    const [returned] = await tx
+      .select({
+        inclusive: num(sql`coalesce(sum(${creditNotes.refundPaise}), 0)`),
+        exclusive: num(sql`coalesce(sum(${creditNotes.taxablePaise}), 0)`),
+      })
+      .from(creditNotes)
+      .where(creditNotesWhere(span, branch));
+    return {
+      bills: row?.bills ?? 0,
+      inclusive: (row?.inclusive ?? 0) - (returned?.inclusive ?? 0),
+      exclusive: (row?.exclusive ?? 0) - (returned?.exclusive ?? 0),
+    };
   }
 
   private async profitIn(tx: Transaction, span: Span, branch: string): Promise<Profit> {
-    const rows = await tx
+    const sold = await tx
       .select({
-        // The bill's own GST scheme is what its document says (`00` #6), not `tax`, which is the kind of tax.
         document: bills.document,
         taxablePaise: billLines.taxablePaise,
         totalPaise: billLines.totalPaise,
@@ -419,18 +468,33 @@ export class DashboardService {
       .from(billLines)
       .innerJoin(bills, eq(bills.id, billLines.billId))
       .where(billsWhere(span, branch));
+    // What came back is a sale the other way: at the bill line's own cost, so it undoes the profit.
+    const returned = await tx
+      .select({
+        document: bills.document,
+        taxablePaise: num(sql`-${creditNoteLines.taxablePaise}`),
+        totalPaise: num(sql`-${creditNoteLines.totalPaise}`),
+        stockQuantity: sql<number | null>`-${creditNoteLines.stockQuantity}`.mapWith(Number),
+        unitCost: billLines.unitCost,
+      })
+      .from(creditNoteLines)
+      .innerJoin(creditNotes, eq(creditNotes.id, creditNoteLines.creditNoteId))
+      .innerJoin(bills, eq(bills.id, creditNotes.billId))
+      .innerJoin(billLines, eq(billLines.id, creditNoteLines.billLineId))
+      .where(creditNotesWhere(span, branch));
     return grossProfit(
-      rows.map(({ document, ...line }): ProfitLine => ({
+      [...sold, ...returned].map(({ document, ...line }): ProfitLine => ({
         ...line,
-        scheme:
-          document === 'tax_invoice'
-            ? 'regular'
-            : document === 'bill_of_supply'
-              ? 'composition'
-              : 'unregistered',
+        scheme: schemeOf(document as BillDocument),
       })),
     );
   }
+}
+
+/** The bill's own GST scheme is what its document says (`00` #6), not `tax`, the kind of tax. */
+function schemeOf(document: BillDocument): ProfitLine['scheme'] {
+  if (document === 'tax_invoice') return 'regular';
+  return document === 'bill_of_supply' ? 'composition' : 'unregistered';
 }
 
 function pair<T>(current: T, previous: T): Period<T> {
@@ -453,13 +517,31 @@ function spans(range: ResolvedRange, now: Date): [Span, Span] {
   ];
 }
 
-/** Bills in a span, at one branch or all. */
+/**
+ * Bills in a span, at one branch or all. A cancelled one counts nowhere (08 #6, ADR 0051), not
+ * even up to a time of day before it was cancelled: it is cancelled on its own day (`02` #35), so
+ * yesterday's side of "today" shows what yesterday came to.
+ */
 function billsWhere(span: Span, branch: string): SQL | undefined {
   return and(
     gte(bills.businessDate, span.from),
     lte(bills.businessDate, span.to),
     span.until === undefined ? undefined : lte(bills.createdAt, span.until),
     branch === 'all' ? undefined : eq(bills.branchId, branch),
+    sql`not exists (select 1 from bill_cancellations c where c.bill_id = ${bills.id})`,
+  );
+}
+
+/**
+ * Credit notes in a span, at one branch or all: each counts on its own day, not its bill's
+ * (08 #6). A cancelled bill never has one, so nothing is taken off twice.
+ */
+function creditNotesWhere(span: Span, branch: string): SQL | undefined {
+  return and(
+    gte(creditNotes.businessDate, span.from),
+    lte(creditNotes.businessDate, span.to),
+    span.until === undefined ? undefined : lte(creditNotes.createdAt, span.until),
+    branch === 'all' ? undefined : eq(creditNotes.branchId, branch),
   );
 }
 

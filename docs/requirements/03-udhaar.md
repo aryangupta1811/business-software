@@ -70,3 +70,4 @@ None.
 - 2026-11-24 — Added #24 (owner): otherwise staff who also give udhaar could raise a limit and skip the owner's OK of #18.
 - 2026-11-24 — #20: the opening balance can be entered at any time, once, and counts as the oldest entry (owner). The first build refused it after a customer's first entry, which could lock the owner out when a cashier gave udhaar first.
 - 2026-11-29 — #12 made exact (owner, P1.19 review): four buckets (1–30, 31–60, 61–90, 90+) and "collected this week" as the last seven days.
+- 2026-12-25 — P1.16 design (owner): cancelling a bill takes its udhaar off the balance and gives back the advance it used; a refund comes off its own bill's udhaar first (`02` #38). In "oldest bills first" (#4) a cancelled bill never happened, and a credit note counts against its own bill, any excess as a payment. No earlier point changed.

@@ -3,6 +3,8 @@
 // decide how it prints (the business's, and the computer's), and the Bills list's query.
 import { z } from 'zod';
 import { isCalendarDate } from './attendance.js';
+import type { BillCancellationView, CancelBlock } from './cancellations.js';
+import type { CreditNoteSummary } from './credit-notes.js';
 import type { PaymentMode } from './billing.js';
 import { branchScope, optionalText, uuid } from './fields.js';
 import type { BillDocument } from './invoice.js';
@@ -138,6 +140,12 @@ export interface BillDetailView {
   grandTotalPaise: Paise;
   /** Cash handed over beyond its amount. */
   changePaise: Paise;
+  /** Set once the bill is cancelled: the printout says so (`02` #13). */
+  cancellation: BillCancellationView | null;
+  /** Why it can't be cancelled now; null when it can, for a caller with `billing.cancel`. */
+  cancelBlock: CancelBlock | null;
+  /** The goods returned from it, oldest first (`02` #15). */
+  creditNotes: CreditNoteSummary[];
   language: BillLanguage;
   footerNote: string | null;
 }
@@ -155,6 +163,9 @@ export interface BillListItem {
   customerName: string | null;
   customerPhone: string | null;
   paymentModes: PaymentMode[];
+  cancelled: boolean;
+  /** How much of its goods came back on credit notes. */
+  returned: 'none' | 'part' | 'all';
 }
 
 /** `GET /api/bills`: a page, newest first; `next` is the `after` of the following page. */

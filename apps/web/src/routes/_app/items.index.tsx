@@ -250,40 +250,40 @@ function ItemList() {
         </p>
       )}
 
-      <Card className="overflow-hidden">
+      <Card className="overflow-x-auto">
         <table className="w-full text-left">
           <caption className="sr-only">{t('nav.items')}</caption>
           <thead className="border-b border-border text-label text-muted">
             <tr>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-2 py-3 font-medium xl:px-4">
                 {t('items.columns.name')}
               </th>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-2 py-3 font-medium xl:px-4">
                 {t('items.columns.code')}
               </th>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-2 py-3 font-medium xl:px-4">
                 {t('items.columns.category')}
               </th>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-2 py-3 font-medium xl:px-4">
                 {t('items.columns.unit')}
               </th>
               {showStock && (
-                <th scope="col" className="px-4 py-3 text-right font-medium">
+                <th scope="col" className="px-2 py-3 text-right font-medium xl:px-4">
                   {t('items.columns.stock')}
                 </th>
               )}
-              <th scope="col" className="px-4 py-3 text-right font-medium">
+              <th scope="col" className="px-2 py-3 text-right font-medium xl:px-4">
                 {t('items.columns.price')}
               </th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">
+              <th scope="col" className="px-2 py-3 text-right font-medium xl:px-4">
                 {t('items.columns.mrp')}
               </th>
               {showCost && (
-                <th scope="col" className="px-4 py-3 text-right font-medium">
+                <th scope="col" className="px-2 py-3 text-right font-medium xl:px-4">
                   {t('items.columns.cost')}
                 </th>
               )}
-              <th scope="col" className="px-4 py-3 text-right font-medium">
+              <th scope="col" className="px-2 py-3 text-right font-medium xl:px-4">
                 {t('items.columns.gst')}
               </th>
             </tr>
@@ -291,7 +291,7 @@ function ItemList() {
           <tbody className="divide-y divide-border tabular-nums">
             {rows.map((row) => (
               <tr key={row.id} className="hover:bg-surface-muted">
-                <td className="px-4 py-2.5">
+                <td className="px-2 py-2.5 xl:px-4">
                   <Link
                     to="/items/$id"
                     params={{ id: row.id }}
@@ -306,13 +306,13 @@ function ItemList() {
                   )}
                   {row.hindiName && <div className="text-label text-muted">{row.hindiName}</div>}
                 </td>
-                <td className="px-4 py-2.5 font-mono text-label">{row.code}</td>
-                <td className="px-4 py-2.5 text-muted">{categoryName(row.categoryId)}</td>
-                <td className="px-4 py-2.5 text-muted">
+                <td className="px-2 py-2.5 font-mono text-label xl:px-4">{row.code}</td>
+                <td className="px-2 py-2.5 text-muted xl:px-4">{categoryName(row.categoryId)}</td>
+                <td className="px-2 py-2.5 text-muted xl:px-4">
                   {row.kind === 'service' ? t('items.service') : unitName(t, row.stockUnit)}
                 </td>
                 {showStock && (
-                  <td className="px-4 py-2.5 text-right">
+                  <td className="px-2 py-2.5 text-right xl:px-4">
                     {row.stock !== undefined && (
                       <span className="inline-flex items-center gap-2">
                         <StockBadge quantity={row.stock} low={row.low ?? false} />
@@ -321,16 +321,18 @@ function ItemList() {
                     )}
                   </td>
                 )}
-                <td className="px-4 py-2.5 text-right">{formatPaise(row.sellingPrice)}</td>
-                <td className="px-4 py-2.5 text-right text-muted">
+                <td className="px-2 py-2.5 text-right xl:px-4">{formatPaise(row.sellingPrice)}</td>
+                <td className="px-2 py-2.5 text-right text-muted xl:px-4">
                   {row.mrp === null ? '' : formatPaise(row.mrp)}
                 </td>
                 {showCost && (
-                  <td className="px-4 py-2.5 text-right text-muted">
+                  <td className="px-2 py-2.5 text-right text-muted xl:px-4">
                     {row.purchasePrice == null ? '' : formatPaise(row.purchasePrice)}
                   </td>
                 )}
-                <td className="px-4 py-2.5 text-right text-muted">{gstRateText(row.gstRate)}</td>
+                <td className="px-2 py-2.5 text-right text-muted xl:px-4">
+                  {gstRateText(row.gstRate)}
+                </td>
               </tr>
             ))}
           </tbody>

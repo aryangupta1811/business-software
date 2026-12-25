@@ -104,6 +104,7 @@ const entry = (extra: Partial<UdhaarEntryView> & Pick<UdhaarEntryView, 'id' | 'k
     balanceAfterPaise: 0,
     billId: null,
     billNumber: null,
+    creditNoteNumber: null,
     mode: null,
     reference: null,
     reversesEntryId: null,
@@ -506,6 +507,59 @@ describe("a customer's page", () => {
     expect(screen.getByText('Payment taken back')).toBeInTheDocument();
     expect(screen.getByText('Wrong customer')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reverse' })).not.toBeInTheDocument();
+  });
+
+  test('a cancelled bill is a line of its own that takes its udhaar off', async () => {
+    fakeApi(OWNER_SESSION, {
+      [route]: {
+        body: {
+          ...LEDGER,
+          entries: [
+            entry({
+              id: 'cancel',
+              kind: 'bill_cancelled',
+              amountPaise: -124_000,
+              billId: BILL.billId,
+              billNumber: BILL.billNumber,
+            }),
+            entry({ id: 'plain', kind: 'bill_cancelled', amountPaise: -5_000 }),
+            BILL,
+          ],
+        },
+      },
+    });
+    renderAt(`/customers/${SUNITA}`);
+    const line = (await screen.findByText('Bill ABC/26-27/7 cancelled')).closest('tr');
+    expect(line).toHaveTextContent('₹1,240.00');
+    expect(screen.getByText('Bill cancelled')).toBeInTheDocument();
+  });
+
+  test('returned goods are a line of their own, with the credit note', async () => {
+    fakeApi(OWNER_SESSION, {
+      [route]: {
+        body: {
+          ...LEDGER,
+          entries: [
+            entry({
+              id: 'note',
+              kind: 'credit_note',
+              amountPaise: -30_000,
+              billId: BILL.billId,
+              billNumber: BILL.billNumber,
+              creditNoteNumber: 'ABC/26-27/C3',
+            }),
+            entry({ id: 'plain', kind: 'credit_note', amountPaise: -5_000 }),
+            BILL,
+          ],
+        },
+      },
+    });
+    renderAt(`/customers/${SUNITA}`);
+    const line = (await screen.findByText('Goods returned, credit note ABC/26-27/C3')).closest(
+      'tr',
+    );
+    expect(line).toHaveTextContent('₹300.00');
+    expect(screen.getByText('Goods returned')).toBeInTheDocument();
   });
 
   test('the owner enters the old notebook once; the button goes once there is one', async () => {

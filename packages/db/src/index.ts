@@ -23,21 +23,27 @@ export {
   type Database,
   type DatabaseTimeouts,
 } from './client.js';
+export { lockBill } from './bills.js';
 export { runMigrations } from './migrate.js';
 export { ENTRY_ACTIONS, recordEntry, type EntryAction, type EntryInput } from './entry-log.js';
-export { takeInvoiceSequence } from './invoices.js';
+export { takeCreditNoteSequence, takeInvoiceSequence } from './invoices.js';
 export {
   alertDismissals,
   alerts,
   attendanceMarks,
   AUTH_TOKEN_KINDS,
   authTokens,
+  billCancellations,
   billLines,
   billPayments,
   bills,
   branches,
   businesses,
   categories,
+  creditNoteCounters,
+  creditNoteLines,
+  creditNoteRefunds,
+  creditNotes,
   customers,
   devices,
   entryLog,

@@ -56,7 +56,8 @@ test('light and dark define the same colour tokens', () => {
 // Readability is the owner's number one priority (spec section 3): WCAG AA for text,
 // 7:1 for the main text, 3:1 for input edges and the focus ring.
 const RULES: [foreground: string, backgrounds: string[], minimum: number][] = [
-  ['foreground', ['background', 'surface'], 7],
+  // surface-muted and success-soft: what cancelling a bill will do, and the money to hand back.
+  ['foreground', ['background', 'surface', 'surface-muted', 'success-soft'], 7],
   // surface-muted: the language switcher, hovered nav items and the info badge.
   ['muted', ['background', 'surface', 'sidebar', 'surface-muted'], 4.5],
   ['accent', ['background', 'surface', 'surface-muted'], 4.5],

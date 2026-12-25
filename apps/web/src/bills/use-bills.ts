@@ -1,5 +1,5 @@
-import type { BillListPage } from '@business-software/shared';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import type { BillDetailView, BillListPage } from '@business-software/shared';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { apiRequest } from '../api/client';
 
 export interface BillFilters {
@@ -10,10 +10,16 @@ export interface BillFilters {
   branch: string | undefined;
 }
 
+export const billKeys = {
+  all: ['bills'] as const,
+  list: (filters: BillFilters) => ['bills', filters] as const,
+  one: (id: string) => ['bills', 'one', id] as const,
+};
+
 /** The Bills page's list, a page at a time (`GET /api/bills?after=` is the cursor). */
 export function useBills(filters: BillFilters) {
   return useInfiniteQuery({
-    queryKey: ['bills', filters],
+    queryKey: billKeys.list(filters),
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams();
       if (filters.q.trim() !== '') params.set('q', filters.q.trim());
@@ -30,3 +36,12 @@ export function useBills(filters: BillFilters) {
     retry: false,
   });
 }
+
+/** The picked bill in full: whether it can be cancelled, and what cancelling it did. */
+export const useBill = (id: string | undefined, enabled: boolean) =>
+  useQuery({
+    queryKey: billKeys.one(id ?? ''),
+    queryFn: () => apiRequest<BillDetailView>('GET', `/api/bills/${id ?? ''}`),
+    enabled: enabled && id !== undefined,
+    retry: false,
+  });

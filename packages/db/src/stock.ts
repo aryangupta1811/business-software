@@ -24,8 +24,9 @@ export interface StockLine {
   quantity: number;
   /**
    * Paise per stock unit for stock coming in (opening stock, later purchases). Left out or
-   * null: the branch's average cost, else the item's purchase price. Stock going out always
-   * leaves at the average (Module 01 #4).
+   * null: the branch's average cost, else the item's purchase price; for a `sale_cancelled` and a
+   * `sale_return` it is the cost the goods left at, and none means it was never known. Stock
+   * going out always leaves at the average (Module 01 #4).
    */
   unitCost?: Paise | null;
   /** Adjustments only (Module 01 #11). */
@@ -45,8 +46,13 @@ export interface MoveStockInput {
   belowZero: 'refuse' | NegativeStockSetting;
   /** Idempotency (ADR 0007 rule 7), for a call with one line. Bills key the bill instead. */
   requestKey?: string;
-  /** The bill a `sale` belongs to (P1.14): every line of the call is that bill's. */
+  /** The bill a `sale` or `sale_cancelled` belongs to: every line of the call is that bill's. */
   billId?: string;
+  /**
+   * The credit note of a return: every `sale_return` of the call is its, and an adjustment beside
+   * one writes off what came back damaged.
+   */
+  creditNoteId?: string;
   lines: readonly StockLine[];
 }
 
@@ -99,6 +105,11 @@ function entry<T>(map: ReadonlyMap<string, T>, key: string): T {
   return value;
 }
 
+/** Goods a bill took, coming back at the cost they left at: the bill was cancelled, or returned. */
+function isSoldGoodsBack(line: StockLine): boolean {
+  return line.kind === 'sale_cancelled' || line.kind === 'sale_return';
+}
+
 interface Balance {
   quantity: number;
   averageCost: Paise | null;
@@ -148,6 +159,17 @@ export async function moveStock(tx: Transaction, input: MoveStockInput): Promise
   for (const line of input.lines) {
     const item = facts.get(line.itemId);
     if (item === undefined) throw new StockRuleError('not_found', line.itemId);
+    const comesBack = isSoldGoodsBack(line);
+    if (comesBack || input.creditNoteId !== undefined) {
+      // What a bill took goes back however the item has been edited since: archived, counted in
+      // another unit, made a service. Refusing would leave a bill nobody can cancel or return. The
+      // same holds for writing off what came back damaged.
+      const rightWay = comesBack ? line.quantity > 0 : line.quantity < 0;
+      if (!Number.isSafeInteger(line.quantity) || !rightWay) {
+        throw new StockRuleError('invalid', line.itemId);
+      }
+      continue;
+    }
     if (item.kind !== 'goods') throw new StockRuleError('service_has_no_stock', line.itemId);
     if (item.archived) throw new StockRuleError('archived', line.itemId);
     const problem = stockQuantityProblem(item.stockUnit, line.quantity);
@@ -191,7 +213,11 @@ export async function moveStock(tx: Transaction, input: MoveStockInput): Promise
     if (outcome === 'refuse') throw new StockRuleError('below_zero', line.itemId);
 
     const known = balance.averageCost ?? item.purchasePrice;
-    const unitCost = line.quantity > 0 ? (line.unitCost ?? known) : known;
+    const unitCost = isSoldGoodsBack(line)
+      ? (line.unitCost ?? null)
+      : line.quantity > 0
+        ? (line.unitCost ?? known)
+        : known;
     if (line.kind === 'opening' && unitCost === null) {
       throw new StockRuleError('cost_required', line.itemId);
     }
@@ -234,6 +260,7 @@ export async function moveStock(tx: Transaction, input: MoveStockInput): Promise
         actorId: input.actorId,
         requestKey: input.requestKey ?? null,
         billId: input.billId ?? null,
+        creditNoteId: line.kind === 'sale_return' ? (input.creditNoteId ?? null) : null,
       })
       .returning({ id: stockMovements.id });
     if (row === undefined) throw new Error('No movement row returned');

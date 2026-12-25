@@ -76,7 +76,8 @@ export function SalesBody({ data }: { data: SalesWidget }) {
     range.from === range.to
       ? dates.day(range.from)
       : t('dashboard.sales.period', { from: dates.day(range.from), to: dates.day(range.to) });
-  if (data.bills.current === 0) {
+  // Goods can come back on a day with no bill yet: that figure is below zero, and must show.
+  if (data.bills.current === 0 && data.inclusivePaise.current === 0) {
     return (
       <div className="flex flex-col items-start gap-3">
         <p className="text-label text-muted">{period}</p>
@@ -149,17 +150,15 @@ export function ProfitBody({ data }: { data: ProfitWidget }) {
 
 export function PaymentsBody({ data }: { data: PaymentsWidget }) {
   const { t } = useTranslation();
-  const list = (rows: PaymentsWidget['sales'], empty: string) =>
+  const modeName = (mode: string) => t(`billing.payment.modes.${mode as 'cash'}`);
+  const refundName = (mode: string) => t(`dashboard.payments.refundModes.${mode as 'cash'}`);
+  const list = (rows: PaymentsWidget['sales'], empty: string, name = modeName) =>
     rows.length === 0 ? (
       <Empty>{empty}</Empty>
     ) : (
       <dl className="divide-y divide-border">
         {rows.map((row) => (
-          <Row
-            key={row.mode}
-            label={t(`billing.payment.modes.${row.mode as 'cash'}`)}
-            value={rupees(row.amountPaise)}
-          />
+          <Row key={row.mode} label={name(row.mode)} value={rupees(row.amountPaise)} />
         ))}
       </dl>
     );
@@ -173,6 +172,15 @@ export function PaymentsBody({ data }: { data: PaymentsWidget }) {
         <h3 className="text-label font-medium text-muted">{t('dashboard.payments.collections')}</h3>
         {list(data.collections, t('dashboard.payments.noneCollections'))}
       </section>
+      {data.refunds.length > 0 && (
+        <section
+          aria-label={t('dashboard.payments.refunds')}
+          className="flex flex-col gap-1 border-t border-border pt-4 sm:col-span-2"
+        >
+          <h3 className="text-label font-medium text-muted">{t('dashboard.payments.refunds')}</h3>
+          {list(data.refunds, '', refundName)}
+        </section>
+      )}
     </div>
   );
 }

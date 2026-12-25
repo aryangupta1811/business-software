@@ -1,6 +1,11 @@
-import { calculateBill, type BillDetailView } from '@business-software/shared';
+import {
+  calculateBill,
+  type BillCancellationView,
+  type BillDetailView,
+} from '@business-software/shared';
 import { describe, expect, it } from 'vitest';
-import { renderBill, taxByHsn, taxByRate } from './bill.js';
+import { renderBill } from './bill.js';
+import { taxByHsn, taxByRate } from './parts.js';
 import { amount } from './format.js';
 import { sampleBill } from './sample.js';
 
@@ -340,6 +345,50 @@ describe('a reprint (02 #33)', () => {
   it('says nothing of the sort on the first print', () => {
     expect(text(renderBill(regular, { size: '80' }))).not.toContain('Reprint');
     expect(text(renderBill(regular, { size: 'a4', reprintedAt: null }))).not.toContain('Reprint');
+  });
+});
+
+describe('a cancelled bill (02 #13)', () => {
+  const cancellation: BillCancellationView = {
+    businessDate: '2026-11-23',
+    cancelledAt: '2026-11-23T10:00:00.000Z',
+    cancelledBy: 'Ravi Sharma',
+    reason: 'Wrong item',
+    handBack: [{ mode: 'cash', amountPaise: 23_300 }],
+    udhaarPaise: 0,
+    advancePaise: 0,
+  };
+  const sizes = ['80', '58', 'a4'] as const;
+
+  it.each(sizes)('says so with its date, straight under the title (%s)', (size) => {
+    const english = text(renderBill({ ...regular, cancellation }, { size }));
+    expect(english).toMatch(/Tax Invoice CANCELLED 23-11-2026/);
+    const hindi = text(renderBill({ ...regular, language: 'hi', cancellation }, { size }));
+    expect(hindi).toMatch(/टैक्स इनवॉइस रद्द किया गया 23-11-2026/);
+  });
+
+  it.each(sizes)('changes nothing else: every amount stays as it was sold (%s)', (size) => {
+    const html = renderBill({ ...regular, cancellation }, { size });
+    expect(html).toMatch(/<p class="cancelled">.*?<\/p>/);
+    expect(html.replace(/<p class="cancelled">.*?<\/p>/, '')).toBe(renderBill(regular, { size }));
+  });
+
+  it('comes before the Reprint line, and keeps the reason and the name off the paper', () => {
+    const words = text(
+      renderBill(
+        { ...regular, cancellation },
+        { size: '80', reprintedAt: '2026-11-24T09:00:00.000Z' },
+      ),
+    );
+    expect(words).toMatch(/CANCELLED 23-11-2026 Reprint 24-11-2026/);
+    expect(words).not.toContain('Wrong item');
+    expect(words).not.toContain('Ravi Sharma');
+  });
+
+  it('is not on a bill that stands', () => {
+    for (const size of sizes) {
+      expect(renderBill(regular, { size })).not.toContain('CANCELLED');
+    }
   });
 });
 

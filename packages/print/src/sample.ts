@@ -2,9 +2,11 @@
 // engine that prices real bills, so the printed sums add up exactly as a saved bill's do.
 import {
   calculateBill,
+  priceCreditNote,
   type BillDetailView,
   type BillLanguage,
   type BillLineInput,
+  type CreditNoteView,
   type TaxScheme,
 } from '@business-software/shared';
 
@@ -132,7 +134,54 @@ export function sampleBill(options: SampleOptions = {}): BillDetailView {
     roundOffPaise: priced.roundOffPaise,
     grandTotalPaise: priced.grandTotalPaise,
     changePaise: 5_000,
+    cancellation: null,
+    cancelBlock: null,
+    creditNotes: [],
     language,
     footerNote: 'Goods once sold will not be taken back.',
+  };
+}
+
+/** 1.5 kg of the sample bill's rice and one notebook, back two days later and paid out in cash. */
+export function sampleCreditNote(options: SampleOptions = {}): CreditNoteView {
+  const bill = sampleBill(options);
+  const { lines, ...amounts } = priceCreditNote(
+    bill.lines.map((line) => ({ ...line, returnedThousandths: 0, stockQuantity: null })),
+    new Map([
+      [1, 1_500],
+      [2, 1_000],
+    ]),
+  );
+  return {
+    ...amounts,
+    id: '0190f0f0-0000-7000-8000-0000000000c1',
+    number: 'ST/26-27/C7',
+    billId: bill.id,
+    billNumber: bill.number,
+    billDate: bill.businessDate,
+    document: bill.document,
+    businessDate: '2026-11-25',
+    createdAt: '2026-11-25T06:10:00.000Z',
+    cashierName: bill.cashierName,
+    seller: bill.seller,
+    buyer: bill.buyer,
+    tax: bill.tax,
+    placeOfSupplyStateCode: bill.placeOfSupplyStateCode,
+    reason: 'changed_mind',
+    note: null,
+    lines: lines.map((line) => {
+      const sold = bill.lines.find(({ lineNo }) => lineNo === line.lineNo);
+      if (sold === undefined) throw new Error('A returned line that was never sold');
+      const { lineNo, quantityThousandths, taxablePaise } = line;
+      const { cgstPaise, sgstPaise, igstPaise, totalPaise } = line;
+      const { itemName, itemHindiName, unit, hsn, rateBasisPoints } = sold;
+      return {
+        ...{ lineNo, itemName, itemHindiName, unit, hsn, rateBasisPoints, quantityThousandths },
+        ...{ taxablePaise, cgstPaise, sgstPaise, igstPaise, totalPaise },
+      };
+    }),
+    refunds: [{ mode: 'cash', amountPaise: amounts.refundPaise, reference: null }],
+    language: bill.language,
+    footerNote: bill.footerNote,
   };
 }

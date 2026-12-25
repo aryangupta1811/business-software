@@ -61,4 +61,19 @@ describe('printCss', () => {
     const css = printCss('80', urlOf);
     expect(css).toContain('background:#fff;color:#000');
   });
+
+  it.each(PRINT_SIZES)(
+    'marks a cancelled bill with a thick black box, which a thermal printer can print (%s)',
+    (size) => {
+      const css = printCss(size, urlOf);
+      const className = size === 'a4' ? 'a4' : `s${size}`;
+      expect(css).toMatch(
+        new RegExp(`\\.${className} \\.cancelled[^{]*\\{[^}]*border:2px solid #000`),
+      );
+      // Browsers leave backgrounds out of a printout, so white on black would come out blank.
+      for (const rule of css.match(/[^}]*\.cancelled[^{]*\{[^}]*\}/g) ?? []) {
+        expect(rule).not.toMatch(/background|[;{]color:/);
+      }
+    },
+  );
 });

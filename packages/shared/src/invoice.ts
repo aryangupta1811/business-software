@@ -43,6 +43,8 @@ export function invoiceNumber(input: {
   label: string | null;
   financialYear: string;
   sequence: number;
+  /** What the sequence starts with: `C` for credit notes, which count apart (`02` #15). */
+  series?: 'C';
 }): string {
   const [, start, end] = YEAR.exec(input.financialYear) ?? [];
   if (start === undefined || end === undefined) {
@@ -54,7 +56,11 @@ export function invoiceNumber(input: {
   if (!Number.isSafeInteger(input.sequence) || input.sequence < 1) {
     throw new RangeError(`Not an invoice sequence: ${String(input.sequence)}`);
   }
-  const number = [input.label, `${start.slice(2)}-${end}`, String(input.sequence)]
+  const number = [
+    input.label,
+    `${start.slice(2)}-${end}`,
+    `${input.series ?? ''}${String(input.sequence)}`,
+  ]
     .filter((part) => part !== null)
     .join('/');
   if (number.length > INVOICE_NUMBER_MAX_LENGTH) {

@@ -52,7 +52,9 @@
     "goBills": "Go to Bills",
     "billPrintReceipt": "Print the saved bill as a receipt",
     "billPrintA4": "Print the saved bill on A4",
-    "billWhatsApp": "Send the saved bill on WhatsApp"
+    "billWhatsApp": "Send the saved bill on WhatsApp",
+    "billCancel": "Cancel the selected bill",
+    "billReturn": "Return items from the selected bill"
   },
   "connection": {
     "checking": "Checking connection…",
@@ -1079,7 +1081,9 @@
       "kinds": {
         "opening": "Opening stock",
         "adjustment": "Adjustment",
-        "sale": "Sale"
+        "sale": "Sale",
+        "sale_cancelled": "Bill cancelled",
+        "sale_return": "Returned by customer"
       },
       "reasons": {
         "damaged": "Damaged",
@@ -1665,6 +1669,14 @@
         "udhaar": {
           "label": "Give udhaar",
           "hint": "Sell on credit to a customer with a name and phone. Past their credit limit, the bill needs your password."
+        },
+        "cancel": {
+          "label": "Cancel bills",
+          "hint": "Only on the day the bill was made, always with a reason. The goods go back into stock and the money is handed back."
+        },
+        "return": {
+          "label": "Take returns",
+          "hint": "Take goods back from a saved bill, always with a reason, and give the refund. Every return is a numbered credit note."
         }
       },
       "customers": {
@@ -2078,6 +2090,10 @@
       "billPlain": "Bill",
       "advanceUsed": "Advance used on bill {{number}}",
       "advanceUsedPlain": "Advance used on a bill",
+      "billCancelled": "Bill {{number}} cancelled",
+      "billCancelledPlain": "Bill cancelled",
+      "creditNote": "Goods returned, credit note {{number}}",
+      "creditNotePlain": "Goods returned",
       "payment": "Payment, {{mode}}",
       "reversal": "Payment taken back",
       "opening": "Opening balance (old notebook)"
@@ -2214,6 +2230,151 @@
       "tax_invoice": "Tax invoice",
       "bill_of_supply": "Bill of supply",
       "bill": "Bill"
+    },
+    "cancel": {
+      "button": "Cancel bill",
+      "badge": "Cancelled",
+      "title": "Cancel bill {{number}}?",
+      "effects": "What will happen",
+      "stock": "Any goods on the bill go back into stock.",
+      "handBack": "You hand back {{amounts}}.",
+      "nothingToHandBack": "There is no money to hand back.",
+      "udhaar": "{{amount}} comes off the customer's udhaar. If they have already paid it, it becomes their advance.",
+      "advance": "{{amount}} goes back to the customer's advance.",
+      "final": "This can't be undone. The bill keeps its number and stays in the list, marked cancelled. To correct a mistake, make a new bill.",
+      "reason": "Why is it being cancelled?",
+      "reasonHint": "For example: wrong item, or the customer changed their mind.",
+      "confirm": "Cancel this bill",
+      "busy": "Cancelling…",
+      "keep": "Keep the bill",
+      "close": "Close",
+      "amounts": {
+        "cash": "{{amount}} in cash",
+        "upi": "{{amount}} by UPI",
+        "card": "{{amount}} by card",
+        "cheque": "{{amount}} paid by cheque"
+      },
+      "done": {
+        "title": "Bill {{number}} is cancelled.",
+        "handBack": "Hand back {{amounts}}.",
+        "nothing": "No money to hand back.",
+        "udhaar": "{{amount}} is off the customer's udhaar.",
+        "advance": "{{amount}} is back in the customer's advance."
+      },
+      "record": {
+        "by": "Cancelled on {{date}} by {{name}}. Reason: {{reason}}",
+        "plain": "Cancelled on {{date}}. Reason: {{reason}}",
+        "refund": "Refund: {{amounts}}."
+      },
+      "blocked": {
+        "not_today": "This bill is from {{date}}. A bill can be cancelled only on the day it was made.",
+        "has_credit_notes": "Goods from this bill were already returned, so it can't be cancelled any more.",
+        "useReturn": "To take goods back, use \"Return items\".",
+        "other_branch": "This bill belongs to another branch. Only the branch that made it can cancel it.",
+        "unknown": "Couldn't check whether this bill can be cancelled."
+      },
+      "errors": {
+        "already_cancelled": "This bill was already cancelled, so nothing changed now. The page shows who cancelled it. Check with them before you hand back any money.",
+        "not_today": "The day has changed since this bill was made. A bill can be cancelled only on its own day, so it was not cancelled.",
+        "has_credit_notes": "Goods from this bill were returned in the meantime, so it was not cancelled. The page shows its credit notes.",
+        "other_branch": "This bill belongs to another branch, so it was not cancelled. Only the branch that made it can cancel it.",
+        "forbidden": "This login can't cancel bills, so it was not cancelled. Ask the owner.",
+        "not_found": "This bill can't be found from this login, so it was not cancelled. Ask the owner.",
+        "key_reused": "This try got mixed up with another bill, so it was not cancelled. Press \"Cancel this bill\" again.",
+        "network": "No connection. The bill may already be cancelled: press \"Cancel this bill\" again to check, it is never cancelled twice.",
+        "failed": "Something went wrong. Press \"Cancel this bill\" again, it is never cancelled twice."
+      }
+    },
+    "return": {
+      "button": "Return items",
+      "badge": {
+        "part": "Part returned",
+        "all": "Returned"
+      },
+      "title": "Return items from bill {{number}}",
+      "loading": "Loading the bill…",
+      "loadFailed": "Couldn't load what can be returned.",
+      "everything": "Return everything",
+      "items": "What is coming back",
+      "line": {
+        "sold": "Sold {{quantity}}",
+        "back": "{{quantity}} already came back",
+        "left": "{{quantity}} left",
+        "none": "All of it has already come back",
+        "quantity": "How much {{name}} is coming back",
+        "more": "One more {{name}}",
+        "less": "One less {{name}}",
+        "shelf": "Put back on the shelf (untick if damaged)",
+        "tooMany": "Only {{quantity}} left to return"
+      },
+      "reason": "Why is it coming back?",
+      "reasons": {
+        "changed_mind": "Customer changed their mind",
+        "faulty": "Damaged or faulty",
+        "wrong_item": "Wrong item",
+        "other": "Other"
+      },
+      "note": "What happened?",
+      "refund": {
+        "total": "Refund",
+        "udhaar": "Comes off udhaar",
+        "handBack": "To hand back",
+        "advance": "Kept as advance",
+        "fix": "Correct the marked quantity to see the refund."
+      },
+      "mode": "How will you give {{amount}}?",
+      "modes": {
+        "cash": "Cash",
+        "upi": "UPI",
+        "card": "Card",
+        "advance": "Keep as advance"
+      },
+      "reference": "Refund reference number (optional)",
+      "final": "A saved return can't be changed or undone.",
+      "save": "Save return",
+      "saving": "Saving…",
+      "close": "Close",
+      "nothingChosen": "Enter how much is coming back, or press \"Return everything\".",
+      "blocked": {
+        "cancelled": "This bill was cancelled, so its goods are already back.",
+        "other_branch": "This bill belongs to another branch. Only the branch that made it can take its goods back or cancel it.",
+        "all_returned": "Everything on this bill has already come back, so there is nothing left to return.",
+        "too_late": "The last date for a GST credit note on this bill was {{date}}.",
+        "saving": "The last return is still being saved."
+      },
+      "errors": {
+        "notSaved": "This return was not saved.",
+        "forbidden": "This login can't take returns. Ask the owner.",
+        "not_found": "This bill can't be found from this login. Ask the owner.",
+        "key_reused": "It got mixed up with another return. Close this box, check the credit notes on the bill, then open it again.",
+        "reload_failed": "The bill changed while this box was open, and the new numbers couldn't be loaded. Close this box and open it again.",
+        "network": "No connection. The return may already be saved: press \"Save return\" again to check, it is never saved twice. Don't hand back any money yet.",
+        "failed": "Something went wrong. Press \"Save return\" again, it is never saved twice. Don't hand back any money yet."
+      },
+      "changed": {
+        "quantity_changed": "Some of these goods came back at another counter.",
+        "refund_changed": "The refund changed while this box was open.",
+        "rest_mode_required": "The customer's udhaar changed, so part of the refund must now be given another way.",
+        "customer_required": "This bill has no customer, so the money can't be kept as an advance.",
+        "unknown_line": "One of the items is not on this bill.",
+        "invalid_quantity": "One of the items comes back only in whole numbers.",
+        "left": "{{name}}: {{quantity}} left to return now.",
+        "none": "{{name}}: nothing left to return now.",
+        "refund": "The refund is now {{after}}. It was {{before}}.",
+        "udhaar": "{{after}} now comes off the udhaar. It was {{before}}.",
+        "check": "Check the numbers, then press \"Save return\" again."
+      },
+      "done": {
+        "title": "The goods from bill {{bill}} are back. Credit note {{number}}.",
+        "advance": "{{amount}} is kept as the customer's advance."
+      },
+      "notes": {
+        "title": "Credit notes for this bill",
+        "loadFailed": "Couldn't load this bill's credit notes.",
+        "printReceipt": "Print ({{size}} mm)",
+        "printA4": "Print A4",
+        "of": "credit note {{number}}"
+      }
     }
   },
   "dashboard": {
@@ -2273,6 +2434,14 @@
     "payments": {
       "sales": "Bills paid by",
       "collections": "Udhaar collected",
+      "refunds": "Given back on returns",
+      "refundModes": {
+        "cash": "Cash",
+        "upi": "UPI",
+        "card": "Card",
+        "udhaar": "Taken off udhaar",
+        "advance": "Kept as advance"
+      },
       "noneSales": "No bills in this period.",
       "noneCollections": "No udhaar money taken in this period."
     },

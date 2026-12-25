@@ -81,6 +81,17 @@
 33. **A reprint** says "Reprint" and its date under the title.
 34. **The PDF's language** is always the business's bill language (#17).
 
+## Cancelling and returns (owner's answers, 2026-12-25; `docs/plans/2026-12-25-p1.16-cancel-and-returns-design.md` section 9)
+
+35. **A bill can be cancelled on its own business day only,** at the branch that made it. After that, Return items does it with a credit note, so a past day's totals never change. (Fills in #13; to be confirmed with a CA before release.)
+36. **A cancellation can't be undone;** the bill is made again.
+37. **Who may take returns:** the owner, and staff with a "Take returns" switch, off by default and separate from "Cancel bills" (#13).
+38. **A refund comes off that bill's unpaid udhaar first;** the rest is given as cash, UPI, card or kept as the customer's advance, as the cashier picks.
+39. **No shop time limit on returns.** A business with GST can't make a credit note after 30 November following the end of the bill's financial year. (To be confirmed with a CA before release.)
+40. **Returns are taken only at the branch that sold the goods.**
+41. **No return without the original bill.**
+42. **A return always has a reason,** from a short list: changed their mind, damaged or faulty, wrong item, other with a note.
+
 ## Open questions
 
 None.
@@ -98,3 +109,4 @@ None.
 - 2026-11-24 — #30 and #31: the keys are `Alt+P` (receipt), `Alt+A` (A4) and `Alt+W` (Send on WhatsApp); the Bills page opens with `Alt+V` (owner). A plain `P` can't be a shortcut: ADR 0026 refuses letters because they would type into the search box.
 - 2026-11-24 — Sitting 3: #18's export gains a purchase register sheet (`04` #12). No earlier point changed.
 - 2026-12-23 — Owner (session 39, v1 review): **Hinglish removed.** #17 now offers English or Hindi. Migration 0023 moves any shop that printed in Hinglish to English; bills store no language, so old bills reprint in the shop's language.
+- 2026-12-25 — P1.16 design answers (owner took every recommendation): added #35–#42. They fill in #13 and #15; no earlier point changed.

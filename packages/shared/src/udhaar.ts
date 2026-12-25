@@ -12,7 +12,7 @@ import { optionalText, text, uuid } from './fields.js';
 /**
  * What an entry is. `bill` and `advance_used` belong to a saved bill, `payment` is money taken
  * (negative), `payment_reversal` takes one back (positive), `opening` is the owner's old
- * notebook. P1.16 adds `bill_cancelled`.
+ * notebook. `bill_cancelled` takes a cancelled bill's udhaar and advance off again (negative).
  */
 export const UDHAAR_ENTRY_KINDS = [
   'opening',
@@ -20,6 +20,7 @@ export const UDHAAR_ENTRY_KINDS = [
   'advance_used',
   'payment',
   'payment_reversal',
+  'bill_cancelled',
 ] as const;
 export type UdhaarEntryKind = (typeof UDHAAR_ENTRY_KINDS)[number];
 

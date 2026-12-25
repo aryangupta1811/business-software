@@ -29,6 +29,7 @@ const first: BillListItem = {
   customerName: 'Meena Devi',
   customerPhone: '9876543210',
   paymentModes: ['cash', 'upi'],
+  cancelled: false,
 };
 const second: BillListItem = {
   ...first,

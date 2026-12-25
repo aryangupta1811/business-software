@@ -12,7 +12,8 @@ import { optionalText, text, uuid } from './fields.js';
 /**
  * What an entry is. `bill` and `advance_used` belong to a saved bill, `payment` is money taken
  * (negative), `payment_reversal` takes one back (positive), `opening` is the owner's old
- * notebook. `bill_cancelled` takes a cancelled bill's udhaar and advance off again (negative).
+ * notebook. `bill_cancelled` takes a cancelled bill's udhaar and advance off again (negative);
+ * `credit_note` takes off what returned goods had put on udhaar, and what is kept as an advance.
  */
 export const UDHAAR_ENTRY_KINDS = [
   'opening',
@@ -21,6 +22,7 @@ export const UDHAAR_ENTRY_KINDS = [
   'payment',
   'payment_reversal',
   'bill_cancelled',
+  'credit_note',
 ] as const;
 export type UdhaarEntryKind = (typeof UDHAAR_ENTRY_KINDS)[number];
 
@@ -51,13 +53,13 @@ export interface LedgerEntry {
   dueDate: string | null;
   /** For a `payment_reversal`: the payment it takes back. */
   reversesEntryId: string | null;
-  /** For a `bill`, an `advance_used` and a `bill_cancelled`: whose they are. */
+  /** For a `bill`, an `advance_used`, a `bill_cancelled` and a `credit_note`: whose they are. */
   billId: string | null;
 }
 
 export interface UnpaidEntry<E extends LedgerEntry> {
   entry: E;
-  /** All of it, or the part still owed when payments have eaten into it. */
+  /** All of it, or the part still owed when payments or credit notes have eaten into it. */
   unpaidPaise: number;
 }
 
@@ -66,7 +68,8 @@ export interface UnpaidEntry<E extends LedgerEntry> {
  * every payment clears the oldest bill first). `entries` are all of the customer's entries,
  * oldest first. A reversed payment never happened, so it and its reversal are left out; the bills
  * it had paid are owed again. Nor did a cancelled bill (ADR 0051): every entry of it is left out,
- * so an older bill stays the one that is owed. An opening balance counts as the oldest entry,
+ * so an older bill stays the one that is owed. A credit note comes off its own bill's udhaar first,
+ * and what it takes beyond that counts as a payment. An opening balance counts as the oldest entry,
  * wherever it sits in the list. Then the newest entries above 0 that add up to the balance are the
  * unpaid ones, the last taken possibly only in part: everything older was paid. The only place
  * this rule lives; the ledger page, the overdue buckets and the reminders all call it.
@@ -94,12 +97,19 @@ export function unpaidEntries<E extends LedgerEntry>(
   // The old notebook is the oldest udhaar, however late the owner typed it in (03 #20), so it
   // goes first and every payment clears it first. The sort is stable.
   standing.sort((a, b) => Number(b.kind === 'opening') - Number(a.kind === 'opening'));
+  const credited = new Map<string | null, number>();
+  for (const { kind, billId, amountPaise } of standing) {
+    if (kind === 'credit_note') credited.set(billId, (credited.get(billId) ?? 0) - amountPaise);
+  }
   const unpaid: UnpaidEntry<E>[] = [];
   let left = balancePaise;
   for (let at = standing.length - 1; at >= 0 && left > 0; at -= 1) {
     const entry = standing[at];
-    if (entry === undefined || entry.amountPaise <= 0) continue;
-    const unpaidPaise = Math.min(entry.amountPaise, left);
+    if (entry === undefined) continue;
+    const returned = entry.kind === 'bill' ? (credited.get(entry.billId) ?? 0) : 0;
+    const owed = entry.amountPaise - returned;
+    if (owed <= 0) continue;
+    const unpaidPaise = Math.min(owed, left);
     unpaid.unshift({ entry, unpaidPaise });
     left -= unpaidPaise;
   }
@@ -238,8 +248,10 @@ export interface UdhaarEntryView {
   amountPaise: number;
   balanceAfterPaise: number;
   billId: string | null;
-  /** As printed on the bill, for `bill` and `advance_used`. */
+  /** As printed on the bill, for every entry that has one. */
   billNumber: string | null;
+  /** For a `credit_note`: its own number. */
+  creditNoteNumber: string | null;
   mode: 'cash' | 'upi' | 'card' | 'cheque' | null;
   reference: string | null;
   reversesEntryId: string | null;

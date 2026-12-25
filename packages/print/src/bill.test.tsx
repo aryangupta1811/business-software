@@ -4,7 +4,8 @@ import {
   type BillDetailView,
 } from '@business-software/shared';
 import { describe, expect, it } from 'vitest';
-import { renderBill, taxByHsn, taxByRate } from './bill.js';
+import { renderBill } from './bill.js';
+import { taxByHsn, taxByRate } from './parts.js';
 import { amount } from './format.js';
 import { sampleBill } from './sample.js';
 

@@ -58,6 +58,7 @@ const PAYMENTS: PaymentsWidget = {
     { mode: 'upi', amountPaise: 680_000 },
   ],
   collections: [{ mode: 'upi', amountPaise: 200_000 }],
+  refunds: [],
 };
 
 const UDHAAR: UdhaarWidget = {
@@ -204,6 +205,56 @@ test('lists what bills were paid with and what udhaar money was taken, apart', a
   const collected = within(payments.getByRole('region', { name: 'Udhaar collected' }));
   expect(collected.getByText('UPI')).toBeInTheDocument();
   expect(collected.getByText('₹2,000')).toBeInTheDocument();
+});
+
+test('shows what was given back on returns as its own list, only when there was any', async () => {
+  dashboardApi({
+    'GET /api/dashboard/owner/payments': {
+      body: {
+        ...PAYMENTS,
+        refunds: [
+          { mode: 'cash', amountPaise: 30_000 },
+          { mode: 'udhaar', amountPaise: 12_000 },
+          { mode: 'advance', amountPaise: 5_000 },
+        ],
+      },
+    },
+  });
+  renderAt('/');
+  const payments = await card('Payments');
+  const back = within(await payments.findByRole('region', { name: 'Given back on returns' }));
+  expect(back.getByText('Cash').parentElement).toHaveTextContent('₹300');
+  // Not "From advance": this money went into the advance.
+  expect(back.getByText('Kept as advance').parentElement).toHaveTextContent('₹50');
+  expect(back.getByText('Taken off udhaar').parentElement).toHaveTextContent('₹120');
+  // The bills' own payments stay as they were.
+  expect(
+    within(payments.getByRole('region', { name: 'Bills paid by' })).getByText('₹10,000'),
+  ).toBeInTheDocument();
+});
+
+test('has no refunds list when nothing was given back', async () => {
+  dashboardApi();
+  renderAt('/');
+  const payments = await card('Payments');
+  await payments.findByRole('region', { name: 'Bills paid by' });
+  expect(payments.queryByRole('region', { name: 'Given back on returns' })).toBeNull();
+});
+
+test('a day with a return but no bill yet shows its sales below zero, not "nothing sold"', async () => {
+  dashboardApi({
+    'GET /api/dashboard/owner/sales': {
+      body: {
+        ...SALES,
+        bills: { ...SALES.bills, current: 0 },
+        inclusivePaise: { ...SALES.inclusivePaise, current: -30_000 },
+        exclusivePaise: { ...SALES.exclusivePaise, current: -28_000 },
+      },
+    },
+  });
+  renderAt('/');
+  const sales = await card('Net sales');
+  expect(await sales.findByText('-₹300')).toBeInTheDocument();
 });
 
 test('shows what customers owe, what is late and who owes the most', async () => {

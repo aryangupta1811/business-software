@@ -26,6 +26,8 @@ import { BillsReadController } from './bills/bills-read.controller.js';
 import { BillsReadService } from './bills/bills-read.service.js';
 import { BillsService } from './bills/bills.service.js';
 import { CancelBillService } from './bills/cancel-bill.service.js';
+import { CreditNotesController } from './bills/credit-notes.controller.js';
+import { CreditNotesService } from './bills/credit-notes.service.js';
 import { BillingService } from './billing/billing.service.js';
 import { HeldBillsController } from './billing/held-bills.controller.js';
 import { HeldBillsService } from './billing/held-bills.service.js';
@@ -82,6 +84,7 @@ export const API_CONTROLLERS = [
   HeldBillsController,
   BillsController,
   BillsReadController,
+  CreditNotesController,
   CustomersController,
   StaffController,
   BranchesController,
@@ -140,6 +143,7 @@ class ApiModule {
         HeldBillsService,
         BillsService,
         CancelBillService,
+        CreditNotesService,
         BillsReadService,
         CustomersService,
         StaffService,

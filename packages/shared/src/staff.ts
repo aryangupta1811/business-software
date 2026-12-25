@@ -37,6 +37,7 @@ export const STAFF_SWITCHES: readonly StaffSwitch[] = [
   { permission: 'billing.discount', group: 'billing', default: false, parent: 'billing.sell' },
   { permission: 'billing.udhaar', group: 'billing', default: false, parent: 'billing.sell' },
   { permission: 'billing.cancel', group: 'billing', default: false, parent: 'billing.sell' },
+  { permission: 'billing.return', group: 'billing', default: false, parent: 'billing.sell' },
   { permission: 'customers.view', group: 'customers', default: true, parent: null },
   { permission: 'customers.manage', group: 'customers', default: true, parent: 'customers.view' },
   { permission: 'items.view', group: 'items', default: true, parent: null },

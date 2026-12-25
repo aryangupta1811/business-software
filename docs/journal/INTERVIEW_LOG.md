@@ -46,7 +46,7 @@ Update this as the project grows.
 | Modules | 10 (00–09) | `docs/requirements/` |
 | ADRs | 51 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 3,024 on `main` (2026-12-24, after #104): 1,225 shared, 127 print, 710 web, 371 db, 591 api | `pnpm test` |
+| Automated tests | 3,407 (2026-12-25, with returns): 1,259 shared, 173 print, 858 web, 436 db, 681 api | `pnpm test` |
 | Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
@@ -2538,3 +2538,39 @@ Entry format:
 - **Why / what I learned:** read the error before calling a test flaky, above all one that guards your data. A time limit should catch a hang, not measure how busy the computer is.
 - **Say it in an interview:** "I raised a timeout only after checking that no assertion had failed."
 - **Follow-ups to expect:** how do you tell slow from broken? (run it alone, and read which line gave up).
+
+### 2026-12-25 — Returns: the parts must add up to the bill, to the paisa `#money` `#gst` `#testing`
+- **What happened:** a bill can come back in parts, each on its own credit note. If each part were rounded alone, three returns of one ₹100 item bought as a set of three could refund ₹99 or ₹101. Instead each credit note gives back "what should have been returned by now, minus what already was". In the real app, a cash bill, a split bill and an advance bill were returned in parts, and value, each tax and total matched the bill exactly.
+- **Why / what I learned:** round the running total and take the difference; the last part then absorbs whatever is left. A random test with thousands of bills proved it, and breaking the code on purpose proved the test.
+- **Say it in an interview:** "I never round the pieces independently. I round the cumulative amount and subtract, so any number of partial returns ends at exactly the original bill."
+- **Follow-ups to expect:** why not refund the item's price? (a discount on the whole bill is shared over its lines, so the customer paid less than that).
+
+### 2026-12-25 — A return counts on its own day `#product` `#money`
+- **What happened:** goods sold on Monday and returned on Wednesday make Wednesday's sales and profit smaller; Monday's report never changes. The cost comes off too, at the cost the goods left at, so a full return cancels the profit exactly. A day with only returns shows a minus figure.
+- **Why / what I learned:** a report someone has already read shouldn't change behind them. A cancellation is the opposite: it is only allowed the same day, so it can remove the bill completely.
+- **Say it in an interview:** "Cancelling erases a mistake on the same day. A return is a new event, so it lands on the day it happened."
+- **Follow-ups to expect:** what about GST? (a credit note reduces the tax in the month it is issued, up to 30 November after the financial year).
+
+### 2026-12-25 — One index allowed one entry per bill, and returns needed several `#database` `#gotcha`
+- **What happened:** the udhaar ledger had a unique index of one entry of each kind per bill, so a bill's second credit note would have failed. We left only credit notes out of it and gave them their own unique index, plus a three-column foreign key so an entry can't name another bill's credit note.
+- **Why / what I learned:** when a rule blocks a new feature, narrow it for the new case and replace it with an equal one; don't drop it.
+- **Say it in an interview:** "The constraint was right for the old kinds, so I kept it for them and wrote the matching rule for the new kind."
+- **Follow-ups to expect:** is replacing an index safe during a deploy? (one transaction, the table is locked for a moment, and no running code names the index).
+
+### 2026-12-25 — No answer is not a no `#frontend` `#security` `#money`
+- **What happened:** if the connection drops while a return is being saved, it may or may not be saved. The box then freezes, and the only thing it can send is the very same request with the same key. If the quantities could be changed first, one lost answer could become two refunds.
+- **Why / what I learned:** a request key only protects a request that is really the same. The screen has to help the server here.
+- **Say it in an interview:** "Idempotency is a contract between both sides: the server remembers the key, and the client must not change the request behind it."
+- **Follow-ups to expect:** what does the server do with the same key and a different body? (refuses it, so nothing is refunded).
+
+### 2026-12-25 — Recognise a retry before asking if it is still allowed `#backend` `#money` `#gotcha`
+- **What happened:** a full return makes the bill "all returned". If the server checked that first, the retry of the very request that succeeded would be refused, and the cashier would think the return had failed. So the request key is looked up right after the lock, before every other rule.
+- **Why / what I learned:** the order of checks is part of idempotency. A retry asks "what happened?", not "may I do this?".
+- **Say it in an interview:** "The first thing the server does after taking the lock is look for the key. A test sends the same full return twice, and once more after the deadline, and nothing is written again."
+- **Follow-ups to expect:** why after the lock? (two copies arriving together: the second waits, then finds the first one's result).
+
+### 2026-12-25 — Tests that pass the first time prove little `#testing`
+- **What happened:** 58 returns tests passed on the first run. So the code was broken on purpose in eight ways (no bill lock, wrong cost, no account lock and so on), and each break made at least one test fail. Also, all screen tests passed while the Save button was cut off at 1024 × 768, because the test browser has no layout; a real screenshot showed it.
+- **Why / what I learned:** a test is only worth something once it has failed for the right reason, and layout needs a real browser.
+- **Say it in an interview:** "I use mutation checks on money code: break it on purpose and see that a test notices."
+- **Follow-ups to expect:** why not do this everywhere? (it costs time, so I keep it for money, stock and locking).

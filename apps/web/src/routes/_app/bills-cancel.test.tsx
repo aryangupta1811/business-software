@@ -12,6 +12,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { changeLanguage } from '../../i18n';
+import { focusLikeABrowser } from '../../test/dialog-focus';
 import {
   fakeApi,
   OWNER_SESSION,
@@ -22,31 +23,7 @@ import {
 
 vi.mock('../../printing/print-bill', () => ({ printBill: vi.fn(() => Promise.resolve()) }));
 
-// The focus is part of this feature, and jsdom's stand-in for <dialog> (test/setup.ts) leaves it
-// alone. A browser focuses the box's first field, and gives the focus back when it closes.
-beforeEach(() => {
-  let opener: Element | null = null;
-  type Method = (this: HTMLDialogElement) => void;
-  const showModal: Method = Reflect.get(HTMLDialogElement.prototype, 'showModal');
-  const close: Method = Reflect.get(HTMLDialogElement.prototype, 'close');
-  vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function show(
-    this: HTMLDialogElement,
-  ) {
-    opener = document.activeElement;
-    showModal.call(this);
-    this.querySelector<HTMLElement>('input, button')?.focus();
-  });
-  vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function shut(
-    this: HTMLDialogElement,
-  ) {
-    const wasOpen = this.open;
-    close.call(this);
-    // Nothing in a closed box can keep the focus.
-    if (!wasOpen) return;
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    if (opener instanceof HTMLElement) opener.focus();
-  });
-});
+beforeEach(focusLikeABrowser);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -69,6 +46,7 @@ const FIRST: BillListItem = {
   customerPhone: '9876543210',
   paymentModes: ['cash', 'upi', 'udhaar'],
   cancelled: false,
+  returned: 'none',
 };
 const SECOND: BillListItem = {
   ...FIRST,
@@ -444,6 +422,7 @@ describe('when it fails', () => {
 
   test.each([
     ['already_cancelled', 409, 'already cancelled, so nothing changed', 'पहले ही रद्द हो चुका था'],
+    ['has_credit_notes', 409, 'were returned in the meantime', 'कुछ सामान वापस आ गया'],
     ['not_today', 409, 'The day has changed since this bill was made', 'दिन बदल गया है'],
     ['other_branch', 409, 'belongs to another branch, so it was not', 'दूसरी शाखा का है, इसलिए'],
     ['forbidden', 403, "This login can't cancel bills", 'यह लॉगिन बिल रद्द नहीं कर सकता'],

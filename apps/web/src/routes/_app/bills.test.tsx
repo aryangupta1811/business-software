@@ -30,6 +30,7 @@ const first: BillListItem = {
   customerPhone: '9876543210',
   paymentModes: ['cash', 'upi'],
   cancelled: false,
+  returned: 'none',
 };
 const second: BillListItem = {
   ...first,

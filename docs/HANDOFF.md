@@ -2,35 +2,31 @@
 
 Overwritten at the end of every session. Older handoffs are in git history: `git log -p docs/HANDOFF.md`.
 
-**Session:** 39 — the owner's v1 review, a pre-release audit, eight PRs merged (2026-12-23 to 24).
+**Session:** 40 — small fixes, then v2 started: bill cancellation and returns (2026-12-25).
 
-**Done:**
-- **#98** fixed the date-based seed test (the time bomb that turned CI red); **#97** session 38's handoff.
-- **Owner's review changes:**
-  - **#99** Hinglish removed from the app and the bills. Migration `0023_remove_hinglish` moves shops with `bill_language = 'hi-Latn'` to `en` and narrows the check to `en`/`hi`. The UPDATE runs between `NO FORCE` and `FORCE ROW LEVEL SECURITY` (ADR 0027).
-  - **#100** quantity controls on bill lines: − / + for counted goods, click the quantity to type it (loose goods too).
-  - **#104** counted goods show "1", not "1 piece"; kg, litre and packs keep their unit.
-- **Audit agent** (owner's request: "no hidden error"): tested the running app through the API as owner, cashier and a second shop. GST exact on all 3,075 bills, DB invariants hold, RLS forced on 31 tables, staff refused on 60+ owner routes. 10 findings, all fixed with tests:
-  - **#100** (second commit): Ctrl+Delete and Esc with the quantity box open, focus after − / +, − below a ₹ discount, vanishing notice.
-  - **#101** the counter crashed on a bill the GST engine refuses: typed `BillError` in `packages/shared/src/gst.ts`; `priceOpenBill` in `apps/web/src/billing/open-bill.ts` returns `{ bill, problem }`; API answers 422 `bill_not_priceable` and `invalid_quantity` (half packs); composition shops keep their own state; `Promise.all` on one transaction removed.
-  - **#102** a label another branch numbered with this year is refused (409 `label_used_this_year`, `apps/api/src/bills/invoice-labels.ts`); a taken number answers 409 `invoice_number_taken`. Requirement `00` #63.
-  - **#103** failed logins counted per login and IP; owner-password checks per person, not session. Requirement `00` #41 changed.
-- **Local only:** fresh demo shop (1,255 bills, 2026-11-12 to 12-23); the old one with the audit's data is archived. An "AUDIT Second Shop" business remains in the local DB (nothing is hard-deleted).
+**How the owner wants v2 run:** finish it without asking about small details. Take the recommended choice, write it down, and merge a PR once it is reviewed, tried in the running app and green. Ask first only for: AWS or anything that costs money, anything that could lose data, changing one of the owner's decisions, and sign-ins or keys only the owner has. The list and the order: `docs/plans/2026-12-25-v2-roadmap.md`.
 
-**Open:**
-- **Deploy:** one run for `5374612` (#104, has everything) waits for the owner's approval; the `348c093` run may still be ahead of it. Superseded runs were cancelled. Migration `0023` runs on RDS with it. EC2 and RDS are probably stopped; start them first.
-- **#96** Dependabot (GitHub Actions bump) is open; GitHub reports **3 Dependabot alerts on `main` (2 high, 1 low)**. Not looked at.
-- **Flaky test:** `apps/api/src/billing/billing.test.ts` "picks up a change stamped before the last sync but committed after it (the overlap)" failed once in a full local run, passed 3/3 alone. It compares the Docker DB's clock with Node's.
-- **Known edge** of #102: unlabelled numbers could still collide after archiving a head office with no prefix; the 409 safety net covers it. A cleaner fix is counters keyed by label, not branch (bigger migration).
-- Still open from earlier: `.claude/worktrees/agent-a31bd29638133558b` won't delete ("Filename too long"); seed logs aren't JSON; pg warns about concurrent `client.query()` during the seed; the rest of the Chrome check (#79 at 1024 px and light mode, two counters, a live permission change, Branches).
+**Done (all merged):**
+- **#96, #106, #107, #108** dependency and security updates, the flaky sync test, three small fixes, contrast. **#109** the counter keeps typing after a box closes; two tables fit at 1024 px.
+- **#110 Cancel a bill** (P1.16 PR 1; ADR 0051; migration `0024`): same day only, own switch, `Alt+G`.
+- **Returns and credit notes** (P1.16 PR 2; migration `0025`; the PR this file came with): `Alt+R` on the Bills page, "Take returns" switch, credit notes `ABC/26-27/C1`, refunds to udhaar first, damaged goods written off, printed on all three papers. Checked in the running app with a cash, a split and an advance bill, returned in parts: every amount added up to the bill exactly.
 
-**Next step:** `/start-session`; ask whether to start EC2/RDS and approve the `5374612` deploy, then whether to handle #96 and the Dependabot alerts, then take the owner's next review changes.
+**In progress: P2.1 Suppliers and purchases**, branch `feat/p2.1-purchases` (pushed, no PR yet). Design, maths, shared types and all screens are done. **Not done: the server, the migration (`0026`), ADR 0052.** The screens have only met a fake API and have not been reviewed. What the server must settle is in section 12 of `docs/plans/2026-12-25-p2.1-purchases-design.md`.
+
+**Next step:** merge `main` into `feat/p2.1-purchases`, review the screens, build the server test-first (sections 5, 6, 11 and 12), write ADR 0052, try it in the running app, one PR. Conflicts to expect: `business.ts`, `staff.ts`, `stock.ts`, `gst.ts` (both branches export helpers from it), the text files and the interview log.
 
 **Watch out for:**
-- **The demo has no "today" before 08:00** (owner, 2026-11-29). That's by design, not a timezone bug: reseed after 08:00 if the dashboard should show today's bills.
-- **Stacked PRs + squash merges conflict.** Merge `main` into the next branch, resolve toward the branch, and check its diff against `main` equals its own commits before merging. The interview log conflicts every time two branches append to it: keep both.
-- **Every merge to `main` starts a deploy run that waits for approval**, and a waiting run blocks later ones. Cancel docs-only and superseded runs (`gh run list --workflow deploy.yml`, `gh run cancel <id>`); never approve an old one.
-- **`node_modules` under OneDrive can lose files** (Vite failed on `babel-dead-code-elimination`): `pnpm install --force`.
-- PR titles are at most 72 characters (`pr-title` check).
-- The `aws-mcp` server timed out at connect again; `aws login --profile business-software` before AWS work.
-- No AI attribution in commits or PRs. Never chain a commit after `pnpm check` with `;`.
+- **`pnpm` doesn't work in the main checkout.** OneDrive blocks the links in `node_modules` ("Access is denied"). Work in a git worktree outside OneDrive and install there. The lasting fix is moving the repo out of OneDrive (owner's OK first).
+- **After a squash merge**, a branch built on the merged one shows many false conflicts. If `git rev-parse <old tip>^{tree}` equals `origin/main^{tree}`, use `git merge -s ours origin/main`.
+- Build `packages/shared` before `pnpm db:generate`: drizzle-kit reads its `dist`. Then read the SQL.
+- Run the db and api test suites one after the other; both start PostgreSQL containers.
+- **AWS is on hold** (owner). Deploys waiting for approval are out of date. When it resumes: sign in, cancel the superseded runs, state the cost, start RDS then EC2, take a backup, then one deploy of the newest commit. Migrations `0023` (changes rows), `0024` and `0025` go with it.
+- The local practice database has several "BROWSER-CHECK" shops from testing. Harmless; nothing is hard-deleted.
+
+**Open, smaller:**
+- A CA should confirm: cancelling only on the same day, and the 30 November limit for GST credit notes.
+- A native Hindi reader should check the new texts, for example "वापस शेल्फ़ पर रखें (ख़राब हो तो टिक हटाएँ)".
+- Not tried: a real scanner and a real thermal printer on the cancel and return boxes; `Alt+R` may clash with AMD's Radeon software on some PCs.
+- Demo visitors can cancel and return the demo shop's bills until the weekly reset.
+- A cancelled amount shows in the green "Paid" column of the customer's ledger. ADR 0043 line 48 is out of date. Other tables may still cut off at 1024 px (bills, attendance, customers, reminders).
+- The AI assistant (P3.x) needs the owner's own Claude API key with a spend limit.

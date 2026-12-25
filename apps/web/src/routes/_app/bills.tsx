@@ -1,9 +1,11 @@
 import {
   businessDate,
+  creditNoteBlock,
   formatPaise,
   type BillCancellationView,
   type BillDetailView,
   type BillListItem,
+  type CreditNoteView,
   type PrintSize,
 } from '@business-software/shared';
 import { useQueryClient } from '@tanstack/react-query';
@@ -12,9 +14,12 @@ import { FileText, MessageCircle, Printer, Search } from 'lucide-react';
 import { useDeferredValue, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../api/session';
-import { CancelAction, CancelledNotice } from '../../bills/cancel-action';
+import { BillActions } from '../../bills/bill-actions';
 import { CancelBillDialog, type BillToCancel } from '../../bills/cancel-dialog';
-import { refreshAfterCancel } from '../../bills/cancellation';
+import { refreshAfterCorrection } from '../../bills/cancellation';
+import { CreditNoteList, CreditNotePrints } from '../../bills/credit-notes';
+import { CancelledNotice, ReturnedNotice } from '../../bills/outcome-notice';
+import { ReturnDialog, type BillToReturn } from '../../bills/return-dialog';
 import { billKeys, useBill, useBills } from '../../bills/use-bills';
 import { useBranchScope } from '../../branches/branch-scope-context';
 import { Badge } from '../../components/ui/badge';
@@ -24,7 +29,7 @@ import { Field } from '../../components/ui/field';
 import { Input } from '../../components/ui/input';
 import { Kbd } from '../../components/ui/kbd';
 import { cn } from '../../lib/cn';
-import { printSavedBill, sendOnWhatsApp } from '../../printing/actions';
+import { printSavedBill, printSavedCreditNote, sendOnWhatsApp } from '../../printing/actions';
 import { useShortcut } from '../../shortcuts/use-shortcut';
 import { LoadGate } from '../../staff/load-gate';
 
@@ -32,12 +37,18 @@ import { LoadGate } from '../../staff/load-gate';
  * The Bills page (P1.15 design section 4; `02` #32): the branch's bills, newest first, today's by
  * default, with the same printing and sharing keys as the counter's "Bill saved" panel. Staff
  * see their own branch's bills; the owner picks a branch or sees them all. The owner, and staff
- * with the switch, can cancel a bill on its own day (P1.16; `02` #13, #35).
+ * with the switches, can cancel a bill on its own day or take its goods back (P1.16; `02` #13,
+ * #15, #35, #37).
  */
 export const Route = createFileRoute('/_app/bills')({
   component: Bills,
   staticData: { titleKey: 'nav.bills', permission: 'billing.sell', branchPicker: true },
 });
+
+/** The last thing done here, in words above the list. */
+type Done =
+  | { kind: 'cancelled'; number: string; view: BillCancellationView }
+  | { kind: 'returned'; note: CreditNoteView };
 
 type Action = 'idle' | 'busy' | 'printFailed' | 'noPhone' | 'whatsAppFailed';
 
@@ -45,7 +56,10 @@ function Bills() {
   const { t, i18n } = useTranslation();
   const session = useSession().data;
   const receiptSize = session?.state === 'active' ? session.printing.receiptSize : 80;
-  const mayCancel = session?.state === 'active' && session.permissions.includes('billing.cancel');
+  const may = (permission: 'billing.cancel' | 'billing.return') =>
+    session?.state === 'active' && session.permissions.includes(permission);
+  const mayCancel = may('billing.cancel');
+  const mayReturn = may('billing.return');
   const queryClient = useQueryClient();
   const scope = useBranchScope();
   const today = businessDate(new Date());
@@ -55,7 +69,9 @@ function Bills() {
   const [chosen, setChosen] = useState<string | null>(null);
   const [action, setAction] = useState<Action>('idle');
   const [asked, setAsked] = useState<BillToCancel | null>(null);
-  const [done, setDone] = useState<{ number: string; view: BillCancellationView } | null>(null);
+  const [returning, setReturning] = useState<BillToReturn | null>(null);
+  const [savingReturn, setSavingReturn] = useState(false);
+  const [done, setDone] = useState<Done | null>(null);
   const searchId = useId();
   const bills = useBills({
     q: useDeferredValue(search),
@@ -65,8 +81,23 @@ function Bills() {
   });
   const rows = bills.data?.pages.flatMap((page) => page.bills) ?? [];
   const selected = rows.find((row) => row.id === chosen) ?? rows[0];
-  const detail = useBill(selected?.id, mayCancel || selected?.cancelled === true);
+  const detail = useBill(
+    selected?.id,
+    mayCancel || (selected !== undefined && (selected.cancelled || selected.returned !== 'none')),
+  );
+  const notes = detail.data?.creditNotes ?? [];
   const isCancelled = selected?.cancelled === true || (detail.data?.cancellation ?? null) !== null;
+  const returnBlock =
+    selected === undefined || session?.state !== 'active'
+      ? null
+      : creditNoteBlock({
+          cancelled: isCancelled,
+          sameBranch: selected.branchId === session.branch.id,
+          allReturned: selected.returned === 'all',
+          document: selected.document,
+          billDate: selected.businessDate,
+          today,
+        });
   const showBranch = rows.some((row) => row.branchId !== rows[0]?.branchId);
 
   const when = new Intl.DateTimeFormat(i18n.language === 'hi' ? 'hi-IN' : 'en-IN', {
@@ -81,6 +112,20 @@ function Bills() {
     setAction('busy');
     try {
       await printSavedBill({ id: selected.id, size, receiptSize, reprint: true });
+      setAction('idle');
+    } catch {
+      setAction('printFailed');
+    }
+  }
+
+  /** The credit notes made here that weren't printed yet: their first print is no reprint. */
+  const unprinted = useRef(new Set<string>());
+
+  async function printNote({ id }: { id: string }, size: PrintSize | 'auto') {
+    setAction('busy');
+    try {
+      await printSavedCreditNote({ id, size, receiptSize, reprint: !unprinted.current.has(id) });
+      unprinted.current.delete(id);
       setAction('idle');
     } catch {
       setAction('printFailed');
@@ -105,37 +150,62 @@ function Bills() {
     setAsked({ bill, customerName: selected.customerName });
   }
 
-  // No answer came, so the bill may be cancelled: the page reads again once the box is closed.
+  function askReturn() {
+    if (selected === undefined) return;
+    setChosen(selected.id);
+    setDone(null);
+    const { id, number, businessDate, customerName } = selected;
+    setReturning({ id, number, businessDate, customerName });
+  }
+
+  // No answer came, so the bill may be cancelled or its goods returned: the page reads again
+  // once the box is closed.
   const unsure = useRef(false);
 
   function closeBox() {
     setAsked(null);
+    setReturning(null);
     if (unsure.current) {
       unsure.current = false;
-      refreshAfterCancel(queryClient);
+      refreshAfterCorrection(queryClient);
     }
+  }
+
+  function failed(outcome: 'refused' | 'unknown') {
+    // With the box still open the next try may tell; if Esc closed it, there is none.
+    if (outcome === 'unknown' && boxWasOpen.current) unsure.current = true;
+    else refreshAfterCorrection(queryClient);
   }
 
   function cancelled(what: BillToCancel, view: BillCancellationView) {
     unsure.current = false;
     // Esc may have closed this box, and another may be open by now: that one stays.
     setAsked((now) => (now === what ? null : now));
-    setDone({ number: what.bill.number, view });
+    setDone({ kind: 'cancelled', number: what.bill.number, view });
     queryClient.setQueryData<BillDetailView>(billKeys.one(what.bill.id), {
       ...what.bill,
       cancellation: view,
       cancelBlock: 'already_cancelled',
     });
-    refreshAfterCancel(queryClient);
+    refreshAfterCorrection(queryClient);
   }
 
-  // When the box closes the browser gives the focus back to the button that opened it, which is
-  // off by now if the bill was cancelled. This runs after that (a parent's effects run last).
+  function returned(what: BillToReturn, note: CreditNoteView) {
+    unsure.current = false;
+    setReturning((now) => (now === what ? null : now));
+    setDone({ kind: 'returned', note });
+    refreshAfterCorrection(queryClient);
+    unprinted.current.add(note.id);
+    if (session?.state === 'active' && session.printing.autoPrint) void printNote(note, 'auto');
+  }
+
+  // When a box closes the browser gives the focus back to the button that opened it, which may
+  // be off by now. This runs after that (a parent's effects run last).
   const boxWasOpen = useRef(false);
   const notice = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (asked !== null) {
+    if (asked !== null || returning !== null) {
       boxWasOpen.current = true;
       return;
     }
@@ -143,7 +213,7 @@ function Bills() {
     boxWasOpen.current = false;
     if (notice.current !== null) notice.current.focus();
     else if (document.activeElement === document.body) toolbar.current?.focus();
-  }, [asked]);
+  }, [asked, returning]);
 
   useShortcut({
     keys: 'Alt+P',
@@ -230,8 +300,18 @@ function Bills() {
         )}
       </div>
 
-      {done !== null && (
+      {done?.kind === 'cancelled' && (
         <CancelledNotice ref={notice} number={done.number} cancellation={done.view} />
+      )}
+      {done?.kind === 'returned' && (
+        <ReturnedNotice ref={notice} note={done.note}>
+          <CreditNotePrints
+            note={done.note}
+            receiptSize={receiptSize}
+            busy={action === 'busy'}
+            onPrint={(note, size) => void printNote(note, size)}
+          />
+        </ReturnedNotice>
       )}
 
       <LoadGate queries={[bills]}>
@@ -247,7 +327,7 @@ function Bills() {
               >
                 <p className="mr-auto flex items-center gap-2 font-medium">
                   {t('bills.selected', { number: selected.number })}
-                  {isCancelled && <Badge tone="danger">{t('bills.cancel.badge')}</Badge>}
+                  <BillBadge cancelled={isCancelled} returned={selected.returned} />
                 </p>
                 <Button
                   variant="secondary"
@@ -284,12 +364,33 @@ function Bills() {
                     {t(`billing.save.${action}`)}
                   </p>
                 )}
-                <CancelAction
+                <BillActions
+                  row={selected}
                   detail={detail}
+                  returnBlock={returnBlock}
+                  mayReturn={mayReturn}
                   mayCancel={mayCancel}
                   busy={action === 'busy'}
-                  onAsk={ask}
+                  saving={savingReturn}
+                  onReturn={askReturn}
+                  onCancel={ask}
                 />
+              </div>
+            )}
+            {notes.length > 0 && (
+              <CreditNoteList
+                notes={notes}
+                receiptSize={receiptSize}
+                busy={action === 'busy'}
+                onPrint={(note, size) => void printNote(note, size)}
+              />
+            )}
+            {selected !== undefined && selected.returned !== 'none' && detail.isLoadingError && (
+              <div role="alert" className="flex items-center gap-3 text-muted">
+                <p>{t('bills.return.notes.loadFailed')}</p>
+                <Button variant="secondary" size="sm" onClick={() => void detail.refetch()}>
+                  {t('staff.retry')}
+                </Button>
               </div>
             )}
             {rows.length === 0 ? (
@@ -356,15 +457,28 @@ function Bills() {
         onDone={(view) => {
           if (asked !== null) cancelled(asked, view);
         }}
-        onFailed={(outcome) => {
-          // With the box still open the next try may tell; if Esc closed it, there is none.
-          if (outcome === 'unknown' && boxWasOpen.current) unsure.current = true;
-          else refreshAfterCancel(queryClient);
+        onFailed={failed}
+        onClose={closeBox}
+      />
+      <ReturnDialog
+        asked={returning}
+        onDone={(note) => {
+          if (returning !== null) returned(returning, note);
         }}
+        onFailed={failed}
+        onSending={setSavingReturn}
         onClose={closeBox}
       />
     </div>
   );
+}
+
+/** Cancelled, or how much of its goods came back. Words carry it, never the colour alone. */
+function BillBadge({ cancelled, returned }: Pick<BillListItem, 'cancelled' | 'returned'>) {
+  const { t } = useTranslation();
+  if (cancelled) return <Badge tone="danger">{t('bills.cancel.badge')}</Badge>;
+  if (returned === 'none') return null;
+  return <Badge tone="warning">{t(`bills.return.badge.${returned}`)}</Badge>;
 }
 
 function BillRow({
@@ -395,7 +509,7 @@ function BillRow({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-muted">
           {t(`bills.documents.${row.document}`)}
           {showBranch && <Badge tone="info">{row.branchCode}</Badge>}
-          {row.cancelled && <Badge tone="danger">{t('bills.cancel.badge')}</Badge>}
+          <BillBadge cancelled={row.cancelled} returned={row.returned} />
         </div>
       </td>
       <td className="px-4 py-2.5 text-muted">{when}</td>

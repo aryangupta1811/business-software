@@ -1,8 +1,8 @@
-// The stylesheet for a printed bill, one per paper size. It is a string, not a file, so the page
-// can hand it to `adoptedStyleSheets` (an inline <style> is refused by the page's CSP) and the
-// worker can put it in a <style> of a page it controls (PR 2). Bills print black on white,
-// whatever theme the app is in. A mark that must be seen is a border, never white on black:
-// browsers leave backgrounds out of a printout.
+// The stylesheet for a printed bill or credit note, one per paper size. It is a string, not a
+// file, so the page can hand it to `adoptedStyleSheets` (an inline <style> is refused by the
+// page's CSP) and the worker can put it in a <style> of a page it controls (PR 2). Bills print
+// black on white, whatever theme the app is in. A mark that must be seen is a border, never
+// white on black: browsers leave backgrounds out of a printout.
 import type { PrintSize } from '@business-software/shared';
 
 /** The font files a bill needs (IBM Plex, ADR 0025), by the names @fontsource gives them. */
@@ -43,7 +43,7 @@ html,body{margin:0;background:#fff;color:#000}
 .meta dt{font-weight:500}
 .buyer h3,.payments h3,.summary h3{font-weight:600}
 .row.grand,.grand{font-weight:600}
-.note{overflow-wrap:anywhere}
+.note,.reason{overflow-wrap:anywhere}
 `;
 
 const RECEIPT = `
@@ -51,6 +51,7 @@ const RECEIPT = `
 .s80 .shop,.s58 .shop{text-align:center;padding-bottom:2mm;border-bottom:1px dashed #000}
 .s80 .shop-name,.s58 .shop-name{font-size:1.3em}
 .s80 .title,.s58 .title{text-align:center;margin:2mm 0 1mm;letter-spacing:.03em}
+.s80.credit .title,.s58.credit .title{border:2px solid #000;padding:.5mm 2mm;font-size:1.2em}
 .s80 .declaration,.s58 .declaration{text-align:center;margin-top:2mm}
 .s80 .cancelled,.s58 .cancelled{text-align:center;margin-bottom:1mm;border:2px solid #000;padding:.5mm 2mm 1mm}
 .s80 .reprint,.s58 .reprint{text-align:center;margin-bottom:1mm;border:1px solid #000;padding:0 2mm}
@@ -69,6 +70,7 @@ const RECEIPT = `
 .s80 .row.grand,.s58 .row.grand{margin-top:1mm;padding:1mm 0;border-top:1px solid #000;border-bottom:1px solid #000;font-size:1.25em}
 .s80 .payments,.s58 .payments{margin-top:2mm}
 .s80 .payments h3,.s58 .payments h3{font-size:.85em}
+.s80 .reason,.s58 .reason{margin-top:2mm}
 .s80 .note,.s58 .note{margin-top:3mm;text-align:center}
 `;
 
@@ -81,6 +83,7 @@ const SIZES: Record<PrintSize, string> = {
 .a4 .shop-name{font-size:16pt}
 .a4 .doc{text-align:right}
 .a4 .title{font-size:18pt}
+.a4.credit .title{display:table;margin-left:auto;border:2px solid #000;padding:.5mm 3mm}
 .a4 .cancelled{display:table;margin:1mm 0 0 auto;border:2px solid #000;padding:.5mm 3mm 1mm;text-align:center}
 .a4 .reprint{display:inline-block;border:1px solid #000;padding:0 2mm;margin-top:1mm}
 .a4 .meta{margin-top:2mm}
@@ -97,6 +100,7 @@ const SIZES: Record<PrintSize, string> = {
 .a4 .summary h3,.a4 .payments h3{margin-bottom:1mm}
 .a4 .words{margin-top:3mm}
 .a4 .payments{margin-top:3mm}
+.a4 .reason{margin-top:3mm}
 .a4 .totals .row{padding:.7mm 0}
 .a4 .totals .row.grand{margin-top:1mm;padding:1.5mm 0;border-top:2px solid #000;border-bottom:2px solid #000;font-size:12pt}
 .a4 .note{margin-top:4mm}

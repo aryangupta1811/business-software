@@ -1,12 +1,28 @@
 // What a bill says, in each bill language (`02` #17). GSTIN, HSN, CGST, SGST and IGST are the
 // names the law and the GST portal use, so they stay in Latin letters in every language.
-import type { BillDocument, BillLanguage } from '@business-software/shared';
+import type {
+  BillDocument,
+  BillLanguage,
+  RefundMode,
+  ReturnReason,
+} from '@business-software/shared';
 
 export interface Labels {
   documents: Record<BillDocument, string>;
   reprint: string;
   /** On a cancelled bill, over the day it was cancelled (`02` #13). */
   cancelled: string;
+  /** The title of a credit note, and the names of its own number and of the bill it is against. */
+  creditNote: string;
+  creditNoteNo: string;
+  againstBill: string;
+  billDate: string;
+  /** Its big total, how that money was given, and why the goods came back. */
+  refund: string;
+  refundGiven: string;
+  refundModes: Record<RefundMode, string>;
+  reason: string;
+  returnReasons: Record<ReturnReason, string>;
   billNo: string;
   date: string;
   time: string;
@@ -45,6 +61,26 @@ const en: Labels = {
   documents: { tax_invoice: 'Tax Invoice', bill_of_supply: 'Bill of Supply', bill: 'Bill' },
   reprint: 'Reprint',
   cancelled: 'CANCELLED',
+  creditNote: 'CREDIT NOTE',
+  creditNoteNo: 'Credit note no.',
+  againstBill: 'Against bill',
+  billDate: 'Bill date',
+  refund: 'Refund',
+  refundGiven: 'Refund given',
+  refundModes: {
+    cash: 'Cash',
+    upi: 'UPI',
+    card: 'Card',
+    udhaar: 'Taken off udhaar',
+    advance: 'Kept as advance',
+  },
+  reason: 'Reason',
+  returnReasons: {
+    changed_mind: 'Customer changed their mind',
+    faulty: 'Damaged or faulty',
+    wrong_item: 'Wrong item',
+    other: 'Other',
+  },
   billNo: 'Bill no.',
   date: 'Date',
   time: 'Time',
@@ -103,6 +139,26 @@ const hi: Labels = {
   documents: { tax_invoice: 'टैक्स इनवॉइस', bill_of_supply: 'बिल ऑफ सप्लाई', bill: 'बिल' },
   reprint: 'दोबारा छपा',
   cancelled: 'रद्द किया गया',
+  creditNote: 'क्रेडिट नोट',
+  creditNoteNo: 'क्रेडिट नोट नं.',
+  againstBill: 'किस बिल पर',
+  billDate: 'बिल की तारीख',
+  refund: 'वापसी की रकम',
+  refundGiven: 'वापसी कैसे दी',
+  refundModes: {
+    cash: 'नकद',
+    upi: 'यूपीआई',
+    card: 'कार्ड',
+    udhaar: 'उधार से घटाया',
+    advance: 'एडवांस में रखा',
+  },
+  reason: 'कारण',
+  returnReasons: {
+    changed_mind: 'ग्राहक ने मन बदल लिया',
+    faulty: 'ख़राब या टूटा हुआ',
+    wrong_item: 'ग़लत सामान',
+    other: 'अन्य',
+  },
   billNo: 'बिल नं.',
   date: 'तारीख',
   time: 'समय',

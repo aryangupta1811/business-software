@@ -1,7 +1,7 @@
-// Printing a bill from the browser (P1.15 design section 3): the template is drawn into a hidden
+// Printing a bill or a credit note from the browser (P1.15 design section 3): the template is drawn into a hidden
 // frame with the stylesheet for the paper size, and the frame is printed. With Chrome's
 // `--kiosk-printing` it goes to the default printer with no dialog.
-import type { BillDetailView, PrintSize } from '@business-software/shared';
+import type { BillDetailView, CreditNoteView, PrintSize } from '@business-software/shared';
 import { fontUrl } from './fonts';
 import { printFrame } from './print-frame';
 
@@ -53,9 +53,28 @@ export async function printBill(
   size: PrintSize,
   reprintedAt: string | null,
 ): Promise<void> {
-  const { printCss, renderBill } = await import('@business-software/print');
+  const { renderBill } = await import('@business-software/print');
+  await printPage(bill, size, renderBill(bill, { size, reprintedAt }));
+}
+
+/** The same for a credit note (P1.16). */
+export async function printCreditNote(
+  note: CreditNoteView,
+  size: PrintSize,
+  reprintedAt: string | null,
+): Promise<void> {
+  const { renderCreditNote } = await import('@business-software/print');
+  await printPage(note, size, renderCreditNote(note, { size, reprintedAt }));
+}
+
+async function printPage(
+  { number, language }: Pick<BillDetailView, 'number' | 'language'>,
+  size: PrintSize,
+  html: string,
+): Promise<void> {
+  const { printCss } = await import('@business-software/print');
   const frame = document.createElement('iframe');
-  frame.title = bill.number;
+  frame.title = number;
   frame.tabIndex = -1;
   frame.setAttribute('aria-hidden', 'true');
   // Not display:none, which some browsers refuse to print; one invisible pixel instead.
@@ -72,8 +91,8 @@ export async function printBill(
     const doc = frame.contentDocument;
     const win = frame.contentWindow;
     if (doc === null || win === null) throw new Error('The print frame has no document');
-    doc.documentElement.lang = bill.language;
-    doc.body.innerHTML = renderBill(bill, { size, reprintedAt });
+    doc.documentElement.lang = language;
+    doc.body.innerHTML = html;
     addStylesheet(frame, printCss(size, fontUrl));
     await fontsReady(doc);
     win.addEventListener('afterprint', remove);

@@ -169,6 +169,13 @@
       "when": 1798047572705,
       "tag": "0023_remove_hinglish",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798179600316,
+      "tag": "0024_bill_cancellations",
+      "breakpoints": true
     }
   ]
 }

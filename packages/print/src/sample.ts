@@ -132,6 +132,8 @@ export function sampleBill(options: SampleOptions = {}): BillDetailView {
     roundOffPaise: priced.roundOffPaise,
     grandTotalPaise: priced.grandTotalPaise,
     changePaise: 5_000,
+    cancellation: null,
+    cancelBlock: null,
     language,
     footerNote: 'Goods once sold will not be taken back.',
   };

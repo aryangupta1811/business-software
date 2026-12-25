@@ -117,7 +117,7 @@ Why each step exists: ADR 0007 (transaction, ledger, locked counter, lock order,
 
 ## Data-safety rules (summary)
 
-From ADRs 0007 and 0008: no `DELETE` permission for the app's database user · append-only entry log (`entry_log`: the app may only insert and read; rows are written only by `recordEntry(tx, …)` inside the action's own transaction, with `before`/`after` JSON and the actor [0028]) · one transaction per business action · stock as a ledger · invoice numbers from a locked counter · idempotency keys · snapshots on bills · money in integer paise · non-destructive migrations · point-in-time restore with a monthly restore drill [0011].
+From ADRs 0007 and 0008: no `DELETE` permission for the app's database user · append-only entry log (`entry_log`: the app may only insert and read; rows are written only by `recordEntry(tx, …)` inside the action's own transaction, with `before`/`after` JSON and the actor [0028]) · one transaction per business action · stock as a ledger · invoice numbers from a locked counter · idempotency keys · snapshots on bills · a saved bill is corrected only by a new record (a cancellation, a credit note), after taking `lockBill` [0047, 0051] · money in integer paise · non-destructive migrations · point-in-time restore with a monthly restore drill [0011].
 
 ## Repository layout
 

@@ -39,7 +39,7 @@ export interface MoveUdhaarInput {
   amountPaise: number;
   /** The day an entry above 0 falls due from; the business date unless an opening says so. */
   dueFrom?: string;
-  /** For `bill` and `advance_used`. */
+  /** For `bill`, `advance_used` and `bill_cancelled`. */
   billId?: string;
   /** For `payment`. */
   mode?: 'cash' | 'upi' | 'card' | 'cheque';
@@ -68,6 +68,8 @@ function isValid(input: MoveUdhaarInput): boolean {
     case 'bill':
     case 'advance_used':
       return amount > 0 && input.billId !== undefined;
+    case 'bill_cancelled':
+      return amount < 0 && input.billId !== undefined;
     case 'payment':
       return (
         amount < 0 &&

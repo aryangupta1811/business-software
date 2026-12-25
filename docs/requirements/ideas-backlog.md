@@ -43,7 +43,7 @@ These are **decided** features, not loose ideas: their requirements stay DECIDED
 | DevOps stage 11 | The stretch stage in `docs/devops/DEVOPS_PLAN.md` | — | Stages 9–10 | 1–2 sessions | Deferred (was already a stretch) |
 | P2.4 Salary & advances | Salary rules (monthly, daily wage, leave beyond quota, overtime, bonus and fines, round-off, locked months) and one advance balance with a 50% recovery cap | `05` | — (attendance P2.3 is built) | see `PROGRESS.md` | Deferred (not reached by 2026-11-29) |
 | P2.5 Salary slips | A4 slip PDF, cash or UPI salary payments, part payment, final settlement slip | `05` | P2.4; P1.15 PR 2 (PDFs) | see `PROGRESS.md` | Deferred (not reached by 2026-11-29) |
-| P1.16 Returns | Cancelling a bill and credit notes, with a reason; reversing udhaar and advance rows | `02`, `03`; ADR 0047 | — | see `PROGRESS.md` | Deferred (not reached by 2026-11-29) |
+| P1.16 Returns | Cancelling a bill and credit notes, with a reason; reversing udhaar and advance rows | `02`, `03`; ADR 0047 | — | see `PROGRESS.md` | In progress (v2, from 2026-12-25) |
 | P1.17 GST summary export | The GST summary for the accountant, and the purchase register after P2.1 (quotations are their own row above) | `02` | P2.1 for the purchase register | see `PROGRESS.md` | Deferred (not reached by 2026-11-29) |
 | P2.1 Purchase entries | Suppliers and stock coming in on a purchase bill | `04` | — | see `PROGRESS.md` | Deferred (not reached by 2026-11-29) |
 | P1.15 PR 2 PDFs | A4 invoice and udhaar statement PDFs from the worker with headless Chromium; browser printing (#84) already works | `02` #28–#34; ADR 0014 | — | see `PROGRESS.md` | Deferred (not reached by 2026-11-29) |

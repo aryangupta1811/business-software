@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { createDatabase, type Database } from './client.js';
 import { bills, customers, udhaarAccounts, udhaarEntries } from './schema.js';
 import { withBusiness, withNewBusiness, type Transaction } from './tenancy.js';
-import { insertTestBusiness, startTestDatabase, type TestDatabase } from './testing.js';
+import { insertTestBusiness, startTestDatabase, testBill, type TestDatabase } from './testing.js';
 import {
   findUdhaarMismatches,
   lockUdhaarAccount,
@@ -52,37 +52,8 @@ describe('udhaar ledger', () => {
   }
 
   async function addBill(shop: Shop) {
-    const number = ++sequence;
     const [row] = await inShop(shop, (tx) =>
-      tx
-        .insert(bills)
-        .values({
-          branchId: shop.branchId,
-          billKey: crypto.randomUUID(),
-          requestHash: 'x',
-          financialYear: '2026-27',
-          sequence: number,
-          number: `26-27/${String(number)}`,
-          document: 'bill',
-          businessDate: '2026-11-20',
-          priceList: 'retail',
-          supplierStateCode: '27',
-          placeOfSupplyStateCode: '27',
-          tax: 'none',
-          seller: {},
-          grossPaise: 0,
-          subtotalPaise: 0,
-          billDiscountPaise: 0,
-          taxablePaise: 0,
-          cgstPaise: 0,
-          sgstPaise: 0,
-          igstPaise: 0,
-          totalPaise: 0,
-          roundOffPaise: 0,
-          grandTotalPaise: 0,
-          createdBy: shop.ownerId,
-        })
-        .returning({ id: bills.id }),
+      tx.insert(bills).values(testBill(shop, ++sequence)).returning({ id: bills.id }),
     );
     if (row === undefined) throw new Error('no row');
     return row.id;

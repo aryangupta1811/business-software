@@ -52,7 +52,8 @@
     "goBills": "Go to Bills",
     "billPrintReceipt": "Print the saved bill as a receipt",
     "billPrintA4": "Print the saved bill on A4",
-    "billWhatsApp": "Send the saved bill on WhatsApp"
+    "billWhatsApp": "Send the saved bill on WhatsApp",
+    "billCancel": "Cancel the selected bill"
   },
   "connection": {
     "checking": "Checking connection…",
@@ -733,7 +734,8 @@
       "kinds": {
         "opening": "Opening stock",
         "adjustment": "Adjustment",
-        "sale": "Sale"
+        "sale": "Sale",
+        "sale_cancelled": "Bill cancelled"
       },
       "reasons": {
         "damaged": "Damaged",
@@ -1319,6 +1321,10 @@
         "udhaar": {
           "label": "Give udhaar",
           "hint": "Sell on credit to a customer with a name and phone. Past their credit limit, the bill needs your password."
+        },
+        "cancel": {
+          "label": "Cancel bills",
+          "hint": "Only on the day the bill was made, always with a reason. The goods go back into stock and the money is handed back."
         }
       },
       "customers": {
@@ -1722,6 +1728,8 @@
       "billPlain": "Bill",
       "advanceUsed": "Advance used on bill {{number}}",
       "advanceUsedPlain": "Advance used on a bill",
+      "billCancelled": "Bill {{number}} cancelled",
+      "billCancelledPlain": "Bill cancelled",
       "payment": "Payment, {{mode}}",
       "reversal": "Payment taken back",
       "opening": "Opening balance (old notebook)"
@@ -1858,6 +1866,57 @@
       "tax_invoice": "Tax invoice",
       "bill_of_supply": "Bill of supply",
       "bill": "Bill"
+    },
+    "cancel": {
+      "button": "Cancel bill",
+      "badge": "Cancelled",
+      "title": "Cancel bill {{number}}?",
+      "effects": "What will happen",
+      "stock": "Any goods on the bill go back into stock.",
+      "handBack": "You hand back {{amounts}}.",
+      "nothingToHandBack": "There is no money to hand back.",
+      "udhaar": "{{amount}} comes off the customer's udhaar. If they have already paid it, it becomes their advance.",
+      "advance": "{{amount}} goes back to the customer's advance.",
+      "final": "This can't be undone. The bill keeps its number and stays in the list, marked cancelled. To correct a mistake, make a new bill.",
+      "reason": "Why is it being cancelled?",
+      "reasonHint": "For example: wrong item, or the customer changed their mind.",
+      "confirm": "Cancel this bill",
+      "busy": "Cancelling…",
+      "keep": "Keep the bill",
+      "close": "Close",
+      "amounts": {
+        "cash": "{{amount}} in cash",
+        "upi": "{{amount}} by UPI",
+        "card": "{{amount}} by card",
+        "cheque": "{{amount}} paid by cheque"
+      },
+      "done": {
+        "title": "Bill {{number}} is cancelled.",
+        "handBack": "Hand back {{amounts}}.",
+        "nothing": "No money to hand back.",
+        "udhaar": "{{amount}} is off the customer's udhaar.",
+        "advance": "{{amount}} is back in the customer's advance."
+      },
+      "record": {
+        "by": "Cancelled on {{date}} by {{name}}. Reason: {{reason}}",
+        "plain": "Cancelled on {{date}}. Reason: {{reason}}",
+        "refund": "Refund: {{amounts}}."
+      },
+      "blocked": {
+        "not_today": "This bill is from {{date}}. A bill can be cancelled only on the day it was made.",
+        "other_branch": "This bill belongs to another branch. Only the branch that made it can cancel it.",
+        "unknown": "Couldn't check whether this bill can be cancelled."
+      },
+      "errors": {
+        "already_cancelled": "This bill was already cancelled, so nothing changed now. The page shows who cancelled it. Check with them before you hand back any money.",
+        "not_today": "The day has changed since this bill was made. A bill can be cancelled only on its own day, so it was not cancelled.",
+        "other_branch": "This bill belongs to another branch, so it was not cancelled. Only the branch that made it can cancel it.",
+        "forbidden": "This login can't cancel bills, so it was not cancelled. Ask the owner.",
+        "not_found": "This bill can't be found from this login, so it was not cancelled. Ask the owner.",
+        "key_reused": "This try got mixed up with another bill, so it was not cancelled. Press \"Cancel this bill\" again.",
+        "network": "No connection. The bill may already be cancelled: press \"Cancel this bill\" again to check, it is never cancelled twice.",
+        "failed": "Something went wrong. Press \"Cancel this bill\" again, it is never cancelled twice."
+      }
     }
   },
   "dashboard": {

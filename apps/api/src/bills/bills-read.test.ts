@@ -405,6 +405,7 @@ describe('reading saved bills', () => {
         customerName: 'Meena Devi',
         customerPhone: '9876543210',
         paymentModes: ['cash', 'upi'],
+        cancelled: false,
       });
       const walkIn = await sell(owner, rice);
       const [latest] = (await list(owner)).body.bills;

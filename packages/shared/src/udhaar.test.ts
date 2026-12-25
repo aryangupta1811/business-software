@@ -26,6 +26,7 @@ function entry(kind: LedgerEntry['kind'], amountPaise: number, extra: Partial<Le
     amountPaise,
     dueDate: amountPaise > 0 ? `2026-12-${String(counter).padStart(2, '0')}` : null,
     reversesEntryId: null,
+    billId: null,
     ...extra,
   } satisfies LedgerEntry;
 }
@@ -130,6 +131,45 @@ describe('unpaidEntries (design §4: oldest bills first, computed)', () => {
     // Paid down past the opening, the bill is eaten into last.
     const second = entry('payment', -1_000);
     expect(owed([bill, p, opening, second], 400)).toEqual([[bill.id, 400]]);
+  });
+
+  describe('with a cancelled bill (P1.16 design section 5: it never happened)', () => {
+    const A = 'bill-a';
+    const B = 'bill-b';
+
+    it('keeps the older bill owed, with its own due date, when a newer one is cancelled', () => {
+      const old = entry('bill', 600, { billId: A, dueDate: '2026-10-01' });
+      const wrong = entry('bill', 600, { billId: B, dueDate: '2026-12-31' });
+      const cancelled = entry('bill_cancelled', -600, { billId: B });
+      expect(unpaidEntries([old, wrong, cancelled], 600)).toEqual([
+        { entry: old, unpaidPaise: 600 },
+      ]);
+    });
+
+    it('leaves out the advance it used too, so the advance covers the next bill', () => {
+      const paid = entry('payment', -500);
+      const used = entry('advance_used', 500, { billId: B });
+      const owes = entry('bill', 300, { billId: B });
+      const cancelled = entry('bill_cancelled', -800, { billId: B });
+      expect(unpaidEntries([paid, used, owes, cancelled], -500)).toEqual([]);
+      const next = entry('bill', 700, { billId: A });
+      expect(owed([paid, used, owes, cancelled, next], 200)).toEqual([[next.id, 200]]);
+    });
+
+    it('lets a payment made for the cancelled bill clear the older bill instead', () => {
+      const old = entry('bill', 1_000, { billId: A });
+      const wrong = entry('bill', 600, { billId: B });
+      const paid = entry('payment', -700);
+      const cancelled = entry('bill_cancelled', -600, { billId: B });
+      expect(owed([old, wrong, paid, cancelled], 300)).toEqual([[old.id, 300]]);
+    });
+
+    it('leaves the entries that belong to no bill alone', () => {
+      const opening = entry('opening', 400);
+      const wrong = entry('bill', 600, { billId: B });
+      const cancelled = entry('bill_cancelled', -600, { billId: B });
+      expect(owed([opening, wrong, cancelled], 400)).toEqual([[opening.id, 400]]);
+    });
   });
 
   it('keeps each entry as given, with its own due date', () => {

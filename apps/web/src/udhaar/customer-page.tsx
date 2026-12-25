@@ -450,6 +450,10 @@ function entryTitle(t: TFunction, entry: UdhaarEntryView): string {
       return entry.billNumber === null
         ? t('udhaar.entry.advanceUsedPlain')
         : t('udhaar.entry.advanceUsed', { number: entry.billNumber });
+    case 'bill_cancelled':
+      return entry.billNumber === null
+        ? t('udhaar.entry.billCancelledPlain')
+        : t('udhaar.entry.billCancelled', { number: entry.billNumber });
     case 'payment':
       return t('udhaar.entry.payment', {
         mode: entry.mode === null ? '' : t(`billing.payment.modes.${entry.mode}`),

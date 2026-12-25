@@ -44,7 +44,7 @@ Update this as the project grows.
 | Largest exact amount in JavaScript | ≈ ₹90 lakh crore in paise (2^53) | ADR 0008 |
 | Business types in v1 | 5 | Module 00 |
 | Modules | 10 (00–09) | `docs/requirements/` |
-| ADRs | 50 (16 at kickoff) | `docs/decisions/` |
+| ADRs | 51 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
 | Automated tests | 3,024 on `main` (2026-12-24, after #104): 1,225 shared, 127 print, 710 web, 371 db, 591 api | `pnpm test` |
 | Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
@@ -2011,7 +2011,6 @@ Entry format:
 - **Say it in an interview:** "My job queue needs table-creation and delete rights, so it logs in as its own role that owns only a `pgboss` schema, and my tests prove it can't read business tables and the app's role can't touch the queue. Adding the schema broke my nightly backup restore, because the dump named a role the empty restore server didn't have. The drill tests caught it before deploy, and the queue's scratch data is excluded since the outbox table keeps the permanent record."
 - **Follow-ups to expect:** why not one role with more rights? (the role that touches business data would also get CREATE, and owners skip row-level security) What if a job is lost? (delivery is at least once; the outbox table is the permanent record and can be replayed) Why a bounded retry at startup? (a server may boot before its database, but a worker with no queue should fail loudly, not sit idle)
 
-
 ### 2026-11-22 — Staff permissions: store the changes from the defaults, not the list `#database` `#architecture` `#security` `#decision` → ADR 0044
 - **What happened:** P1.5 lets the owner choose what each cashier may do. The obvious design stores each person's full permission list. But every later module adds permissions, and some are on for staff by default (recording an udhaar payment). A login made before that module would miss the permission, and a migration can't fix it: the migration role sees no `users` rows under forced row-level security. So each login stores only two arrays, `permissions_added` and `permissions_removed`, and the effective set is `((defaults ∪ added) − removed)`, minus any switch whose parent is off, plus `session.own`. The defaults live in code (`STAFF_SWITCHES`). The database does not check the names, because the list would need a migration with every module; Zod checks them on the way in and the reader ignores any name it doesn't know or that is owner-only, so bad data can never grant anything.
 - **Why / what I learned:** where a default lives decides who it applies to. A default in code applies to everyone who never made a choice, including people created before the feature existed; a stored full list freezes the past. I also learned to write the "can't grant by accident" rule as a test (a stored `staff.manage` is ignored) rather than rely on the writer being careful.
@@ -2101,7 +2100,6 @@ Entry format:
 - **Why / what I learned:** JavaScript dates have millisecond precision and PostgreSQL timestamps have microseconds. `now()` is the transaction start, say 01.088400; a `new Date()` taken a few microseconds later is truncated to 01.088, which is *earlier*. Two clocks with different precision can disagree about order inside one millisecond. The app avoids it by stamping both columns with the database's `now()`. The test now raises the alert a minute earlier (#67).
 - **Say it in an interview:** "A flaky test turned out to be a precision race: the test's clock had milliseconds and the database's microseconds, so a 'later' timestamp could sort earlier. In production every timestamp in a row comes from one clock, the database's, and in tests I never mix the two for values a constraint compares."
 - **Follow-ups to expect:** why didn't it fail locally? (it needs the insert to land in the same millisecond as the transaction start, which is rare and depends on machine speed).
-
 
 ### 2026-11-22 — A password that must come back for a second request, without living in React state `#frontend` `#security` `#gotcha`
 - **What happened:** the owner's first login on a new computer in a business with two shops answers `409 choose_branch` and the browser must ask "which shop is this computer in?" and then send the same login again with the choice. Keeping the password for that second request would normally mean storing it in React state. Instead the login form stays mounted and its email and password boxes keep their text; the branch list appears inside the same form, and the second submit reads the boxes again. Two smaller things the same day: a route's `staticData` (`branchPicker: true`) decides which pages show the branch picker, so the picker never appears on a page that ignores it; and a context plus its hook had to live in a separate file from the provider component, or the `react-refresh/only-export-components` lint rule fails.
@@ -2510,3 +2508,33 @@ Entry format:
 - **Why / what I learned:** focus and the caret are two different things, and `focus()` on a field that already has the focus does nothing. My first idea (close the dialog before removing its fields) sounded right and failed in a small test page, so I tested each idea there before touching the app. The way a test types matters too: DevTools has two ways to send text, and the one that inserts it directly worked even with the bug, so it would have hidden it. The test DOM (jsdom) has no real caret, so the unit test checks the leave-and-enter-again step and real browsers check the typing.
 - **Say it in an interview:** "Cashiers would have lost the first scan after each payment. I reduced it to a ten-line page, compared the fixes there using real key events, and found that Chrome restores focus without the caret. One shared hook fixed every dialog, and I ran the same script on the old and new code in Chrome and Edge."
 - **Follow-ups to expect:** why not call `focus()` again in each screen? (it does nothing on a field that already has the focus, and the next dialog would forget it); how do you test what jsdom can't show? (check the step in a unit test, and the result in a real browser driven over the DevTools protocol).
+
+### 2026-12-25 — Cancelling a bill without touching the bill `#architecture` `#database` `#money`
+- **What happened:** a cancelled bill is a new row in `bill_cancellations`; the bill never changes (ADR 0051). One transaction writes that row, brings the stock back at the cost it left at, takes the bill's udhaar and advance off the customer's account, and logs it. In the real app I cancelled a cash bill, a split cash, UPI and udhaar bill, and an advance bill: stock, balances, sales and profit came back to exactly what they were.
+- **Why / what I learned:** the app's database user may not update `bills`, and PostgreSQL asks for that right even to lock a row with `SELECT … FOR UPDATE`. So both cancels take an advisory lock on the bill's id, and look for an earlier cancellation only after they hold it. A unique key on the bill stands behind that.
+- **Say it in an interview:** "A saved bill is a legal document, so undoing it is a new record, not an edit. Two people can press Cancel together: an advisory lock makes them queue, and a unique constraint is the backstop."
+- **Follow-ups to expect:** why check after the lock? (before it, you can't see what the other transaction is about to commit); what protects an advisory lock? (only convention, so every correction calls the same function).
+
+### 2026-12-25 — A cancelled bill is not a payment `#money` `#mistake`
+- **What happened:** udhaar payments clear the oldest bill first. If a cancellation were just a negative entry, it would act like a payment: a customer with an old unpaid ₹600 bill and a new, cancelled ₹600 bill would be shown owing the new one, and the old one's overdue date would vanish. The rule now leaves out every entry of a cancelled bill.
+- **Why / what I learned:** a balance can be right while the story behind it is wrong. Test what the ledger says is owed, not only the total.
+- **Say it in an interview:** "The sum was correct either way. The bug would have been in which bill counted as overdue, so I tested that."
+- **Follow-ups to expect:** why compute it instead of storing it? (ADR 0050: a stored allocation can drift from the ledger).
+
+### 2026-12-25 — A barcode scanner is a keyboard that presses Enter `#frontend` `#gotcha`
+- **What happened:** the cancel box asks for a reason. In a normal form, Enter submits, so one stray scan would have cancelled a bill for good. Enter in that field now does nothing; only the red button does it. Each opening of the box has one request key, so pressing again after a lost connection gets the first answer instead of a second cancellation.
+- **Why / what I learned:** know the devices on the counter, not only the browser. And no reply doesn't mean nothing happened.
+- **Say it in an interview:** "For an action you can't undo, I removed the convenient shortcut on purpose, because the scanner would have used it."
+- **Follow-ups to expect:** is it still usable without a mouse? (yes: Tab to the button, then Enter).
+
+### 2026-12-25 — The generated migration silently missed two rules `#database` `#gotcha`
+- **What happened:** the migration generator reads our shared package from its built output, not its source. The build was old, so the new stock and udhaar kinds were missing from the generated database checks. Building first fixed it.
+- **Why / what I learned:** generated SQL is a draft. Build what it reads, then read what it wrote.
+- **Say it in an interview:** "I review generated migrations line by line, and this time that is how a missing constraint was found."
+- **Follow-ups to expect:** what would have caught it otherwise? (the first cancellation in the tests: the old check refuses the new kind).
+
+### 2026-12-25 — The backup test that failed only on a busy computer `#testing` `#devops`
+- **What happened:** the restore drill failed in full test runs and passed alone. The error was the 30-second limit, not a wrong count: the test starts a second PostgreSQL, which is slow when other test suites are running. That file now allows 180 seconds.
+- **Why / what I learned:** read the error before calling a test flaky, above all one that guards your data. A time limit should catch a hang, not measure how busy the computer is.
+- **Say it in an interview:** "I raised a timeout only after checking that no assertion had failed."
+- **Follow-ups to expect:** how do you tell slow from broken? (run it alone, and read which line gave up).

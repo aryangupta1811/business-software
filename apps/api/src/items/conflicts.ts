@@ -24,6 +24,16 @@ const CONFLICTS: Record<string, string> = {
   bills_number_unique: 'invoice_number_taken',
 };
 
+/** The unique index a database error broke, if that is what it was. */
+export function brokenUniqueKey(error: unknown): string | undefined {
+  // Drizzle wraps driver errors; PostgreSQL's code and constraint are on `cause`.
+  const cause =
+    error instanceof Error ? (error.cause as Record<string, unknown> | undefined) : undefined;
+  return cause?.code === '23505' && typeof cause.constraint === 'string'
+    ? cause.constraint
+    : undefined;
+}
+
 /**
  * Runs `work` and turns a unique-index refusal from the list above into `409 { code }`. Any
  * other database error stays an error (a 500): it means a bug, not a choice to make again.
@@ -32,11 +42,8 @@ export async function answerConflicts<T>(work: Promise<T>): Promise<T> {
   try {
     return await work;
   } catch (error) {
-    // Drizzle wraps driver errors; PostgreSQL's code and constraint are on `cause`.
-    const cause =
-      error instanceof Error ? (error.cause as Record<string, unknown> | undefined) : undefined;
-    const constraint = cause?.code === '23505' ? cause.constraint : undefined;
-    if (typeof constraint === 'string' && Object.hasOwn(CONFLICTS, constraint)) {
+    const constraint = brokenUniqueKey(error);
+    if (constraint !== undefined && Object.hasOwn(CONFLICTS, constraint)) {
       throw new ConflictException({ code: CONFLICTS[constraint] });
     }
     throw error;

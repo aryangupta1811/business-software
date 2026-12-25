@@ -1,4 +1,5 @@
 import {
+  addMonth,
   formatPaise,
   isCalendarDate,
   MAX_OVERTIME_RATE_PAISE,
@@ -7,12 +8,14 @@ import {
   normalizePhone,
   parseRupees,
   SALARY_KINDS,
+  salaryRateProblem,
   text,
   username,
   uuid,
   type Paise,
   type SalaryInput,
   type SalaryKind,
+  type SalaryRate,
   type StaffView,
 } from '@business-software/shared';
 import { z } from 'zod';
@@ -158,11 +161,19 @@ export const personFormOf = (person: StaffView): PersonForm => ({
 /** ₹12,000, or ₹1,500.50 when there are paise. */
 export const rupeesText = (paise: Paise): string => formatPaise(paise).replace(/\.00$/, '');
 
-/** `count` months from this one, as `YYYY-MM`: where a salary change may start (`05` #30). */
-export function monthOptions(today: string, count: number): string[] {
-  const [year = 0, month = 1] = today.split('-').map(Number);
-  return Array.from({ length: count }, (_, index) => {
-    const at = new Date(Date.UTC(year, month - 1 + index, 1));
-    return `${String(at.getUTCFullYear())}-${String(at.getUTCMonth() + 1).padStart(2, '0')}`;
-  });
+/** A year either way: enough to plan a raise, and to pay someone whose salary was never set. */
+const RATE_MONTHS = 12;
+
+/**
+ * Where a salary may start, as `YYYY-MM`: this month and later ones (`05` #30), and before them
+ * the months this person worked with no salary set at all.
+ */
+export function rateMonths(
+  today: string,
+  person: { joiningDate: string; rates: readonly SalaryRate[] },
+): string[] {
+  const thisMonth = today.slice(0, 7);
+  return Array.from({ length: 2 * RATE_MONTHS }, (_, index) =>
+    addMonth(thisMonth, index - RATE_MONTHS),
+  ).filter((month) => salaryRateProblem(month, today, person) === null);
 }

@@ -29,7 +29,11 @@ For the same bill entered twice:
 
 ## Decision
 
-`purchases`, `purchase_lines`, `purchase_payments` and `purchase_cancellations` are append-only (UPDATE revoked, DELETE never granted); `suppliers` is edited and archived. Cancelling takes the goods out at the cost they came in at, then sets the average to `averageWithout`: the item's movements at that branch played again without this purchase and any cancelled earlier, with counts, write-offs and sales costed at the running average, and returns and cancelled bills at the cost of the replayed sale. The same replay sets the average when sold goods come back, by a return or a cancelled bill, to an item that has a cancelled purchase at that branch. Saving and cancelling lock the supplier's row (`SELECT … FOR UPDATE`) first.
+`purchases`, `purchase_lines`, `purchase_payments` and `purchase_cancellations` are append-only (UPDATE revoked, DELETE never granted); `suppliers` is edited and archived. Cancelling takes the goods out at the cost they came in at, then sets the average to `averageWithout`: the item's movements at that branch played again without this purchase and any cancelled earlier, with counts, write-offs and sales costed at the running average, and returns and cancelled bills at the cost of the replayed sale. The same replay sets the average when sold goods come back, by a return or a cancelled bill, to an item that has a cancelled purchase at any branch.
+
+A branch with no cost of its own borrows the item's last purchase price, which any branch's entry may have set. The replay turns each borrowed cost into what that price would have been without the entries cancelled since (`priceWithoutCancelled`, the same rule that puts the last price back), and cancelling replays the other branches that borrowed one as well. (Added later on 2026-12-25; until then only the entry's own branch was put right.)
+
+Saving and cancelling lock the supplier's row (`SELECT … FOR UPDATE`) first.
 
 ## Why
 
@@ -48,7 +52,10 @@ For the same bill entered twice:
 - Only purchases are left out of the replay. A cancelled bill stays in it, as a sale and the goods coming back.
 - Past bills keep their profit (`04` #11). Goods sold while the mistake stood therefore come back, even after the purchase was cancelled, with the cost on their bill written on the movement, so that bill's profit is undone exactly; only the average ignores it.
 - An item with a cancelled purchase is replayed on every later return, not only once. Other items keep the quick sum.
-- Only the purchase's branch is replayed. A cost another branch took from the item's last purchase price stays.
+- Other branches are put right without locking their stock rows first. That is safe because cancelling holds the item's row `FOR UPDATE`, and every stock movement needs a share of that lock.
+- The cancellation's row is written after the items are locked, so its id sorts after everything that used the mistaken price. The replay compares those ids to know what the price was at each moment.
+- Whether a cost was borrowed is told by its amount: it equals the price a cancelled entry had set. A price typed by hand to exactly the same paisa, while the mistake stood, would be taken for the mistake.
+- At the entry's own branch, stock counted while the mistake stood and nothing else had a cost ends with no average (unknown), not a guessed one. The next movement borrows the last price again.
 - A later correction of purchases (debit notes, P2.2) must take the same supplier lock.
 
 ## Interview note

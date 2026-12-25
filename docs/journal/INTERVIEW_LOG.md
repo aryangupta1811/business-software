@@ -46,7 +46,7 @@ Update this as the project grows.
 | Modules | 10 (00–09) | `docs/requirements/` |
 | ADRs | 52 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 3,603 (2026-12-25, with purchases): 1,287 shared, 173 print, 973 web, 459 db, 711 api | `pnpm test` |
+| Automated tests | 3,782 (2026-12-25): 1,360 shared, 173 print, 1,005 web, 472 db, 772 api | `pnpm test` |
 | Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
@@ -2714,3 +2714,55 @@ Entry format:
 
 - **What happened:** my checking script logged in and was then logged out at once.
 - **Why:** the session cookie is `Secure`. Browsers treat `http://127.0.0.1` as safe and send it; Python's cookie jar only sends it over HTTPS. Before that, the API refused the script with a 403 because its `Origin` header named another port: the cross-site check doing its job.
+
+### 2026-12-25 — The mistake had also travelled to the other branch `#money` `#database` `#bug` → ADR 0052
+
+- **What happened:** the average cost is per branch, but an item's last purchase price is shared by the whole business. A branch with no cost of its own borrows that price, for example when stock is found in a count. Type ₹1,100 instead of ₹110 at shop A, count the item at shop B, cancel the entry at A: shop B still said ₹1,100.
+- **Fix:** cancelling now also replays the branches that borrowed a cancelled price, with the price as it would have been without the mistake.
+- **Why no extra lock:** cancelling already holds the item's row `FOR UPDATE`, and every stock movement asks for a share of it, so nothing can move that item at any branch meanwhile. For the same reason the cancellation row is now written after that lock, so its time-ordered id (UUIDv7) really sorts after everything that saw the wrong price.
+- **My first version still had a hole:** with two mistakes, each cancelled, it only looked for the price of the one being cancelled now, and ₹1,100 stayed. A test comparing random histories with the same days without mistakes, plus one written for that order, now covers it.
+- **Say it in an interview:** "When you undo something, ask who else copied the wrong value. Here a shared price had leaked into another branch's average."
+
+### 2026-12-25 — A finalized salary month is a copy, not a sum `#architecture` `#database` `#decision` → ADR 0054
+
+- **Problem:** pay depends on the register, holidays, weekly off and rate. If every month is worked out when it is read, a holiday added today changes what was paid last year.
+- **Choice:** a draft month is worked out on the spot; finalizing saves the whole month in one append-only row, with each of its days. The register then shows a finalized month from that copy.
+- **Trade-off:** there is no "unfinalize". A mistake is put right with a bonus or a deduction next month, which also leaves a trace.
+
+### 2026-12-25 — Round the running total, not each line `#money` `#concept`
+
+- **Problem:** ₹10,000 ÷ 31 is a fraction. Rounding one day and multiplying can be 15 paise wrong; rounding each line alone gives a slip that doesn't add up.
+- **Fix:** keep exact fractions, round the running total after each line, and let a line be the difference between two totals. The lines then always add up. Random months are tested against the exact fraction.
+
+### 2026-12-25 — Advance and salary due are two balances `#money` `#decision` → ADR 0054
+
+- **Problem:** with one signed balance, giving ₹5,000 as an advance would silently pay an old salary, and "recover at most 50% a month" couldn't be kept.
+- **Choice:** two numbers per person: what they owe the shop, and what the shop owes them. Neither can go below zero, checked by the database too.
+
+### 2026-12-25 — Someone who came back was paid for the days away `#bug` `#product`
+
+- **What happened:** the register calls an unmarked day "present". After leaving and rejoining, every day in between had no mark, so all of them would have been paid.
+- **Fix:** coming back now saves the gap in its own table (`staff_breaks`), and those days are off the register.
+
+### 2026-12-25 — FOR UPDATE can deadlock through a foreign key `#database` `#concept` `#gotcha` → ADR 0054
+
+- **What happened:** two managers record something about each other at the same moment. Each locks one person's row, then the `created_by` foreign key needs a small lock on the other's. Both wait for ever, until PostgreSQL stops one.
+- **Fix:** `FOR NO KEY UPDATE`. It still keeps other writers out, but lets foreign keys through, because the row's id isn't changing.
+
+### 2026-12-25 — "Changed" instead of finalizing a number nobody saw `#backend` `#product`
+
+- **Problem:** the owner looks at ₹9,677 while someone marks an absence at another computer.
+- **Fix:** the screen sends the amount it showed. The server works the pay out again; if it differs, nothing is saved and the screen loads the new figures.
+
+### 2026-12-25 — What the law says about cutting pay `#product`
+
+- The Code on Wages, 2019 allows at most 50% of the wages as deductions and 3% as fines. The app warns and doesn't block (the owner's decision), and a fine is its own kind of deduction so the 3% can be checked.
+
+### 2026-12-25 — Enter on a step that can't be undone `#frontend` `#product`
+
+- Enter saves in every salary form except "Finalize": its box has no field, so the focus starts on Cancel. For a step that can't be undone that is the safer default, so it stays.
+
+### 2026-12-25 — An overloaded laptop looks like broken code `#testing` `#process` `#mistake`
+
+- **What happened:** I ran two halves of the web tests, two database suites and several helpers at once. 17 unrelated tests failed on time limits, and all of them pass on a quiet machine.
+- **What I learned:** run independent parts together only while the computer has room. A failed run on an overloaded one says nothing, so run it again before looking for a bug.

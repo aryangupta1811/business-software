@@ -12,6 +12,7 @@ import { setStaffPermissions, STAFF_KEY, updateStaff, useStaffList } from '../..
 import { OwnerPasswordDialog } from '../../components/owner-password-dialog';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { buttonVariants } from '../../components/ui/button-variants';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { AccountCard } from '../../settings/account-card';
 import { accessOf, limitOf, sameAccess } from '../../staff/access';
@@ -209,6 +210,14 @@ function StaffEditor({
           )}
         </div>
         <div className="flex gap-2">
+          {/* Someone who left is settled there: the last pay, less the advance (05 #4). */}
+          <Link
+            to="/salary/$id"
+            params={{ id: person.id }}
+            className={buttonVariants({ variant: 'secondary' })}
+          >
+            {t(person.active ? 'staff.openSalary' : 'staff.settle')}
+          </Link>
           {hasLogin && (
             <Button
               variant="secondary"

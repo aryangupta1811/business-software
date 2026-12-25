@@ -1,6 +1,7 @@
 // Drizzle table definitions (ADRs 0006, 0027). Every business-owned table uses the helpers
 // below; src/tenancy-guard.test.ts fails if a table misses one.
 import {
+  ADJUSTMENT_KINDS,
   ALERT_FAMILIES,
   ALERT_SUBJECT_TYPES,
   ALERT_TYPES,
@@ -12,6 +13,7 @@ import {
   ATTENDANCE_STATUSES,
   BILL_DOCUMENTS,
   DEFAULT_DUE_DAYS,
+  DEFAULT_RECOVERY_CAP_PERCENT,
   DOCUMENT_KINDS,
   DOCUMENT_STATUSES,
   GST_RATES,
@@ -31,9 +33,12 @@ import {
   RECEIPT_SIZES,
   REFUND_MODES,
   RETURN_REASONS,
+  SALARY_ENTRY_KINDS,
   SALARY_KINDS,
+  SALARY_PAYMENT_MODES,
   STOCK_MOVEMENT_KINDS,
   UDHAAR_ENTRY_KINDS,
+  type SalaryDay,
   type StockAlertDetails,
 } from '@business-software/shared';
 import { sql, type SQL } from 'drizzle-orm';
@@ -2112,6 +2117,308 @@ export const shopHolidays = pgTable(
       .on(t.businessId, t.branchId, t.date)
       .where(sql`${t.branchId} is not null and ${t.archivedAt} is null`),
     check('shop_holidays_name_check', sql`char_length(${t.name}) between 1 and 100`),
+  ],
+);
+
+// ---- Salary and advances (P2.4, design `docs/plans/2026-12-25-p2.4-salary-design.md`; Module 05
+// #10-#23; ADR 0054). Everything but the account is append-only: the migration revokes UPDATE. ----
+
+// The days between leaving and coming back, both ends included: without them, every day away would
+// count as present (`dayStatus`).
+export const staffBreaks = pgTable(
+  'staff_breaks',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    userId: uuid('user_id').notNull(),
+    fromDate: date('from_date', { mode: 'string' }).notNull(),
+    toDate: date('to_date', { mode: 'string' }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('staff_breaks_business_id_id_unique').on(t.businessId, t.id),
+    unique('staff_breaks_from_unique').on(t.businessId, t.userId, t.fromDate),
+    foreignKey({
+      name: 'staff_breaks_user_fk',
+      columns: [t.businessId, t.userId],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    check('staff_breaks_dates_check', sql`${t.fromDate} <= ${t.toDate}`),
+  ],
+);
+
+// A one-off addition, deduction or fine on a month (`05` #16). One added by mistake is taken off
+// by a row that points at it, before the month is finalized.
+export const salaryAdjustments = pgTable(
+  'salary_adjustments',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    userId: uuid('user_id').notNull(),
+    /** Always the 1st of a month. */
+    month: date('month', { mode: 'string' }).notNull(),
+    kind: text('kind').notNull(),
+    amountPaise: money('amount_paise').notNull(),
+    /** Null only on a row that takes another off. */
+    reason: text('reason'),
+    /** The adjustment this row takes off (once). */
+    removesId: uuid('removes_id'),
+    /** Idempotency (ADR 0007 rule 7); null on a row that takes another off, which is unique anyway. */
+    requestKey: uuid('request_key'),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('salary_adjustments_business_id_id_unique').on(t.businessId, t.id),
+    unique('salary_adjustments_request_key_unique').on(t.businessId, t.requestKey),
+    unique('salary_adjustments_removes_unique').on(t.businessId, t.removesId),
+    foreignKey({
+      name: 'salary_adjustments_user_fk',
+      columns: [t.businessId, t.userId],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    foreignKey({
+      name: 'salary_adjustments_removes_fk',
+      columns: [t.businessId, t.removesId],
+      foreignColumns: [t.businessId, t.id],
+    }),
+    foreignKey({
+      name: 'salary_adjustments_created_by_fk',
+      columns: [t.businessId, t.createdBy],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    index('salary_adjustments_month_idx').on(t.businessId, t.month, t.userId),
+    check('salary_adjustments_month_check', sql`extract(day from ${t.month}) = 1`),
+    check('salary_adjustments_kind_check', sql`${t.kind} in (${literals(ADJUSTMENT_KINDS)})`),
+    check('salary_adjustments_amount_check', sql`${t.amountPaise} > 0`),
+    check(
+      'salary_adjustments_removes_check',
+      sql`(${t.removesId} is null) = (${t.reason} is not null)
+        and (${t.removesId} is null) = (${t.requestKey} is not null)
+        and char_length(${t.reason}) between 1 and 200`,
+    ),
+  ],
+);
+
+// One person's finalized month (`05` #19): everything it was worked out from and every line of the
+// result, so the slip never changes, whatever is edited later. Its days are what the register and
+// the month view show from then on.
+export const salaryMonths = pgTable(
+  'salary_months',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    userId: uuid('user_id').notNull(),
+    /** The person's home branch when the month was finalized (`00` #35). */
+    branchId: uuid('branch_id').notNull(),
+    /** Always the 1st of a month. */
+    month: date('month', { mode: 'string' }).notNull(),
+    personName: text('person_name').notNull(),
+    rateKind: text('rate_kind').notNull(),
+    ratePaise: money('rate_paise').notNull(),
+    /** Null: overtime was off. */
+    overtimeRatePaise: money('overtime_rate_paise'),
+    paidLeavesPerMonth: smallint('paid_leaves_per_month').notNull(),
+    /** Each day on the register, as it was paid. */
+    days: jsonb('days').$type<SalaryDay[]>().notNull(),
+    /** The person had left: the whole advance came off (`05` #4). */
+    settlement: boolean('settlement').notNull(),
+    basicPaise: money('basic_paise').notNull(),
+    absentPaise: money('absent_paise').notNull(),
+    offDayWorkPaise: money('off_day_work_paise').notNull(),
+    overtimePaise: money('overtime_paise').notNull(),
+    additionsPaise: money('additions_paise').notNull(),
+    deductionsPaise: money('deductions_paise').notNull(),
+    finesPaise: money('fines_paise').notNull(),
+    recoveryPaise: money('recovery_paise').notNull(),
+    roundOffPaise: money('round_off_paise').notNull(),
+    payablePaise: money('payable_paise').notNull(),
+    /** What was left to return after this month (`05` #22). */
+    advanceAfterPaise: money('advance_after_paise').notNull(),
+    requestKey: uuid('request_key').notNull(),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('salary_months_business_id_id_unique').on(t.businessId, t.id),
+    // With the person in the key, so a ledger entry's month is always their own.
+    unique('salary_months_id_user_unique').on(t.businessId, t.id, t.userId),
+    unique('salary_months_month_unique').on(t.businessId, t.userId, t.month),
+    unique('salary_months_request_key_unique').on(t.businessId, t.requestKey),
+    foreignKey({
+      name: 'salary_months_user_fk',
+      columns: [t.businessId, t.userId],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    foreignKey({
+      name: 'salary_months_branch_fk',
+      columns: [t.businessId, t.branchId],
+      foreignColumns: [branches.businessId, branches.id],
+    }),
+    foreignKey({
+      name: 'salary_months_created_by_fk',
+      columns: [t.businessId, t.createdBy],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    check('salary_months_month_check', sql`extract(day from ${t.month}) = 1`),
+    check('salary_months_rate_kind_check', sql`${t.rateKind} in (${literals(SALARY_KINDS)})`),
+    check('salary_months_rate_check', sql`${t.ratePaise} > 0 and ${t.overtimeRatePaise} > 0`),
+    check('salary_months_days_check', sql`jsonb_typeof(${t.days}) = 'array'`),
+    check(
+      'salary_months_amounts_check',
+      sql`${t.basicPaise} >= 0 and ${t.absentPaise} >= 0 and ${t.offDayWorkPaise} >= 0 and ${t.overtimePaise} >= 0 and ${t.additionsPaise} >= 0 and ${t.deductionsPaise} >= 0 and ${t.finesPaise} >= 0 and ${t.recoveryPaise} >= 0 and ${t.payablePaise} >= 0 and ${t.advanceAfterPaise} >= 0`,
+    ),
+    check(
+      'salary_months_total_check',
+      sql`${t.payablePaise} = ${t.basicPaise} - ${t.absentPaise} + ${t.offDayWorkPaise} + ${t.overtimePaise} + ${t.additionsPaise} - ${t.deductionsPaise} - ${t.finesPaise} - ${t.recoveryPaise} + ${t.roundOffPaise}
+        and ${t.payablePaise} % 100 = 0 and abs(${t.roundOffPaise}) <= 50`,
+    ),
+  ],
+);
+
+// A person's two running balances and how their advance comes back (`05` #20, #21, #23): the row
+// every salary action locks. Written only by moveSalary (src/salary.ts) and the recovery plan.
+export const salaryAccounts = pgTable(
+  'salary_accounts',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    userId: uuid('user_id').notNull(),
+    /** What the person still has to return. */
+    advancePaise: money('advance_paise').notNull().default(0),
+    /** What the shop still has to pay them. */
+    duePaise: money('due_paise').notNull().default(0),
+    /** The recovery per month; null = all at once, 0 = paused. */
+    recoveryPaise: money('recovery_paise'),
+    /** The most of a month's pay a recovery may take. */
+    recoveryCapPercent: smallint('recovery_cap_percent')
+      .notNull()
+      .default(DEFAULT_RECOVERY_CAP_PERCENT),
+    /** The entry that last changed a balance; null means nothing has moved yet. */
+    lastEntryId: uuid('last_entry_id'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('salary_accounts_business_id_id_unique').on(t.businessId, t.id),
+    unique('salary_accounts_user_unique').on(t.businessId, t.userId),
+    foreignKey({
+      name: 'salary_accounts_user_fk',
+      columns: [t.businessId, t.userId],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    foreignKey({
+      name: 'salary_accounts_last_entry_fk',
+      columns: [t.businessId, t.lastEntryId],
+      foreignColumns: [salaryEntries.businessId, salaryEntries.id],
+    }),
+    check('salary_accounts_balances_check', sql`${t.advancePaise} >= 0 and ${t.duePaise} >= 0`),
+    check('salary_accounts_recovery_check', sql`${t.recoveryPaise} >= 0`),
+    check('salary_accounts_cap_check', sql`${t.recoveryCapPercent} between 1 and 100`),
+  ],
+);
+
+// The ledger. Each entry changes one balance, by a signed amount, and keeps both balances after
+// it. A mistake is taken back by a `reversal`, never edited.
+export const salaryEntries = pgTable(
+  'salary_entries',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    userId: uuid('user_id').notNull(),
+    /** The person's home branch at the time (`00` #35). */
+    branchId: uuid('branch_id').notNull(),
+    kind: text('kind').notNull(),
+    advancePaise: money('advance_paise').notNull(),
+    duePaise: money('due_paise').notNull(),
+    advanceAfterPaise: money('advance_after_paise').notNull(),
+    dueAfterPaise: money('due_after_paise').notNull(),
+    /** For a `salary_earned` and an `advance_recovered`. */
+    salaryMonthId: uuid('salary_month_id'),
+    /** For money that changed hands: cash or UPI. */
+    mode: text('mode'),
+    /** For a `reversal`: the entry it takes back (once). */
+    reversesEntryId: uuid('reverses_entry_id'),
+    /** The IST day the entry belongs to (`06` #7). */
+    businessDate: date('business_date', { mode: 'string' }).notNull(),
+    /** Idempotency (ADR 0007 rule 7); a finalized month's entries go by the month's own key. */
+    requestKey: uuid('request_key'),
+    /** Required for an `advance_written_off` and a `reversal`. */
+    reason: text('reason'),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('salary_entries_business_id_id_unique').on(t.businessId, t.id),
+    unique('salary_entries_request_key_unique').on(t.businessId, t.requestKey),
+    // A month is earned once and recovers once; an entry is taken back once.
+    unique('salary_entries_month_unique').on(t.businessId, t.salaryMonthId, t.kind),
+    unique('salary_entries_reverses_unique').on(t.businessId, t.reversesEntryId),
+    unique('salary_entries_id_user_unique').on(t.businessId, t.id, t.userId),
+    foreignKey({
+      name: 'salary_entries_user_fk',
+      columns: [t.businessId, t.userId],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    foreignKey({
+      name: 'salary_entries_branch_fk',
+      columns: [t.businessId, t.branchId],
+      foreignColumns: [branches.businessId, branches.id],
+    }),
+    foreignKey({
+      name: 'salary_entries_month_fk',
+      columns: [t.businessId, t.salaryMonthId, t.userId],
+      foreignColumns: [salaryMonths.businessId, salaryMonths.id, salaryMonths.userId],
+    }),
+    // With the person in the key, so a reversal is always of the same person's entry.
+    foreignKey({
+      name: 'salary_entries_reverses_fk',
+      columns: [t.businessId, t.reversesEntryId, t.userId],
+      foreignColumns: [t.businessId, t.id, t.userId],
+    }),
+    foreignKey({
+      name: 'salary_entries_created_by_fk',
+      columns: [t.businessId, t.createdBy],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    index('salary_entries_user_idx').on(t.businessId, t.userId, t.id),
+    check('salary_entries_kind_check', sql`${t.kind} in (${literals(SALARY_ENTRY_KINDS)})`),
+    check(
+      'salary_entries_amount_check',
+      sql`(${t.kind} = 'advance_given' and ${t.advancePaise} > 0 and ${t.duePaise} = 0)
+        or (${t.kind} in ('advance_repaid', 'advance_recovered', 'advance_written_off') and ${t.advancePaise} < 0 and ${t.duePaise} = 0)
+        or (${t.kind} = 'salary_earned' and ${t.duePaise} > 0 and ${t.advancePaise} = 0)
+        or (${t.kind} = 'salary_paid' and ${t.duePaise} < 0 and ${t.advancePaise} = 0)
+        or (${t.kind} = 'reversal' and (${t.advancePaise} = 0) <> (${t.duePaise} = 0))`,
+    ),
+    check(
+      'salary_entries_after_check',
+      sql`${t.advanceAfterPaise} >= 0 and ${t.dueAfterPaise} >= 0`,
+    ),
+    check(
+      'salary_entries_month_check',
+      sql`(${t.kind} in ('salary_earned', 'advance_recovered')) = (${t.salaryMonthId} is not null)
+        and (${t.salaryMonthId} is null) = (${t.requestKey} is not null)`,
+    ),
+    check(
+      'salary_entries_mode_check',
+      sql`(${t.kind} in ('advance_given', 'advance_repaid', 'salary_paid')) = (${t.mode} is not null)
+        and (${t.mode} is null or ${t.mode} in (${literals(SALARY_PAYMENT_MODES)}))`,
+    ),
+    check(
+      'salary_entries_reverses_check',
+      sql`(${t.kind} = 'reversal') = (${t.reversesEntryId} is not null)`,
+    ),
+    check(
+      'salary_entries_reason_check',
+      sql`(${t.kind} in ('advance_written_off', 'reversal')) = (${t.reason} is not null)
+        and char_length(${t.reason}) between 1 and 200`,
+    ),
   ],
 );
 

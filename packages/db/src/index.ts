@@ -61,11 +61,16 @@ export {
   purchasePayments,
   purchases,
   recoveryKeys,
+  salaryAccounts,
+  salaryAdjustments,
+  salaryEntries,
+  salaryMonths,
   salaryRates,
   SESSION_END_REASONS,
   sessions,
   shopHolidays,
   staffBranches,
+  staffBreaks,
   stockMovements,
   suppliers,
   udhaarAccounts,
@@ -75,6 +80,7 @@ export {
   type AuthTokenKind,
   type SessionEndReason,
 } from './schema.js';
+export { priceWithoutCancelled, readPriceSteps } from './last-price.js';
 export {
   findStockMismatches,
   moveStock,
@@ -85,6 +91,17 @@ export {
   type StockMismatch,
   type StockRuleCode,
 } from './stock.js';
+export {
+  findSalaryMismatches,
+  lockSalaryAccount,
+  moveSalary,
+  SalaryRuleError,
+  type MoveSalaryInput,
+  type SalaryAccountRow,
+  type SalaryEntryRow,
+  type SalaryMismatch,
+  type SalaryRuleCode,
+} from './salary.js';
 export { syncStockAlerts, type SyncScope } from './alerts.js';
 export {
   alsoInBusiness,

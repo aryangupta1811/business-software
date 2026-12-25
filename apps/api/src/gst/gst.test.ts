@@ -645,7 +645,8 @@ describe('the GST summary', () => {
         what,
       ).toBe(Number(saved?.total));
     }
-  });
+    // About 60 bills one after another: 17 seconds alone, longer beside the other suites.
+  }, 90_000);
 
   it('refuses to answer when a bill differs from its lines', async () => {
     const owner = await shop();

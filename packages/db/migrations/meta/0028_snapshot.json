@@ -1,6 +1,6 @@
 {
-  "id": "cb230865-330e-4255-9e55-3f1acbc70c04",
-  "prevId": "e41bbe3d-3cbb-4e0c-934f-69004f1ec736",
+  "id": "c0259f26-4980-44e7-961c-32100203ab72",
+  "prevId": "9da52582-a369-44e8-a5d4-8a61133db065",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6639,6 +6639,1053 @@
       },
       "isRLSEnabled": false
     },
+    "public.salary_accounts": {
+      "name": "salary_accounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "business_id": {
+          "name": "business_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "app_current_business_id()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "advance_paise": {
+          "name": "advance_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "due_paise": {
+          "name": "due_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "recovery_paise": {
+          "name": "recovery_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recovery_cap_percent": {
+          "name": "recovery_cap_percent",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 50
+        },
+        "last_entry_id": {
+          "name": "last_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "salary_accounts_business_id_businesses_id_fk": {
+          "name": "salary_accounts_business_id_businesses_id_fk",
+          "tableFrom": "salary_accounts",
+          "tableTo": "businesses",
+          "columnsFrom": [
+            "business_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "salary_accounts_user_fk": {
+          "name": "salary_accounts_user_fk",
+          "tableFrom": "salary_accounts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "business_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "business_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "salary_accounts_last_entry_fk": {
+          "name": "salary_accounts_last_entry_fk",
+          "tableFrom": "salary_accounts",
+          "tableTo": "salary_entries",
+          "columnsFrom": [
+            "business_id",
+            "last_entry_id"
+          ],
+          "columnsTo": [
+            "business_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "salary_accounts_business_id_id_unique": {
+          "name": "salary_accounts_business_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "id"
+          ]
+        },
+        "salary_accounts_user_unique": {
+          "name": "salary_accounts_user_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "user_id"
+          ]
+        }
+      },
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"salary_accounts\".\"business_id\" = (select app_current_business_id())",
+          "withCheck": "\"salary_accounts\".\"business_id\" = (select app_current_business_id())"
+        },
+        "backup_read": {
+          "name": "backup_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_backup"
+          ],
+          "using": "true"
+        }
+      },
+      "checkConstraints": {
+        "salary_accounts_balances_check": {
+          "name": "salary_accounts_balances_check",
+          "value": "\"salary_accounts\".\"advance_paise\" >= 0 and \"salary_accounts\".\"due_paise\" >= 0"
+        },
+        "salary_accounts_recovery_check": {
+          "name": "salary_accounts_recovery_check",
+          "value": "\"salary_accounts\".\"recovery_paise\" >= 0"
+        },
+        "salary_accounts_cap_check": {
+          "name": "salary_accounts_cap_check",
+          "value": "\"salary_accounts\".\"recovery_cap_percent\" between 1 and 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.salary_adjustments": {
+      "name": "salary_adjustments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "business_id": {
+          "name": "business_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "app_current_business_id()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_paise": {
+          "name": "amount_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removes_id": {
+          "name": "removes_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_key": {
+          "name": "request_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "salary_adjustments_month_idx": {
+          "name": "salary_adjustments_month_idx",
+          "columns": [
+            {
+              "expression": "business_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "salary_adjustments_business_id_businesses_id_fk": {
+          "name": "salary_adjustments_business_id_businesses_id_fk",
+          "tableFrom": "salary_adjustments",
+          "tableTo": "businesses",
+          "columnsFrom": [
+            "business_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "salary_adjustments_user_fk": {
+          "name": "salary_adjustments_user_fk",
+          "tableFrom": "salary_adjustments",
+          "tableTo": "users",
+          "columnsFrom": [
+            "business_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "business_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "salary_adjustments_removes_fk": {
+          "name": "salary_adjustments_removes_fk",
+          "tableFrom": "salary_adjustments",
+          "tableTo": "salary_adjustments",
+          "columnsFrom": [
+            "business_id",
+            "removes_id"
+          ],
+          "columnsTo": [
+            "business_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "salary_adjustments_created_by_fk": {
+          "name": "salary_adjustments_created_by_fk",
+          "tableFrom": "salary_adjustments",
+          "tableTo": "users",
+          "columnsFrom": [
+            "business_id",
+            "created_by"
+          ],
+          "columnsTo": [
+            "business_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "salary_adjustments_business_id_id_unique": {
+          "name": "salary_adjustments_business_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "id"
+          ]
+        },
+        "salary_adjustments_request_key_unique": {
+          "name": "salary_adjustments_request_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "request_key"
+          ]
+        },
+        "salary_adjustments_removes_unique": {
+          "name": "salary_adjustments_removes_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "removes_id"
+          ]
+        }
+      },
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"salary_adjustments\".\"business_id\" = (select app_current_business_id())",
+          "withCheck": "\"salary_adjustments\".\"business_id\" = (select app_current_business_id())"
+        },
+        "backup_read": {
+          "name": "backup_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_backup"
+          ],
+          "using": "true"
+        }
+      },
+      "checkConstraints": {
+        "salary_adjustments_month_check": {
+          "name": "salary_adjustments_month_check",
+          "value": "extract(day from \"salary_adjustments\".\"month\") = 1"
+        },
+        "salary_adjustments_kind_check": {
+          "name": "salary_adjustments_kind_check",
+          "value": "\"salary_adjustments\".\"kind\" in ('addition', 'deduction', 'fine')"
+        },
+        "salary_adjustments_amount_check": {
+          "name": "salary_adjustments_amount_check",
+          "value": "\"salary_adjustments\".\"amount_paise\" > 0"
+        },
+        "salary_adjustments_removes_check": {
+          "name": "salary_adjustments_removes_check",
+          "value": "(\"salary_adjustments\".\"removes_id\" is null) = (\"salary_adjustments\".\"reason\" is not null)\n        and (\"salary_adjustments\".\"removes_id\" is null) = (\"salary_adjustments\".\"request_key\" is not null)\n        and char_length(\"salary_adjustments\".\"reason\") between 1 and 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.salary_entries": {
+      "name": "salary_entries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "business_id": {
+          "name": "business_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "app_current_business_id()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "advance_paise": {
+          "name": "advance_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "due_paise": {
+          "name": "due_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "advance_after_paise": {
+          "name": "advance_after_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "due_after_paise": {
+          "name": "due_after_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "salary_month_id": {
+          "name": "salary_month_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reverses_entry_id": {
+          "name": "reverses_entry_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "business_date": {
+          "name": "business_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_key": {
+          "name": "request_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "salary_entries_user_idx": {
+          "name": "salary_entries_user_idx",
+          "columns": [
+            {
+              "expression": "business_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "salary_entries_business_id_businesses_id_fk": {
+          "name": "salary_entries_business_id_businesses_id_fk",
+          "tableFrom": "salary_entries",
+          "tableTo": "businesses",
+          "columnsFrom": [
+            "business_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "salary_entries_user_fk": {
+          "name": "salary_entries_user_fk",
+          "tableFrom": "salary_entries",
+          "tableTo": "users",
+          "columnsFrom": [
+            "business_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "business_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "salary_entries_branch_fk": {
+          "name": "salary_entries_branch_fk",
+          "tableFrom": "salary_entries",
+          "tableTo": "branches",
+          "columnsFrom": [
+            "business_id",
+            "branch_id"
+          ],
+          "columnsTo": [
+            "business_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "salary_entries_month_fk": {
+          "name": "salary_entries_month_fk",
+          "tableFrom": "salary_entries",
+          "tableTo": "salary_months",
+          "columnsFrom": [
+            "business_id",
+            "salary_month_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "business_id",
+            "id",
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "salary_entries_reverses_fk": {
+          "name": "salary_entries_reverses_fk",
+          "tableFrom": "salary_entries",
+          "tableTo": "salary_entries",
+          "columnsFrom": [
+            "business_id",
+            "reverses_entry_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "business_id",
+            "id",
+            "user_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "salary_entries_created_by_fk": {
+          "name": "salary_entries_created_by_fk",
+          "tableFrom": "salary_entries",
+          "tableTo": "users",
+          "columnsFrom": [
+            "business_id",
+            "created_by"
+          ],
+          "columnsTo": [
+            "business_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "salary_entries_business_id_id_unique": {
+          "name": "salary_entries_business_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "id"
+          ]
+        },
+        "salary_entries_request_key_unique": {
+          "name": "salary_entries_request_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "request_key"
+          ]
+        },
+        "salary_entries_month_unique": {
+          "name": "salary_entries_month_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "salary_month_id",
+            "kind"
+          ]
+        },
+        "salary_entries_reverses_unique": {
+          "name": "salary_entries_reverses_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "reverses_entry_id"
+          ]
+        },
+        "salary_entries_id_user_unique": {
+          "name": "salary_entries_id_user_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "id",
+            "user_id"
+          ]
+        }
+      },
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"salary_entries\".\"business_id\" = (select app_current_business_id())",
+          "withCheck": "\"salary_entries\".\"business_id\" = (select app_current_business_id())"
+        },
+        "backup_read": {
+          "name": "backup_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_backup"
+          ],
+          "using": "true"
+        }
+      },
+      "checkConstraints": {
+        "salary_entries_kind_check": {
+          "name": "salary_entries_kind_check",
+          "value": "\"salary_entries\".\"kind\" in ('advance_given', 'advance_repaid', 'advance_recovered', 'advance_written_off', 'salary_earned', 'salary_paid', 'reversal')"
+        },
+        "salary_entries_amount_check": {
+          "name": "salary_entries_amount_check",
+          "value": "(\"salary_entries\".\"kind\" = 'advance_given' and \"salary_entries\".\"advance_paise\" > 0 and \"salary_entries\".\"due_paise\" = 0)\n        or (\"salary_entries\".\"kind\" in ('advance_repaid', 'advance_recovered', 'advance_written_off') and \"salary_entries\".\"advance_paise\" < 0 and \"salary_entries\".\"due_paise\" = 0)\n        or (\"salary_entries\".\"kind\" = 'salary_earned' and \"salary_entries\".\"due_paise\" > 0 and \"salary_entries\".\"advance_paise\" = 0)\n        or (\"salary_entries\".\"kind\" = 'salary_paid' and \"salary_entries\".\"due_paise\" < 0 and \"salary_entries\".\"advance_paise\" = 0)\n        or (\"salary_entries\".\"kind\" = 'reversal' and (\"salary_entries\".\"advance_paise\" = 0) <> (\"salary_entries\".\"due_paise\" = 0))"
+        },
+        "salary_entries_after_check": {
+          "name": "salary_entries_after_check",
+          "value": "\"salary_entries\".\"advance_after_paise\" >= 0 and \"salary_entries\".\"due_after_paise\" >= 0"
+        },
+        "salary_entries_month_check": {
+          "name": "salary_entries_month_check",
+          "value": "(\"salary_entries\".\"kind\" in ('salary_earned', 'advance_recovered')) = (\"salary_entries\".\"salary_month_id\" is not null)\n        and (\"salary_entries\".\"salary_month_id\" is null) = (\"salary_entries\".\"request_key\" is not null)"
+        },
+        "salary_entries_mode_check": {
+          "name": "salary_entries_mode_check",
+          "value": "(\"salary_entries\".\"kind\" in ('advance_given', 'advance_repaid', 'salary_paid')) = (\"salary_entries\".\"mode\" is not null)\n        and (\"salary_entries\".\"mode\" is null or \"salary_entries\".\"mode\" in ('cash', 'upi'))"
+        },
+        "salary_entries_reverses_check": {
+          "name": "salary_entries_reverses_check",
+          "value": "(\"salary_entries\".\"kind\" = 'reversal') = (\"salary_entries\".\"reverses_entry_id\" is not null)"
+        },
+        "salary_entries_reason_check": {
+          "name": "salary_entries_reason_check",
+          "value": "(\"salary_entries\".\"kind\" in ('advance_written_off', 'reversal')) = (\"salary_entries\".\"reason\" is not null)\n        and char_length(\"salary_entries\".\"reason\") between 1 and 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.salary_months": {
+      "name": "salary_months",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "business_id": {
+          "name": "business_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "app_current_business_id()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_name": {
+          "name": "person_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rate_kind": {
+          "name": "rate_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rate_paise": {
+          "name": "rate_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "overtime_rate_paise": {
+          "name": "overtime_rate_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paid_leaves_per_month": {
+          "name": "paid_leaves_per_month",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "days": {
+          "name": "days",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settlement": {
+          "name": "settlement",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "basic_paise": {
+          "name": "basic_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "absent_paise": {
+          "name": "absent_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "off_day_work_paise": {
+          "name": "off_day_work_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "overtime_paise": {
+          "name": "overtime_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "additions_paise": {
+          "name": "additions_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deductions_paise": {
+          "name": "deductions_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fines_paise": {
+          "name": "fines_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recovery_paise": {
+          "name": "recovery_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "round_off_paise": {
+          "name": "round_off_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payable_paise": {
+          "name": "payable_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "advance_after_paise": {
+          "name": "advance_after_paise",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_key": {
+          "name": "request_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "salary_months_business_id_businesses_id_fk": {
+          "name": "salary_months_business_id_businesses_id_fk",
+          "tableFrom": "salary_months",
+          "tableTo": "businesses",
+          "columnsFrom": [
+            "business_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "salary_months_user_fk": {
+          "name": "salary_months_user_fk",
+          "tableFrom": "salary_months",
+          "tableTo": "users",
+          "columnsFrom": [
+            "business_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "business_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "salary_months_branch_fk": {
+          "name": "salary_months_branch_fk",
+          "tableFrom": "salary_months",
+          "tableTo": "branches",
+          "columnsFrom": [
+            "business_id",
+            "branch_id"
+          ],
+          "columnsTo": [
+            "business_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "salary_months_created_by_fk": {
+          "name": "salary_months_created_by_fk",
+          "tableFrom": "salary_months",
+          "tableTo": "users",
+          "columnsFrom": [
+            "business_id",
+            "created_by"
+          ],
+          "columnsTo": [
+            "business_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "salary_months_business_id_id_unique": {
+          "name": "salary_months_business_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "id"
+          ]
+        },
+        "salary_months_id_user_unique": {
+          "name": "salary_months_id_user_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "id",
+            "user_id"
+          ]
+        },
+        "salary_months_month_unique": {
+          "name": "salary_months_month_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "user_id",
+            "month"
+          ]
+        },
+        "salary_months_request_key_unique": {
+          "name": "salary_months_request_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "request_key"
+          ]
+        }
+      },
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"salary_months\".\"business_id\" = (select app_current_business_id())",
+          "withCheck": "\"salary_months\".\"business_id\" = (select app_current_business_id())"
+        },
+        "backup_read": {
+          "name": "backup_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_backup"
+          ],
+          "using": "true"
+        }
+      },
+      "checkConstraints": {
+        "salary_months_month_check": {
+          "name": "salary_months_month_check",
+          "value": "extract(day from \"salary_months\".\"month\") = 1"
+        },
+        "salary_months_rate_kind_check": {
+          "name": "salary_months_rate_kind_check",
+          "value": "\"salary_months\".\"rate_kind\" in ('monthly', 'daily')"
+        },
+        "salary_months_rate_check": {
+          "name": "salary_months_rate_check",
+          "value": "\"salary_months\".\"rate_paise\" > 0 and \"salary_months\".\"overtime_rate_paise\" > 0"
+        },
+        "salary_months_days_check": {
+          "name": "salary_months_days_check",
+          "value": "jsonb_typeof(\"salary_months\".\"days\") = 'array'"
+        },
+        "salary_months_amounts_check": {
+          "name": "salary_months_amounts_check",
+          "value": "\"salary_months\".\"basic_paise\" >= 0 and \"salary_months\".\"absent_paise\" >= 0 and \"salary_months\".\"off_day_work_paise\" >= 0 and \"salary_months\".\"overtime_paise\" >= 0 and \"salary_months\".\"additions_paise\" >= 0 and \"salary_months\".\"deductions_paise\" >= 0 and \"salary_months\".\"fines_paise\" >= 0 and \"salary_months\".\"recovery_paise\" >= 0 and \"salary_months\".\"payable_paise\" >= 0 and \"salary_months\".\"advance_after_paise\" >= 0"
+        },
+        "salary_months_total_check": {
+          "name": "salary_months_total_check",
+          "value": "\"salary_months\".\"payable_paise\" = \"salary_months\".\"basic_paise\" - \"salary_months\".\"absent_paise\" + \"salary_months\".\"off_day_work_paise\" + \"salary_months\".\"overtime_paise\" + \"salary_months\".\"additions_paise\" - \"salary_months\".\"deductions_paise\" - \"salary_months\".\"fines_paise\" - \"salary_months\".\"recovery_paise\" + \"salary_months\".\"round_off_paise\"\n        and \"salary_months\".\"payable_paise\" % 100 = 0 and abs(\"salary_months\".\"round_off_paise\") <= 50"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.salary_rates": {
       "name": "salary_rates",
       "schema": "",
@@ -7332,6 +8379,130 @@
         }
       },
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.staff_breaks": {
+      "name": "staff_breaks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "business_id": {
+          "name": "business_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "app_current_business_id()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_date": {
+          "name": "from_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_date": {
+          "name": "to_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "staff_breaks_business_id_businesses_id_fk": {
+          "name": "staff_breaks_business_id_businesses_id_fk",
+          "tableFrom": "staff_breaks",
+          "tableTo": "businesses",
+          "columnsFrom": [
+            "business_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "staff_breaks_user_fk": {
+          "name": "staff_breaks_user_fk",
+          "tableFrom": "staff_breaks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "business_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "business_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "staff_breaks_business_id_id_unique": {
+          "name": "staff_breaks_business_id_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "id"
+          ]
+        },
+        "staff_breaks_from_unique": {
+          "name": "staff_breaks_from_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "business_id",
+            "user_id",
+            "from_date"
+          ]
+        }
+      },
+      "policies": {
+        "tenant_isolation": {
+          "name": "tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"staff_breaks\".\"business_id\" = (select app_current_business_id())",
+          "withCheck": "\"staff_breaks\".\"business_id\" = (select app_current_business_id())"
+        },
+        "backup_read": {
+          "name": "backup_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_backup"
+          ],
+          "using": "true"
+        }
+      },
+      "checkConstraints": {
+        "staff_breaks_dates_check": {
+          "name": "staff_breaks_dates_check",
+          "value": "\"staff_breaks\".\"from_date\" <= \"staff_breaks\".\"to_date\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.stock_movements": {

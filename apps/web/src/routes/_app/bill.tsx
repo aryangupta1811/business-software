@@ -1,4 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../api/session';
 import { Button } from '../../components/ui/button';
@@ -10,6 +11,8 @@ import { QueryGate } from '../../items/query-gate';
 export const Route = createFileRoute('/_app/bill')({
   component: Billing,
   staticData: { titleKey: 'nav.billing', permission: 'billing.sell' },
+  validateSearch: (search: Record<string, unknown>): { held?: true } =>
+    search.held === true ? { held: true } : {},
 });
 
 function Billing() {
@@ -17,6 +20,13 @@ function Billing() {
   const session = useSession().data;
   const context = useBillingContext();
   const catalogue = useCatalogue();
+  const navigate = useNavigate();
+  const { held } = Route.useSearch();
+  // "Open the held bills" on the home page asks once: a reload later shows only the counter.
+  const [showHeld] = useState(held === true);
+  useEffect(() => {
+    if (held === true) void navigate({ to: '/bill', search: {}, replace: true });
+  }, [held, navigate]);
 
   return (
     <QueryGate queries={[context]}>
@@ -44,6 +54,7 @@ function Billing() {
             copy={catalogue.copy}
             version={catalogue.version}
             onReload={catalogue.reload}
+            showHeld={showHeld}
           />
         );
       }}

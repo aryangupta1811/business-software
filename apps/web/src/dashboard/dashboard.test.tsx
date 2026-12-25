@@ -1,9 +1,12 @@
-// The owner's home page (P2.9; Module 08): what each widget shows, its empty and failed states,
-// the period and branch choices, and hiding a widget.
+// The owner's home page (P2.9, P2.10; Module 08): what each widget shows, its empty and failed
+// states, the pages it opens, the period and branch choices, the branches next to each other, and
+// hiding a widget. A staff login's page: staff-dashboard.test.tsx.
 import type {
   AttendanceWidget,
+  BranchesWidget,
   PaymentsWidget,
   ProfitWidget,
+  SalaryWidget,
   SalesWidget,
   StockWidget,
   TopItemsWidget,
@@ -12,7 +15,7 @@ import type {
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
-import { fakeApi, OWNER_SESSION, renderAt, STAFF_SESSION, type FakeAnswer } from '../test/fake-api';
+import { fakeApi, OWNER_SESSION, renderAt, type FakeAnswer } from '../test/fake-api';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -31,6 +34,7 @@ const SALES: SalesWidget = {
   inclusivePaise: { current: 2_570_000, previous: 1_180_000 },
   exclusivePaise: { current: 2_300_000, previous: 1_000_000 },
   bills: { current: 2, previous: 1 },
+  returnedPaise: 0,
 };
 
 const PROFIT: ProfitWidget = {
@@ -109,6 +113,19 @@ const ATTENDANCE: AttendanceWidget = {
   people: 5,
 };
 
+const SALARY: SalaryWidget = {
+  month: '2026-10',
+  duePaise: 1_100_000,
+  peopleDue: 2,
+  advancePaise: 500_000,
+  peopleWithAdvance: 1,
+  toFinalize: 1,
+  topDue: [
+    { userId: 'u2', name: 'Bala', duePaise: 900_000 },
+    { userId: 'u1', name: 'Asha', duePaise: 200_000 },
+  ],
+};
+
 const TOP: TopItemsWidget = {
   range: RANGE,
   byMoney: [
@@ -153,14 +170,15 @@ function dashboardApi(
   overrides: Record<string, FakeAnswer | ((body: unknown, url: string) => FakeAnswer)> = {},
 ) {
   return fakeApi(OWNER_SESSION, {
-    'GET /api/dashboard/owner/sales': { body: SALES },
-    'GET /api/dashboard/owner/profit': { body: PROFIT },
-    'GET /api/dashboard/owner/payments': { body: PAYMENTS },
-    'GET /api/dashboard/owner/udhaar': { body: UDHAAR },
-    'GET /api/dashboard/owner/stock': { body: STOCK },
-    'GET /api/dashboard/owner/attendance': { body: ATTENDANCE },
-    'GET /api/dashboard/owner/top-items': { body: TOP },
-    'GET /api/dashboard/owner/layout': { body: { hidden: [] } },
+    'GET /api/dashboard/sales': { body: SALES },
+    'GET /api/dashboard/profit': { body: PROFIT },
+    'GET /api/dashboard/payments': { body: PAYMENTS },
+    'GET /api/dashboard/udhaar': { body: UDHAAR },
+    'GET /api/dashboard/stock': { body: STOCK },
+    'GET /api/dashboard/attendance': { body: ATTENDANCE },
+    'GET /api/dashboard/salary': { body: SALARY },
+    'GET /api/dashboard/top-items': { body: TOP },
+    'GET /api/dashboard/layout': { body: { hidden: [] } },
     ...overrides,
   });
 }
@@ -209,7 +227,7 @@ test('lists what bills were paid with and what udhaar money was taken, apart', a
 
 test('shows what was given back on returns as its own list, only when there was any', async () => {
   dashboardApi({
-    'GET /api/dashboard/owner/payments': {
+    'GET /api/dashboard/payments': {
       body: {
         ...PAYMENTS,
         refunds: [
@@ -243,18 +261,21 @@ test('has no refunds list when nothing was given back', async () => {
 
 test('a day with a return but no bill yet shows its sales below zero, not "nothing sold"', async () => {
   dashboardApi({
-    'GET /api/dashboard/owner/sales': {
+    'GET /api/dashboard/sales': {
       body: {
         ...SALES,
         bills: { ...SALES.bills, current: 0 },
         inclusivePaise: { ...SALES.inclusivePaise, current: -30_000 },
         exclusivePaise: { ...SALES.exclusivePaise, current: -28_000 },
+        returnedPaise: 30_000,
       },
     },
   });
   renderAt('/');
   const sales = await card('Net sales');
   expect(await sales.findByText('-₹300')).toBeInTheDocument();
+  // And says why.
+  expect(sales.getByText(/0 bills · ₹300 of returns taken off/)).toBeInTheDocument();
 });
 
 test('shows what customers owe, what is late and who owes the most', async () => {
@@ -270,6 +291,8 @@ test('shows what customers owe, what is late and who owes the most', async () =>
     'RaviOverdue₹15,000',
     'Meena₹9,000',
   ]);
+  expect(top.getByRole('link', { name: 'Ravi' })).toHaveAttribute('href', '/customers/c1');
+  expect(udhaar.getByRole('link', { name: 'See customers' })).toHaveAttribute('href', '/customers');
 });
 
 test('lists low stock with badges that have words, and links each item to its page', async () => {
@@ -285,7 +308,10 @@ test('lists low stock with badges that have words, and links each item to its pa
   const rice = stock.getByRole('link', { name: /Basmati Rice/ });
   expect(within(rice).getByText('Low')).toBeInTheDocument();
   expect(within(rice).getByText('53.75 kg left, low at 60 kg')).toBeInTheDocument();
-  expect(stock.getByRole('link', { name: 'See all items' })).toHaveAttribute('href', '/items');
+  expect(stock.getByRole('link', { name: 'See every low item' })).toHaveAttribute(
+    'href',
+    '/items?low=true',
+  );
 });
 
 test('counts the staff in, out and off today, and links to the register', async () => {
@@ -301,6 +327,18 @@ test('counts the staff in, out and off today, and links to the register', async 
   );
 });
 
+test('shows salaries still to pay, months to finalize and advances, and opens each page', async () => {
+  dashboardApi();
+  renderAt('/');
+  const salary = await card('Salaries and advances');
+  expect(await salary.findByText('₹11,000')).toBeInTheDocument();
+  expect(salary.getByText('still to pay · 2 people')).toBeInTheDocument();
+  expect(salary.getByText('1 salary for October 2026 not finalized yet')).toBeInTheDocument();
+  expect(salary.getByText('Advances to come back').parentElement).toHaveTextContent('₹5,000');
+  expect(salary.getByRole('link', { name: 'Bala' })).toHaveAttribute('href', '/salary/u2');
+  expect(salary.getByRole('link', { name: 'Open salaries' })).toHaveAttribute('href', '/salary');
+});
+
 test('ranks the best sellers by money, and by quantity on a click', async () => {
   dashboardApi();
   renderAt('/');
@@ -313,7 +351,7 @@ test('ranks the best sellers by money, and by quantity on a click', async () => 
 
 test('a new shop sees a sentence and a link to Billing, not zeros', async () => {
   dashboardApi({
-    'GET /api/dashboard/owner/sales': {
+    'GET /api/dashboard/sales': {
       body: {
         ...SALES,
         inclusivePaise: { current: 0, previous: 0 },
@@ -321,7 +359,7 @@ test('a new shop sees a sentence and a link to Billing, not zeros', async () => 
         bills: { current: 0, previous: 0 },
       },
     },
-    'GET /api/dashboard/owner/udhaar': {
+    'GET /api/dashboard/udhaar': {
       body: {
         ...UDHAAR,
         duePaise: 0,
@@ -330,8 +368,19 @@ test('a new shop sees a sentence and a link to Billing, not zeros', async () => 
         topDebtors: [],
       },
     },
-    'GET /api/dashboard/owner/stock': { body: { lowCount: 0, outCount: 0, rows: [] } },
-    'GET /api/dashboard/owner/attendance': { body: { ...ATTENDANCE, people: 0 } },
+    'GET /api/dashboard/stock': { body: { lowCount: 0, outCount: 0, rows: [] } },
+    'GET /api/dashboard/attendance': { body: { ...ATTENDANCE, people: 0 } },
+    'GET /api/dashboard/salary': {
+      body: {
+        ...SALARY,
+        duePaise: 0,
+        peopleDue: 0,
+        advancePaise: 0,
+        peopleWithAdvance: 0,
+        toFinalize: 0,
+        topDue: [],
+      },
+    },
   });
   renderAt('/');
   const sales = await card('Net sales');
@@ -345,12 +394,14 @@ test('a new shop sees a sentence and a link to Billing, not zeros', async () => 
   const attendance = await card('Attendance today');
   expect(await attendance.findByText('No staff added yet.')).toBeInTheDocument();
   expect(attendance.getByRole('link', { name: 'Add staff' })).toHaveAttribute('href', '/staff');
+  const salary = await card('Salaries and advances');
+  expect(await salary.findByText('No salary or advance is pending.')).toBeInTheDocument();
 });
 
 test('a widget that fails shows its own error and Try again; the others keep working', async () => {
   let attempts = 0;
   dashboardApi({
-    'GET /api/dashboard/owner/profit': () => {
+    'GET /api/dashboard/profit': () => {
       attempts += 1;
       return attempts === 1 ? { status: 500, body: { code: 'server' } } : { body: PROFIT };
     },
@@ -365,7 +416,7 @@ test('a widget that fails shows its own error and Try again; the others keep wor
 });
 
 test('a widget that gets an answer it cannot read fails alone', async () => {
-  dashboardApi({ 'GET /api/dashboard/owner/payments': { body: { status: 'ok' } } });
+  dashboardApi({ 'GET /api/dashboard/payments': { body: { status: 'ok' } } });
   renderAt('/');
   expect(await (await card('Payments')).findByRole('alert')).toHaveTextContent(
     'Couldn’t load this.',
@@ -380,7 +431,7 @@ test('asks for the period that is picked, and not a custom one until both dates 
   await userEvent.click(screen.getByRole('button', { name: 'This week' }));
   await vi.waitFor(() => {
     expect(api.fetchMock.mock.calls.map(([url]) => url)).toContain(
-      '/api/dashboard/owner/sales?range=week',
+      '/api/dashboard/sales?range=week',
     );
   });
   const before = api.fetchMock.mock.calls.length;
@@ -390,7 +441,7 @@ test('asks for the period that is picked, and not a custom one until both dates 
   fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-12' } });
   await vi.waitFor(() => {
     expect(api.fetchMock.mock.calls.map(([url]) => url)).toContain(
-      '/api/dashboard/owner/sales?range=custom&from=2026-11-10&to=2026-11-12',
+      '/api/dashboard/sales?range=custom&from=2026-11-10&to=2026-11-12',
     );
   });
 });
@@ -408,13 +459,13 @@ test('a custom period that ends before it starts says so and asks for nothing', 
 
 test('hides a widget, saves that for the person, and stops asking for it', async () => {
   const api = dashboardApi({
-    'PUT /api/dashboard/owner/layout': (body) => ({ body }),
+    'PUT /api/dashboard/layout': (body) => ({ body }),
   });
   renderAt('/');
   await card('Gross profit');
   await userEvent.click(screen.getByText('Widgets'));
   await userEvent.click(screen.getByRole('checkbox', { name: 'Gross profit' }));
-  expect(api.sent('PUT', '/api/dashboard/owner/layout').map(({ body }) => body)).toEqual([
+  expect(api.sent('PUT', '/api/dashboard/layout').map(({ body }) => body)).toEqual([
     { hidden: ['profit'] },
   ]);
   expect(screen.queryByRole('heading', { name: 'Gross profit' })).not.toBeInTheDocument();
@@ -423,7 +474,7 @@ test('hides a widget, saves that for the person, and stops asking for it', async
 
 test('does not draw or ask for a widget the owner hid before', async () => {
   const api = dashboardApi({
-    'GET /api/dashboard/owner/layout': { body: { hidden: ['profit', 'top_items'] } },
+    'GET /api/dashboard/layout': { body: { hidden: ['profit', 'top_items'] } },
   });
   renderAt('/');
   await card('Net sales');
@@ -431,37 +482,120 @@ test('does not draw or ask for a widget the owner hid before', async () => {
     expect(screen.queryByRole('heading', { name: 'Gross profit' })).not.toBeInTheDocument();
   });
   expect(screen.queryByRole('heading', { name: 'Top sellers' })).not.toBeInTheDocument();
-  expect(api.sent('GET', '/api/dashboard/owner/top-items?range=today')).toHaveLength(0);
+  expect(api.sent('GET', '/api/dashboard/top-items?range=today')).toHaveLength(0);
 });
 
-test('shows every branch added up to begin with, when there are several', async () => {
-  const api = fakeApi(
+const SECOND = '00000000-0000-4000-8000-0000000000c1';
+
+const BRANCHES: BranchesWidget = {
+  range: RANGE,
+  rows: [
+    {
+      branchId: SECOND,
+      name: 'Second shop',
+      archived: false,
+      inclusivePaise: { current: 2_000_000, previous: 1_000_000 },
+      bills: 14,
+      profitPaise: 300_000,
+    },
+    {
+      branchId: OWNER_SESSION.branch.id,
+      name: 'Main shop',
+      archived: false,
+      inclusivePaise: { current: 600_000, previous: 180_000 },
+      bills: 5,
+      profitPaise: 100_000,
+    },
+    {
+      branchId: '00000000-0000-4000-8000-0000000000c2',
+      name: 'Old shop',
+      archived: true,
+      inclusivePaise: { current: -30_000, previous: 0 },
+      bills: 0,
+      profitPaise: -10_000,
+    },
+  ],
+};
+
+function twoBranches(overrides: Record<string, FakeAnswer> = {}) {
+  return fakeApi(
     { ...OWNER_SESSION, branchCount: 2 },
     {
       'GET /api/branches/picker': {
         body: [
           { id: OWNER_SESSION.branch.id, code: 'HO', name: 'Main shop' },
-          { id: '00000000-0000-4000-8000-0000000000c1', code: 'S2', name: 'Second shop' },
+          { id: SECOND, code: 'S2', name: 'Second shop' },
         ],
       },
-      'GET /api/dashboard/owner/sales': { body: SALES },
-      'GET /api/dashboard/owner/layout': { body: { hidden: [] } },
+      'GET /api/dashboard/sales': { body: SALES },
+      'GET /api/dashboard/branches': { body: BRANCHES },
+      'GET /api/dashboard/layout': { body: { hidden: [] } },
+      'GET /api/bills': { body: { bills: [], next: null } },
+      ...overrides,
     },
   );
+}
+
+const cellsOf = (row: HTMLElement) =>
+  within(row)
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent);
+
+test('shows every branch added up to begin with, when there are several', async () => {
+  const api = twoBranches();
   renderAt('/');
   await card('Net sales');
   expect(
-    api.fetchMock.mock.calls.some(
-      ([url]) => url === '/api/dashboard/owner/sales?range=today&branch=all',
-    ),
+    api.fetchMock.mock.calls.some(([url]) => url === '/api/dashboard/sales?range=today&branch=all'),
   ).toBe(true);
   expect(await screen.findByRole('combobox', { name: 'Branch shown' })).toHaveValue('all');
 });
 
-test('staff keep the welcome page: no shop totals, and no dashboard requests', async () => {
-  const api = fakeApi(STAFF_SESSION);
+test('puts the branches next to each other, and a press on one shows only that branch', async () => {
+  const api = twoBranches();
   renderAt('/');
-  expect(await screen.findByRole('heading', { name: 'Welcome' })).toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: 'Net sales' })).not.toBeInTheDocument();
-  expect(api.fetchMock.mock.calls.some(([url]) => url.startsWith('/api/dashboard'))).toBe(false);
+  const branches = await card('Branches');
+  const second = await branches.findByRole('row', { name: /Second shop/ });
+  expect(cellsOf(second)).toEqual(['₹20,000', 'Up 100%', '14', '₹3,000']);
+  // An archived branch is in the sum, but there is nothing to switch to.
+  const old = branches.getByRole('row', { name: /Old shop/ });
+  expect(within(old).getByText('Archived')).toBeInTheDocument();
+  expect(within(old).queryByRole('button')).toBeNull();
+
+  await userEvent.click(within(second).getByRole('button', { name: 'Second shop' }));
+  expect(screen.getByRole('combobox', { name: 'Branch shown' })).toHaveValue(SECOND);
+  // One branch has nothing to stand next to.
+  expect(screen.queryByRole('heading', { name: 'Branches' })).toBeNull();
+  expect(api.sent('GET', `/api/dashboard/sales?range=today&branch=${SECOND}`)).toHaveLength(1);
+});
+
+test('leaves profit out of the branches too when the owner hid it', async () => {
+  twoBranches({ 'GET /api/dashboard/layout': { body: { hidden: ['profit'] } } });
+  renderAt('/');
+  const second = await (await card('Branches')).findByRole('row', { name: /Second shop/ });
+  expect(cellsOf(second)).toEqual(['₹20,000', 'Up 100%', '14']);
+  expect(screen.queryByRole('columnheader', { name: 'Gross profit' })).toBeNull();
+});
+
+test('a shop with one branch hears nothing about branches', async () => {
+  const api = dashboardApi();
+  renderAt('/');
+  await card('Net sales');
+  await userEvent.click(screen.getByText('Widgets'));
+  expect(screen.queryByText('Branches')).toBeNull();
+  expect(screen.queryByRole('combobox', { name: 'Branch shown' })).toBeNull();
+  expect(api.fetchMock.mock.calls.some(([url]) => url.includes('/branches'))).toBe(false);
+});
+
+test('opens the bills behind the figure: the same days, at the same branches', async () => {
+  const api = twoBranches();
+  renderAt('/');
+  const sales = await card('Net sales');
+  await userEvent.click(await sales.findByRole('link', { name: 'See the bills' }));
+  await vi.waitFor(() => {
+    // The Bills page on its own would start at this counter's branch, and show another number.
+    expect(api.fetchMock.mock.calls.map(([url]) => url)).toContain(
+      '/api/bills?from=2026-11-18&to=2026-11-18&branch=all',
+    );
+  });
 });

@@ -67,6 +67,7 @@ export class BillsReadService {
         query.from === undefined ? undefined : sql`${bills.businessDate} >= ${query.from}`,
         query.to === undefined ? undefined : sql`${bills.businessDate} <= ${query.to}`,
         query.after === undefined ? undefined : lt(bills.id, query.after),
+        query.mine === undefined ? undefined : eq(bills.createdBy, caller.userId),
       ];
       if (query.q !== undefined) {
         const like = likeText(query.q);

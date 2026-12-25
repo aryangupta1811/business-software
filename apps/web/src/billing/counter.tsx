@@ -7,13 +7,12 @@ import {
   type CartLine,
   type CatalogueItem,
   type Discount,
-  type HeldBillView,
   type PriceList,
   type PrintSize,
   type ResumedBillView,
   type SavedBillView,
 } from '@business-software/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   CircleCheck,
   FileDown,
@@ -52,6 +51,7 @@ import { usePdf, type PdfPhase } from '../printing/use-pdf';
 import { useShortcut } from '../shortcuts/use-shortcut';
 import { PaymentPanel, type PaymentRow } from './payment-panel';
 import type { UdhaarAccess } from './udhaar-access';
+import { HELD_KEY, useHeldBills } from './use-held-bills';
 import { UDHAAR_KEY, useStanding } from '../udhaar/api';
 import { advanceOf, creditCheck, ledgerParts } from '../udhaar/standing';
 import { creditApprovalCovers, type CreditApproval } from './credit';
@@ -117,8 +117,6 @@ function quantityNotice(
   return problem === 'too_much' ? { kind: 'tooMuch' } : { kind: 'badQuantity' };
 }
 
-const HELD_KEY = ['billing', 'held'] as const;
-
 /** What the printing and sharing buttons of a saved bill are doing. */
 type SavedAction = 'idle' | 'busy' | 'printFailed' | 'noPhone' | 'whatsAppFailed';
 
@@ -155,6 +153,7 @@ export function Counter({
   copy,
   version,
   onReload,
+  showHeld = false,
 }: {
   session: ActiveSession;
   context: BillingContext;
@@ -163,6 +162,8 @@ export function Counter({
   version: number;
   /** Loads the whole copy again: the save said the prices changed. */
   onReload: () => Promise<void>;
+  /** Start with the held bills listed, unless a bill is already open here. */
+  showHeld?: boolean;
 }) {
   const { t } = useTranslation();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -184,7 +185,7 @@ export function Counter({
   const [approval, setApproval] = useState<Approval | null>(() => loadApproval(bill.billKey));
   const [asking, setAsking] = useState(false);
   const [holding, setHolding] = useState(false);
-  const [listing, setListing] = useState(false);
+  const [listing, setListing] = useState(showHeld && bill.lines.length === 0);
   const [choosingCustomer, setChoosingCustomer] = useState(false);
   const [customer, setCustomer] = useState<BillCustomer | null>(() =>
     loadCustomer(bill.billKey, bill.customerId),
@@ -239,12 +240,7 @@ export function Counter({
     who: session.user.role === 'owner' ? 'owner' : 'staff',
     setting: context.overCreditLimit,
   };
-  const held = useQuery({
-    queryKey: HELD_KEY,
-    queryFn: () => apiRequest<HeldBillView[]>('GET', '/api/held-bills'),
-    refetchInterval: 60_000,
-    retry: false,
-  });
+  const held = useHeldBills();
 
   useEffect(() => {
     saveOpenBill(session.user.id, bill);

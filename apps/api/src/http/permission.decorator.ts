@@ -11,8 +11,9 @@ export const ALLOW_LOCKED_KEY = 'route:allow-locked';
 /** Anyone may call this route, logged in or not (signup, health). */
 export const Public = () => SetMetadata(PUBLIC_KEY, true);
 
-/** Only a caller holding this permission may call the route; the owner holds them all. */
-export const Permission = (permission: PermissionName) => SetMetadata(PERMISSION_KEY, permission);
+/** Only a caller holding every permission named may call the route; the owner holds them all. */
+export const Permission = (...permissions: readonly [PermissionName, ...PermissionName[]]) =>
+  SetMetadata(PERMISSION_KEY, permissions);
 
 /** Works on a locked owner session too (unlock, log out). Every other route answers 401 locked. */
 export const AllowLocked = () => SetMetadata(ALLOW_LOCKED_KEY, true);

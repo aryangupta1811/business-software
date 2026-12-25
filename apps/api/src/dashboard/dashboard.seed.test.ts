@@ -31,7 +31,7 @@ describe('the dashboard on the seeded demo shop', () => {
   const clock = new FakeClock();
 
   const get = async <T>(path: string) => {
-    const answer = await owner.call('GET', `/dashboard/owner/${path}`);
+    const answer = await owner.call('GET', `/dashboard/${path}`);
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);
     return answer.body as unknown as T;
   };
@@ -161,8 +161,8 @@ describe('the dashboard on the seeded demo shop', () => {
   it('answers every widget quickly on a week of the demo shop', async () => {
     const started = performance.now();
     await Promise.all(
-      ['sales', 'profit', 'payments', 'udhaar', 'stock', 'attendance', 'top-items'].map((name) =>
-        get(`${name}?range=month`),
+      ['sales', 'profit', 'payments', 'udhaar', 'stock', 'attendance', 'salary', 'top-items'].map(
+        (name) => get(`${name}?range=month`),
       ),
     );
     // The target is 0.5 s for the whole dashboard (08 #13); this is a loose guard on a busy

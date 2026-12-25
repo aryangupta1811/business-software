@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session. Older handoffs are in git history: `git log -p docs/HANDOFF.md`.
 
-**Session:** 41 — v2: suppliers and purchases, the GST summary and salaries finished (2026-12-25).
+**Session:** 41 — v2: suppliers and purchases, the GST summary, salaries, dashboards and PDFs finished (2026-12-25).
 
 **How the owner wants v2 run:** finish it without asking about small details. Take the recommended choice, write it down, and merge a PR once it is reviewed, tried in the running app and green. Ask first only for: AWS or anything that costs money, anything that could lose data, changing one of the owner's decisions, and sign-ins or keys only the owner has. The list and the order: `docs/plans/2026-12-25-v2-roadmap.md`.
 
@@ -12,27 +12,33 @@ Overwritten at the end of every session. Older handoffs are in git history: `git
 
 **Fixed: a mistaken purchase now leaves no wrong cost at other branches** (ADR 0052). A branch with no cost of its own borrows the item's last purchase price; cancelling the purchase now corrects that too.
 
-**Done: P2.4 Salary and advances** (ADR 0054, migration `0027`; the PR this file came with). A month is worked out from the register, with bonuses, fines and overtime; finalizing locks it. Advances come back at most 50% a month, salaries can be paid in parts, and someone who left gets a final settlement. Staff see their own finalized months. Tried in the running app in English and Hindi, light and dark, and at 1024 px: advance, bonus, finalize, part payment.
+**Done: P2.4 Salary and advances** (ADR 0054, migration `0027`, #115). A month is worked out from the register, with bonuses, fines and overtime; finalizing locks it. Advances come back at most 50% a month, salaries can be paid in parts, and someone who left gets a final settlement. Staff see their own finalized months. Tried in the running app in English and Hindi, light and dark, and at 1024 px: advance, bonus, finalize, part payment.
 
-**In progress, on local branches in worktrees, not pushed yet:** **P1.15 PR 2 PDFs** (`feat/p1.15-pdfs`, migration `0028`, ADR 0055) and **P2.10 Staff dashboard and branches view** (`feat/p2.10-staff-dashboard`).
+**Done: P2.10 Staff home page and branches side by side** (no migration, #116). Staff see their own sales, held bills, low stock and attendance; the owner can switch on shop sales, profit or udhaar totals per person. Owners with several branches see them next to each other, and there is a card for salaries and advances. Five dashboard numbers that disagreed with their own pages now agree.
 
-**Next step:** review each, merge `main` into it, run the full suites, try it in the app and merge it. Then P2.5 salary slips and the rest of the roadmap.
+**Done: P1.15 PR 2 PDFs** (ADR 0055, migration `0028`; the PR this file came with). Bills, credit notes and udhaar statements download as A4 PDFs in the bill language. The API stores the request, the worker draws it with headless Chromium in its own image, and the same paper is made once.
+
+**Next step:** P2.5 salary slips, which use the same PDF maker: a name in `DOCUMENT_KINDS`, a drawing function in `packages/print/src/document.ts`, a route, and a migration for the `kind` check. Then the rest of the roadmap.
 
 **Watch out for:**
 - **`pnpm` doesn't work in the main checkout.** OneDrive blocks the links in `node_modules` ("Access is denied"). Work in a git worktree outside OneDrive and install there. The lasting fix is moving the repo out of OneDrive (owner's OK first).
 - **After a squash merge**, a branch built on the merged one shows many false conflicts. If `git rev-parse <old tip>^{tree}` equals `origin/main^{tree}`, use `git merge -s ours origin/main`.
 - Build `packages/shared` before `pnpm db:generate`: drizzle-kit reads its `dist`. Then read the SQL.
 - Run the db and api test suites one after the other; both start PostgreSQL containers.
-- **AWS is on hold** (owner). Deploys waiting for approval are out of date. When it resumes: sign in, cancel the superseded runs, state the cost, start RDS then EC2, take a backup, then one deploy of the newest commit. Migrations `0023` (changes rows) to `0027` go with it.
+- **AWS is on hold** (owner). Deploys waiting for approval are out of date. When it resumes: sign in, cancel the superseded runs, state the cost, start RDS then EC2, take a backup, then one deploy of the newest commit. Migrations `0023` (changes rows) to `0028` go with it.
+- **First deploy with PDFs:** make the new package `business-software-worker` public by hand on GitHub, check that the server has about 770 MB more disk free, then measure the worker's memory there.
+- `pnpm dev` starts the worker too, so `.env` needs `QUEUE_DATABASE_URL`, or downloads never get ready.
 - The local practice database has several "BROWSER-CHECK" shops from testing. Harmless; nothing is hard-deleted.
 
 **Open, smaller:**
 - For the owner to confirm (Module 04 #9): the item's last purchase price is stored as the cost of one stock unit after free goods and discount, not the price printed on the supplier's bill.
 - Not tried on purchases: the internet dropping during a save, in the real app (tests cover it); a real scanner.
+- For the owner to confirm (Module 08): the Customers page shows udhaar totals to staff with "Find customers", which is on by default, while #10 hides them on the dashboard; and #7 says profit is the owner's only, while #10 lets the owner switch it on for a person (built as #10 says).
 - A CA should confirm: cancelling only on the same day, the 30 November limit for GST credit notes, and the seven points in section 10 of the GST export design.
 - A CA or labour consultant should confirm the salary warnings (deductions above 50%, fines above 3%), and that an absent day isn't counted as a deduction (salary design, section 3).
 - Rare and harmless: one salary request key used at the same instant for two people answers a server error; nothing is saved.
 - A native Hindi reader should check the new texts, for example "वापस शेल्फ़ पर रखें (ख़राब हो तो टिक हटाएँ)".
+- PDFs: a statement of 5,000 lines or more fails in Chromium (4,000 works). `Alt+D` (Download PDF) is also Chrome's address-bar key; it worked in the Chrome we tried. Not tried: the ARM64 image, which GitHub builds after the merge.
 - Not tried: a real scanner and a real thermal printer on the cancel and return boxes; `Alt+R` may clash with AMD's Radeon software on some PCs.
 - Demo visitors can cancel and return the demo shop's bills until the weekly reset.
 - A cancelled amount shows in the green "Paid" column of the customer's ledger. ADR 0043 line 48 is out of date. Other tables may still cut off at 1024 px (bills, attendance, customers, reminders).

@@ -8,6 +8,8 @@ export interface BillFilters {
   to: string;
   /** The owner's branch picker: one branch's id or `all`; undefined without a choice. */
   branch: string | undefined;
+  /** Only the bills this person saved. */
+  mine: boolean;
 }
 
 export const billKeys = {
@@ -26,6 +28,7 @@ export function useBills(filters: BillFilters) {
       if (filters.from !== '') params.set('from', filters.from);
       if (filters.to !== '') params.set('to', filters.to);
       if (filters.branch !== undefined) params.set('branch', filters.branch);
+      if (filters.mine) params.set('mine', 'true');
       if (pageParam !== '') params.set('after', pageParam);
       const query = params.toString();
       return apiRequest<BillListPage>('GET', `/api/bills${query === '' ? '' : `?${query}`}`);

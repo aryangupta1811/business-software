@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   changeBasisPoints,
+  DASHBOARD_WIDGETS,
   dashboardQuerySchema,
   grossProfit,
+  maySeeWidget,
   resolveRange,
   sameTimeYesterday,
 } from './dashboard.js';
+import { PERMISSIONS, type Permission } from './business.js';
+import { effectivePermissions, STAFF_SWITCHES } from './staff.js';
 
 // 2026-11-18 is a Wednesday; 2026-11-28 is a Saturday.
 describe('the date ranges (08 #1, #2, #3)', () => {
@@ -233,5 +237,36 @@ describe('gross profit (08 #7, #8)', () => {
       profitPaise: 0,
       uncostedSalesPaise: 0,
     });
+  });
+});
+
+describe('who may see which widget (08 #10, #11)', () => {
+  const seen = (permissions: readonly Permission[]) =>
+    DASHBOARD_WIDGETS.filter((widget) => maySeeWidget(widget, permissions));
+  const staff = (added: Permission[], removed: Permission[] = []) =>
+    seen(effectivePermissions({ added, removed }));
+
+  it('shows the owner every one', () => {
+    expect(seen(PERMISSIONS)).toEqual([...DASHBOARD_WIDGETS]);
+  });
+
+  it('shows a new staff login low stock only', () => {
+    expect(staff([])).toEqual(['stock']);
+  });
+
+  it('adds what each switch names, and never more than the pages behind it', () => {
+    expect(staff(['dashboard.sales'])).toEqual(['sales', 'payments', 'stock', 'top_items']);
+    expect(staff(['dashboard.sales'], ['items.view'])).toEqual(['sales', 'payments']);
+    expect(staff(['dashboard.udhaar'])).toEqual(['udhaar', 'stock']);
+    expect(staff(['attendance.view_all'])).toEqual(['stock', 'attendance']);
+    expect(staff(['salary.view'])).toEqual(['stock', 'salary']);
+    expect(staff(['salary.pay'])).toEqual(['stock']);
+    // Profit says more than sales, so it can't be on alone; nor sales without the Bills page.
+    expect(staff(['dashboard.profit'])).toEqual(['stock']);
+    expect(staff(['dashboard.sales', 'dashboard.profit'], ['billing.sell'])).toEqual(['stock']);
+  });
+
+  it('keeps the branches next to each other for the owner, whatever is switched on', () => {
+    expect(staff(STAFF_SWITCHES.map((entry) => entry.permission))).not.toContain('branches');
   });
 });

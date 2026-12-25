@@ -2,6 +2,7 @@ import {
   businessDate,
   creditNoteBlock,
   formatPaise,
+  isCalendarDate,
   type BillCancellationView,
   type BillDetailView,
   type BillListItem,
@@ -45,7 +46,23 @@ import { LoadGate } from '../../staff/load-gate';
 export const Route = createFileRoute('/_app/bills')({
   component: Bills,
   staticData: { titleKey: 'nav.bills', permission: 'billing.sell', branchPicker: true },
+  // The home page opens the bills behind a number: their days, and whose they are.
+  validateSearch: (search: Record<string, unknown>): BillsSearch => ({
+    // Named even when wrong: the router keeps the address's own value for a key left out here.
+    from: isDate(search.from) ? search.from : undefined,
+    to: isDate(search.to) ? search.to : undefined,
+    ...(search.mine === true && { mine: true }),
+  }),
 });
+
+interface BillsSearch {
+  from?: string | undefined;
+  to?: string | undefined;
+  mine?: true;
+}
+
+const isDate = (value: unknown): value is string =>
+  typeof value === 'string' && isCalendarDate(value);
 
 /** The last thing done here, in words above the list. */
 type Done =
@@ -66,8 +83,10 @@ function Bills() {
   const scope = useBranchScope();
   const today = businessDate(new Date());
   const [search, setSearch] = useState('');
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
+  const opened = Route.useSearch();
+  const [from, setFrom] = useState(opened.from ?? today);
+  const [to, setTo] = useState(opened.to ?? today);
+  const [mine, setMine] = useState(opened.mine === true);
   const [chosen, setChosen] = useState<string | null>(null);
   const [action, setAction] = useState<Action>('idle');
   const pdf = usePdf();
@@ -81,6 +100,7 @@ function Bills() {
     from,
     to,
     branch: scope.param,
+    mine,
   });
   const rows = bills.data?.pages.flatMap((page) => page.bills) ?? [];
   const selected = rows.find((row) => row.id === chosen) ?? rows[0];
@@ -300,6 +320,19 @@ function Bills() {
             />
           )}
         </Field>
+        {session?.state === 'active' && session.user.role === 'staff' && (
+          <label className="flex h-10 items-center gap-2 text-muted">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={mine}
+              onChange={(event) => {
+                setMine(event.target.checked);
+              }}
+            />
+            {t('bills.mine')}
+          </label>
+        )}
         {clearDates && (
           <Button
             variant="ghost"

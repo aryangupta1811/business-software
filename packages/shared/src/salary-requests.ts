@@ -161,6 +161,28 @@ export interface SalaryMonthView {
   people: SalaryRow[];
 }
 
+/** A month's list added up, for the Salary page and the dashboard card that opens it (08 #5, #9). */
+export interface SalaryTotals {
+  duePaise: Paise;
+  peopleDue: number;
+  advancePaise: Paise;
+  peopleWithAdvance: number;
+  /** People with days in the month whose pay isn't finalized yet. */
+  toFinalize: number;
+}
+
+export function salaryTotals(people: readonly SalaryRow[]): SalaryTotals {
+  const owed = people.filter((row) => row.duePaise > 0);
+  const owing = people.filter((row) => row.advancePaise > 0);
+  return {
+    duePaise: owed.reduce((sum, row) => sum + row.duePaise, 0),
+    peopleDue: owed.length,
+    advancePaise: owing.reduce((sum, row) => sum + row.advancePaise, 0),
+    peopleWithAdvance: owing.length,
+    toFinalize: people.filter((row) => row.slip.id === null && row.slip.daysOnRegister > 0).length,
+  };
+}
+
 export interface SalaryEntryView {
   id: string;
   kind: SalaryEntryKind;

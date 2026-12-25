@@ -1,7 +1,8 @@
 // Integration test on a throwaway PostgreSQL (ADR 0013), over real HTTP with a clock the test
-// moves: every number on the owner's dashboard (P2.9; Module 08). One business per concern keeps
+// moves: every number on the dashboard (P2.9, P2.10; Module 08). One business per concern keeps
 // each figure checkable by hand: sales and profit (08 #1, #2, #6-#8), payments, udhaar (`03` #13),
-// low stock, attendance, top items, the layout (#12), and that only the owner may look.
+// low stock, attendance, top items, the layout (#12), the branches next to each other (#4), a
+// staff login's own numbers and what the owner's switches add (#10, #11).
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
@@ -13,17 +14,24 @@ import {
   DASHBOARD_WIDGETS,
   linePrice,
   priceCreditNote,
+  STAFF_SWITCHES,
+  type AttendancePerson,
   type AttendanceWidget,
+  type BillListPage,
+  type BranchesWidget,
   type CartLine,
   type CatalogueEntry,
   type CatalogueView,
+  type ItemPage,
   type ItemView,
+  type MySalesWidget,
   type PaymentsWidget,
   type ProfitWidget,
   type ReturnOptionsView,
   type SalesWidget,
   type StockWidget,
   type TopItemsWidget,
+  type UdhaarSummaryView,
   type UdhaarWidget,
 } from '@business-software/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -45,6 +53,12 @@ interface Shop {
   scheme: Scheme;
   items: Map<string, string>;
   catalogue: Map<string, CatalogueEntry>;
+}
+
+interface Staff {
+  id: string;
+  username: string;
+  browser: Browser;
 }
 
 interface Line {
@@ -182,10 +196,13 @@ describe('the owner dashboard', () => {
       payments?: { mode: string; amountPaise: number }[];
       customerId?: string;
       who?: Browser;
+      /** A staff login sells, instead of the owner. */
+      staff?: Staff;
     } = {},
   ): Promise<number> {
-    const who = options.who ?? shop.owner;
-    await at(shop, iso, who);
+    const who = options.staff?.browser ?? options.who ?? shop.owner;
+    if (options.staff === undefined) await at(shop, iso, who);
+    else await staffAt(options.staff, iso);
     await loadCatalogue(shop, who);
     const cart: CartLine[] = lines.map((line) => {
       const item = shop.catalogue.get(shop.items.get(line.item) ?? '');
@@ -216,8 +233,93 @@ describe('the owner dashboard', () => {
     return total;
   }
 
+  /** The newest bill's id. */
+  async function newestBill(shop: Shop) {
+    const page = await shop.owner.call('GET', '/bills');
+    return (page.body as unknown as BillListPage).bills[0]?.id ?? '';
+  }
+
+  /** The owner takes `units` of the bill's first line back now, refunded in `restMode`. */
+  async function takeBack(shop: Shop, billId: string, units: number, restMode: 'cash' | 'upi') {
+    const options = (await shop.owner.call('GET', `/bills/${billId}/return-options`))
+      .body as unknown as ReturnOptionsView;
+    const priced = priceCreditNote(options.lines, new Map([[1, units * 1_000]]));
+    const answer = await shop.owner.call('POST', `/bills/${billId}/credit-notes`, {
+      requestKey: crypto.randomUUID(),
+      lines: [{ lineNo: 1, quantityThousandths: units * 1_000, toShelf: true }],
+      reason: 'changed_mind',
+      note: null,
+      restMode,
+      reference: null,
+      shownRefundPaise: priced.refundPaise,
+    });
+    expect(answer.status, JSON.stringify(answer.body)).toBe(201);
+  }
+
+  /** A second branch, and the owner's browser on a computer in it. */
+  async function addBranch(shop: Shop, name: string, code: string) {
+    const made = await shop.owner.call('POST', '/branches', {
+      name,
+      code,
+      address: shop.scheme === 'regular' ? 'Station Road, Pune' : null,
+      pinCode: shop.scheme === 'regular' ? '411001' : null,
+      stateCode: '27',
+      gstin: shop.scheme === 'regular' ? GSTIN : null,
+      drugLicence: null,
+      fssai: null,
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const { id } = made.body as unknown as { id: string };
+    const there = browser();
+    const login = await there.call('POST', '/login', {
+      email: shop.email,
+      password: PASSWORD,
+      branchId: id,
+    });
+    expect(login.status, JSON.stringify(login.body)).toBe(200);
+    return { id, owner: there };
+  }
+
+  /** A staff login on the computer `counter` is on, in a browser of its own. */
+  async function addStaff(shop: Shop, username: string, permissions?: string[]): Promise<Staff> {
+    const made = await shop.owner.call('POST', '/staff', {
+      name: username,
+      homeBranchId: shop.branchId,
+      joiningDate: '2026-01-01',
+      username,
+      password: PASSWORD,
+      ownerPassword: PASSWORD,
+      ...(permissions !== undefined && { permissions }),
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const { id } = made.body as unknown as { id: string };
+    return { id, username, browser: counterOf(shop.owner) };
+  }
+
+  /** Another browser on the same counter computer. */
+  function counterOf(owner: Browser) {
+    const counter = new Browser(base, owner.ip);
+    counter.jar.set('__Host-device', owner.jar.get('__Host-device') ?? '');
+    return counter;
+  }
+
+  async function staffAt(staff: Staff, iso: string) {
+    clock.time = Date.parse(iso);
+    const login = await staff.browser.call('POST', '/login/staff', {
+      username: staff.username,
+      password: PASSWORD,
+    });
+    expect(login.status, JSON.stringify(login.body)).toBe(200);
+  }
+
+  const read = async <T>(who: Browser, path: string) => {
+    const answer = await who.call('GET', path);
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    return answer.body as unknown as T;
+  };
+
   const widget = async <T>(shop: Shop, name: string, query = '') => {
-    const answer = await shop.owner.call('GET', `/dashboard/owner/${name}${query}`);
+    const answer = await shop.owner.call('GET', `/dashboard/${name}${query}`);
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);
     return answer.body as unknown as T;
   };
@@ -373,11 +475,11 @@ describe('the owner dashboard', () => {
       });
 
       it('refuses a custom range without its dates, or the wrong way round', async () => {
-        const wrong = await shop.owner.call('GET', '/dashboard/owner/sales?range=custom');
+        const wrong = await shop.owner.call('GET', '/dashboard/sales?range=custom');
         expect(wrong.status).toBe(400);
         const back = await shop.owner.call(
           'GET',
-          '/dashboard/owner/sales?range=custom&from=2026-11-12&to=2026-11-10',
+          '/dashboard/sales?range=custom&from=2026-11-12&to=2026-11-10',
         );
         expect(back.status).toBe(400);
       });
@@ -469,9 +571,9 @@ describe('the owner dashboard', () => {
 
     describe('who may look, and the layout (08 #12)', () => {
       it('hides nothing at first, and remembers what the owner hid, per person', async () => {
-        const first = await shop.owner.call('GET', '/dashboard/owner/layout');
+        const first = await shop.owner.call('GET', '/dashboard/layout');
         expect(first.body).toEqual({ hidden: [] });
-        const saved = await shop.owner.call('PUT', '/dashboard/owner/layout', {
+        const saved = await shop.owner.call('PUT', '/dashboard/layout', {
           hidden: ['top_items', 'profit', 'profit'],
         });
         expect(saved.status).toBe(200);
@@ -484,21 +586,21 @@ describe('the owner dashboard', () => {
           password: PASSWORD,
           branchId: shop.branchId,
         });
-        expect((await other.call('GET', '/dashboard/owner/layout')).body).toEqual({
+        expect((await other.call('GET', '/dashboard/layout')).body).toEqual({
           hidden: ['profit', 'top_items'],
         });
-        await shop.owner.call('PUT', '/dashboard/owner/layout', { hidden: [] });
+        await shop.owner.call('PUT', '/dashboard/layout', { hidden: [] });
       });
 
       it('refuses a widget that does not exist', async () => {
-        const answer = await shop.owner.call('PUT', '/dashboard/owner/layout', {
+        const answer = await shop.owner.call('PUT', '/dashboard/layout', {
           hidden: ['salaries'],
         });
         expect(answer.status).toBe(400);
         expect(DASHBOARD_WIDGETS).not.toContain('salaries');
       });
 
-      it('is for the owner only: a cashier, even one who may see items, gets 403 everywhere', async () => {
+      it('keeps shop totals from a cashier, whatever other switches are on (08 #10)', async () => {
         const made = await shop.owner.call('POST', '/staff', {
           name: 'Cashier',
           homeBranchId: shop.branchId,
@@ -528,21 +630,18 @@ describe('the owner dashboard', () => {
           'profit',
           'payments',
           'udhaar',
-          'stock',
-          'attendance',
+          'branches',
           'top-items',
           'layout',
         ]) {
-          const answer = await cashier.call('GET', `/dashboard/owner/${path}`);
+          const answer = await cashier.call('GET', `/dashboard/${path}`);
           expect(answer.status, path).toBe(403);
         }
-        expect((await cashier.call('PUT', '/dashboard/owner/layout', { hidden: [] })).status).toBe(
-          403,
-        );
+        expect((await cashier.call('PUT', '/dashboard/layout', { hidden: [] })).status).toBe(403);
       });
 
       it('answers nobody who is not logged in', async () => {
-        const answer = await browser().call('GET', '/dashboard/owner/sales');
+        const answer = await browser().call('GET', '/dashboard/sales');
         expect(answer.status).toBe(401);
       });
     });
@@ -553,10 +652,6 @@ describe('the owner dashboard', () => {
       const shop = await open('cancelled', 'regular');
       await addItem(shop, { key: 'A', price: 11_800, gst: 1800, cost: 7_000, opening: 100 });
       await addItem(shop, { key: 'B', price: 5_000, gst: 0, cost: 4_000, opening: 100 });
-      const newest = async () => {
-        const page = await shop.owner.call('GET', '/bills');
-        return (page.body as unknown as { bills: { id: string }[] }).bills[0]?.id ?? '';
-      };
       const cancel = async (billId: string) => {
         const answer = await shop.owner.call('POST', `/bills/${billId}/cancel`, {
           requestKey: crypto.randomUUID(),
@@ -588,7 +683,7 @@ describe('the owner dashboard', () => {
       // Yesterday: B at 10:00, and A at 11:00. Today: B at 10:00, and A at 11:00 by UPI.
       await sell(shop, '2026-11-17T04:30:00Z', [{ item: 'B', units: 1 }]);
       await sell(shop, '2026-11-17T05:30:00Z', [{ item: 'A', units: 1 }]);
-      const yesterdays = await newest();
+      const yesterdays = await newestBill(shop);
       await at(shop, '2026-11-17T12:30:00Z');
       const kept = { current: 1, previous: 0 };
       expect((await numbers()).bills).toEqual({ current: 2, previous: 0 });
@@ -620,7 +715,7 @@ describe('the owner dashboard', () => {
         ],
       });
 
-      await cancel(await newest());
+      await cancel(await newestBill(shop));
       const onlyB = {
         payments: [{ mode: 'cash', amountPaise: 5_000 }],
         byMoney: [['B', 5_000]],
@@ -640,26 +735,6 @@ describe('the owner dashboard', () => {
   describe('a credit note (08 #6; ADR 0051)', () => {
     let shop: Shop;
 
-    /** Returns `units` of the bill's first line now, with the refund given in `restMode`. */
-    async function giveBack(billId: string, units: number, restMode: 'cash' | 'upi') {
-      const options = (await shop.owner.call('GET', `/bills/${billId}/return-options`))
-        .body as unknown as ReturnOptionsView;
-      const priced = priceCreditNote(options.lines, new Map([[1, units * 1_000]]));
-      const answer = await shop.owner.call('POST', `/bills/${billId}/credit-notes`, {
-        requestKey: crypto.randomUUID(),
-        lines: [{ lineNo: 1, quantityThousandths: units * 1_000, toShelf: true }],
-        reason: 'changed_mind',
-        note: null,
-        restMode,
-        reference: null,
-        shownRefundPaise: priced.refundPaise,
-      });
-      expect(answer.status, JSON.stringify(answer.body)).toBe(201);
-    }
-    const newest = async () => {
-      const page = await shop.owner.call('GET', '/bills');
-      return (page.body as unknown as { bills: { id: string }[] }).bills[0]?.id ?? '';
-    };
     const numbers = async (query = '') => {
       const sales = await widget<SalesWidget>(shop, 'sales', query);
       const profit = await widget<ProfitWidget>(shop, 'profit', query);
@@ -669,6 +744,7 @@ describe('the owner dashboard', () => {
         bills: sales.bills,
         inclusive: sales.inclusivePaise,
         exclusive: sales.exclusivePaise,
+        returned: sales.returnedPaise,
         profit: {
           current: profit.profit.current.profitPaise,
           previous: profit.profit.previous.profitPaise,
@@ -687,9 +763,9 @@ describe('the owner dashboard', () => {
       // The 17th: B at 10:00, three A at 11:00. The 18th: one A comes back at 11:00, by UPI.
       await sell(shop, '2026-11-17T04:30:00Z', [{ item: 'B', units: 1 }]);
       await sell(shop, '2026-11-17T05:30:00Z', [{ item: 'A', units: 3 }]);
-      const billId = await newest();
+      const billId = await newestBill(shop);
       await at(shop, '2026-11-18T05:30:00Z');
-      await giveBack(billId, 1, 'upi');
+      await takeBack(shop, billId, 1, 'upi');
     });
 
     it("comes off on its own day, and never off the bill's", async () => {
@@ -710,6 +786,7 @@ describe('the owner dashboard', () => {
         bills: { current: 0, previous: 2 },
         inclusive: { current: -11_800, previous: 40_400 },
         exclusive: { current: -10_000, previous: 35_000 },
+        returned: 11_800,
         // Its cost comes off too: ₹100 - ₹70.
         profit: { current: -3_000, previous: 10_000 },
         payments: [],
@@ -722,6 +799,7 @@ describe('the owner dashboard', () => {
         bills: { current: 2, previous: 0 },
         inclusive: { current: 40_400, previous: 0 },
         exclusive: { current: 35_000, previous: 0 },
+        returned: 0,
         profit: { current: 10_000, previous: 0 },
         ...billDay,
       });
@@ -733,6 +811,7 @@ describe('the owner dashboard', () => {
         bills: { current: 2, previous: 0 },
         inclusive: { current: 28_600, previous: 0 },
         exclusive: { current: 25_000, previous: 0 },
+        returned: 11_800,
         profit: { current: 7_000, previous: 0 },
         payments: [{ mode: 'cash', amountPaise: 40_400 }],
         refunds: [{ mode: 'upi', amountPaise: 11_800 }],
@@ -776,7 +855,7 @@ describe('the owner dashboard', () => {
 
     it('leaves nothing but the bill count of goods sold and returned on one day', async () => {
       await sell(shop, '2026-11-20T04:30:00Z', [{ item: 'B', units: 2 }]);
-      await giveBack(await newest(), 2, 'cash');
+      await takeBack(shop, await newestBill(shop), 2, 'cash');
       expect(await numbers()).toMatchObject({
         bills: { current: 1, previous: 0 },
         inclusive: { current: 0, previous: 0 },
@@ -834,9 +913,10 @@ describe('the owner dashboard', () => {
         expect(answer.status, JSON.stringify(answer.body)).toBe(201);
         return (answer.body as unknown as { entry: { id: string } }).entry.id;
       };
-      // Last week: ₹30 from Ravi. This week: ₹20 from Ravi by UPI, ₹10 from Meena by cash, and
-      // ₹5 from Meena that is taken back.
-      await pay('2026-11-10T05:00:00Z', ravi, 3_000, 'cash');
+      // From Ravi: ₹10 eight days ago and ₹20 on the 12th, the first of the last seven days. This
+      // week: ₹20 from Ravi by UPI, ₹10 from Meena by cash, and ₹5 from Meena that is taken back.
+      await pay('2026-11-11T05:00:00Z', ravi, 1_000, 'cash');
+      await pay('2026-11-12T05:00:00Z', ravi, 2_000, 'cash');
       await pay('2026-11-17T05:00:00Z', ravi, 2_000, 'upi');
       await pay('2026-11-17T05:05:00Z', meena, 1_000, 'cash');
       const mistaken = await pay('2026-11-17T05:10:00Z', meena, 500, 'cash');
@@ -858,9 +938,22 @@ describe('the owner dashboard', () => {
       expect(udhaar.customersOverdue).toBe(1);
     });
 
-    it('counts the money taken this week from Monday, a payment taken back not counted', async () => {
+    it('counts the money taken in the last seven days, a payment taken back not counted (`03` #12)', async () => {
       const udhaar = await widget<UdhaarWidget>(shop, 'udhaar');
-      expect(udhaar.collectedThisWeekPaise).toBe(3_000);
+      expect(udhaar.collectedThisWeekPaise).toBe(5_000);
+    });
+
+    it('shows what the Customers page it opens shows', async () => {
+      const udhaar = await widget<UdhaarWidget>(shop, 'udhaar');
+      const page = await read<UdhaarSummaryView>(shop.owner, '/udhaar/summary');
+      expect(udhaar).toMatchObject({
+        duePaise: page.owedPaise,
+        overduePaise: page.overduePaise,
+        collectedThisWeekPaise: page.collected.paise,
+      });
+      expect(
+        udhaar.topDebtors.map((row) => [row.name, row.balancePaise, row.overduePaise]),
+      ).toEqual(page.topOwing.map((row) => [row.name, row.balancePaise, row.overduePaise]));
     });
 
     it('says who owes the most, largest first, with what of it is overdue', async () => {
@@ -1033,18 +1126,9 @@ describe('the owner dashboard', () => {
 
     beforeAll(async () => {
       shop = await open('branches', 'unregistered');
-      const made = await shop.owner.call('POST', '/branches', {
-        name: 'Second shop',
-        code: 'S2',
-        address: null,
-        pinCode: null,
-        stateCode: '27',
-        gstin: null,
-        drugLicence: null,
-        fssai: null,
-      });
-      expect(made.status, JSON.stringify(made.body)).toBe(201);
-      second = (made.body as unknown as { id: string }).id;
+      // The second shop's own computer, logged in there.
+      await at(shop, '2026-11-18T04:00:00Z');
+      ({ id: second, owner: secondOwner } = await addBranch(shop, 'Second shop', 'S2'));
       // A: low level 10 at the head office and 5 at the second shop.
       await addItem(shop, {
         key: 'A',
@@ -1056,15 +1140,6 @@ describe('the owner dashboard', () => {
           { branchId: second, lowStockLevel: 5_000 },
         ],
       });
-      // The second shop's own computer, logged in there.
-      secondOwner = browser();
-      clock.time = Date.parse('2026-11-18T04:00:00Z');
-      const login = await secondOwner.call('POST', '/login', {
-        email: shop.email,
-        password: PASSWORD,
-        branchId: second,
-      });
-      expect(login.status, JSON.stringify(login.body)).toBe(200);
       const opened = await secondOwner.call(
         'POST',
         `/items/${shop.items.get('A') ?? ''}/stock/opening`,
@@ -1110,6 +1185,367 @@ describe('the owner dashboard', () => {
         '?branch=0190f0f0-0000-7000-8000-0000000000aa',
       );
       expect(stranger.inclusivePaise.current).toBe(0);
+    });
+
+    describe('next to each other', () => {
+      /** The rows as [name, this period, the one before, bills, profit]. */
+      const rows = async (query = '') =>
+        (await widget<BranchesWidget>(shop, 'branches', query)).rows.map((row) => [
+          row.name,
+          row.inclusivePaise.current,
+          row.inclusivePaise.previous,
+          row.bills,
+          row.profitPaise,
+        ]);
+
+      it("puts the best seller first, each row what the switcher shows for it, adding up to the card's total", async () => {
+        await at(shop, NOW);
+        expect(await rows()).toEqual([
+          ['Second shop', 20_000, 0, 1, 4_000],
+          ['Shop branches', 10_000, 0, 1, 2_000],
+        ]);
+        const { rows: all } = await widget<BranchesWidget>(shop, 'branches');
+        for (const row of all) {
+          const one = await widget<SalesWidget>(shop, 'sales', `?branch=${row.branchId}`);
+          expect(row.inclusivePaise).toEqual(one.inclusivePaise);
+          const profit = await widget<ProfitWidget>(shop, 'profit', `?branch=${row.branchId}`);
+          expect(row.profitPaise).toBe(profit.profit.current.profitPaise);
+        }
+        const total = await widget<SalesWidget>(shop, 'sales');
+        expect(all.reduce((sum, row) => sum + row.inclusivePaise.current, 0)).toBe(
+          total.inclusivePaise.current,
+        );
+      });
+
+      it('takes a return off its own branch on the day it is made, and leaves a cancelled bill out', async () => {
+        const soldThere = await newestBill(shop);
+        await at(shop, '2026-11-19T05:00:00Z', secondOwner);
+        await takeBack({ ...shop, owner: secondOwner }, soldThere, 1, 'cash');
+        await sell(shop, '2026-11-19T05:10:00Z', [{ item: 'A', units: 1 }]);
+        const cancelled = await shop.owner.call('POST', `/bills/${await newestBill(shop)}/cancel`, {
+          requestKey: crypto.randomUUID(),
+          reason: 'Wrong item',
+        });
+        expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(201);
+        await at(shop, '2026-11-19T06:30:00Z');
+        expect(await rows()).toEqual([
+          ['Shop branches', 0, 10_000, 0, 0],
+          ['Second shop', -10_000, 20_000, 0, -2_000],
+        ]);
+        expect(await rows('?range=yesterday')).toEqual([
+          ['Second shop', 20_000, 0, 1, 4_000],
+          ['Shop branches', 10_000, 0, 1, 2_000],
+        ]);
+      });
+
+      it('keeps an archived branch only where it sold something, so the rows still add up', async () => {
+        await at(shop, '2026-11-19T06:30:00Z');
+        const archived = await shop.owner.call('POST', `/branches/${second}/archive`, {
+          ownerPassword: PASSWORD,
+        });
+        expect(archived.status, JSON.stringify(archived.body)).toBe(200);
+        const week = await widget<BranchesWidget>(shop, 'branches', '?range=week');
+        expect(
+          week.rows.map((row) => [row.name, row.archived, row.inclusivePaise.current]),
+        ).toEqual([
+          ['Second shop', true, 10_000],
+          ['Shop branches', false, 10_000],
+        ]);
+        const october = await widget<BranchesWidget>(shop, 'branches', '?range=last_month');
+        expect(october.rows.map((row) => row.name)).toEqual(['Shop branches']);
+      });
+
+      it('shows a business only its own branches', async () => {
+        const other = await open('otherbranches', 'unregistered');
+        await at(other, NOW);
+        const { rows: theirs } = await widget<BranchesWidget>(other, 'branches');
+        expect(theirs.map((row) => row.name)).toEqual(['Shop otherbranches']);
+      });
+    });
+  });
+
+  describe('low stock over several branches', () => {
+    it('counts an item once, as the Items page it opens does, and never for an archived branch', async () => {
+      const shop = await open('lowbranches', 'unregistered');
+      await at(shop, NOW);
+      const second = await addBranch(shop, 'Second shop', 'S2');
+      const levels = [
+        { branchId: shop.branchId, lowStockLevel: 10_000 },
+        { branchId: second.id, lowStockLevel: 5_000 },
+      ];
+      // Low is short at both; Half only at the second shop, which never had any.
+      await addItem(shop, { key: 'Low', price: 1_000, cost: 800, opening: 8, levels });
+      await addItem(shop, { key: 'Half', price: 1_000, cost: 800, opening: 50, levels });
+      const listed = async () =>
+        (await read<ItemPage>(shop.owner, '/items?low=true&branch=all')).items.map(
+          (item) => item.name,
+        );
+      const before = await widget<StockWidget>(shop, 'stock');
+      expect(before.rows).toHaveLength(3);
+      expect([before.lowCount, before.outCount]).toEqual([2, 2]);
+      expect(await listed()).toEqual(['Half', 'Low']);
+
+      const archived = await shop.owner.call('POST', `/branches/${second.id}/archive`, {
+        ownerPassword: PASSWORD,
+      });
+      expect(archived.status, JSON.stringify(archived.body)).toBe(200);
+      const after = await widget<StockWidget>(shop, 'stock');
+      expect([after.lowCount, after.outCount]).toEqual([1, 0]);
+      expect(await listed()).toEqual(['Low']);
+    });
+  });
+
+  describe("a staff login's own sales today (08 #10)", () => {
+    let shop: Shop;
+    let meena: Staff;
+    let ravi: Staff;
+    const mine = (who: Staff) => read<MySalesWidget>(who.browser, '/dashboard/my-sales');
+    const figures = async (who: Staff) => {
+      const { bills, billedPaise, returnedPaise, netPaise } = await mine(who);
+      return { bills, billedPaise, returnedPaise, netPaise };
+    };
+
+    beforeAll(async () => {
+      shop = await open('ownsales', 'regular');
+      await addItem(shop, { key: 'A', price: 11_800, gst: 1800, cost: 7_000, opening: 100 });
+      await addItem(shop, { key: 'B', price: 5_000, gst: 0, cost: 4_000, opening: 100 });
+      await at(shop, '2026-11-17T04:00:00Z');
+      meena = await addStaff(shop, 'meena');
+      ravi = await addStaff(shop, 'ravi');
+      // Yesterday Meena sold three A. Today: Meena an A and a B, Ravi an A, the owner a B.
+      await sell(shop, '2026-11-17T05:30:00Z', [{ item: 'A', units: 3 }], { staff: meena });
+      await sell(shop, '2026-11-18T05:00:00Z', [{ item: 'A', units: 1 }], { staff: meena });
+      await sell(shop, '2026-11-18T05:05:00Z', [{ item: 'B', units: 1 }], { staff: meena });
+      await sell(shop, '2026-11-18T05:10:00Z', [{ item: 'A', units: 1 }], { staff: ravi });
+      await sell(shop, '2026-11-18T05:15:00Z', [{ item: 'B', units: 1 }]);
+    });
+
+    it("counts only the person's own bills of today, GST included, newest first", async () => {
+      await staffAt(meena, NOW);
+      const sales = await mine(meena);
+      expect(sales).toMatchObject({
+        date: '2026-11-18',
+        bills: 2,
+        billedPaise: 16_800,
+        returnedPaise: 0,
+        netPaise: 16_800,
+      });
+      expect(sales.recent.map((bill) => bill.totalPaise)).toEqual([5_000, 11_800]);
+      await staffAt(ravi, NOW);
+      expect(await figures(ravi)).toMatchObject({ bills: 1, netPaise: 11_800 });
+    });
+
+    it('takes a return of an older bill off whoever sold it, whoever took the goods back', async () => {
+      await staffAt(meena, NOW);
+      const page = await read<BillListPage>(
+        meena.browser,
+        '/bills?from=2026-11-17&to=2026-11-17&mine=true',
+      );
+      await at(shop, NOW);
+      await takeBack(shop, page.bills[0]?.id ?? '', 2, 'cash');
+      expect(await figures(meena)).toEqual({
+        bills: 2,
+        billedPaise: 16_800,
+        returnedPaise: 23_600,
+        netPaise: -6_800,
+      });
+      expect(await figures(ravi)).toMatchObject({ returnedPaise: 0, netPaise: 11_800 });
+    });
+
+    it('leaves a cancelled bill out', async () => {
+      await sell(shop, '2026-11-18T06:40:00Z', [{ item: 'B', units: 2 }], { staff: ravi });
+      expect(await figures(ravi)).toMatchObject({ bills: 2, netPaise: 21_800 });
+      await at(shop, '2026-11-18T06:45:00Z');
+      const cancelled = await shop.owner.call('POST', `/bills/${await newestBill(shop)}/cancel`, {
+        requestKey: crypto.randomUUID(),
+        reason: 'Wrong item',
+      });
+      expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(201);
+      const after = await mine(ravi);
+      expect(after).toMatchObject({ bills: 1, netPaise: 11_800 });
+      expect(after.recent).toHaveLength(1);
+    });
+
+    it('equals the bills the page it opens lists: "Only my bills", today', async () => {
+      await staffAt(meena, '2026-11-18T06:45:00Z');
+      for (const who of [meena, ravi]) {
+        const { bills: listed } = await read<BillListPage>(
+          who.browser,
+          '/bills?from=2026-11-18&to=2026-11-18&mine=true',
+        );
+        const counted = listed.filter((bill) => !bill.cancelled);
+        const own = await figures(who);
+        expect(counted).toHaveLength(own.bills);
+        expect(counted.reduce((sum, bill) => sum + bill.grandTotalPaise, 0)).toBe(own.billedPaise);
+      }
+    });
+
+    it("adds up over everyone to the branch's net sales", async () => {
+      const people = [meena.browser, ravi.browser, shop.owner];
+      let sum = 0;
+      for (const who of people) {
+        sum += (await read<MySalesWidget>(who, '/dashboard/my-sales')).netPaise;
+      }
+      expect(sum).toBe((await widget<SalesWidget>(shop, 'sales')).inclusivePaise.current);
+    });
+
+    it('counts only the branch they are logged in at', async () => {
+      await at(shop, '2026-11-18T06:50:00Z');
+      const second = await addBranch(shop, 'Second shop', 'S2');
+      const allowed = await shop.owner.call('PUT', `/staff/${ravi.id}/branches`, {
+        branchIds: [second.id],
+        ownerPassword: PASSWORD,
+      });
+      expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+      const there: Staff = { ...ravi, browser: counterOf(second.owner) };
+      await sell(shop, '2026-11-18T06:55:00Z', [{ item: 'B', units: 3 }], { staff: there });
+      expect(await figures(there)).toMatchObject({ bills: 1, netPaise: 15_000 });
+      expect(await figures(ravi)).toMatchObject({ bills: 1, netPaise: 11_800 });
+    });
+
+    it('starts again at midnight in India, not at midnight UTC', async () => {
+      await staffAt(meena, '2026-11-18T18:29:00Z'); // 23:59 on the 18th
+      expect((await mine(meena)).bills).toBe(2);
+      await staffAt(meena, '2026-11-18T18:30:00Z'); // 00:00 on the 19th
+      expect(await mine(meena)).toMatchObject({ date: '2026-11-19', bills: 0, netPaise: 0 });
+      await sell(shop, '2026-11-18T18:31:00Z', [{ item: 'B', units: 1 }], { staff: meena });
+      expect(await figures(meena)).toMatchObject({ bills: 1, netPaise: 5_000 });
+    });
+
+    it('shows nothing of another business', async () => {
+      const other = await open('ownsalesother', 'unregistered');
+      await at(other, NOW);
+      const stranger = await addStaff(other, 'meena');
+      await staffAt(stranger, NOW);
+      expect(await figures(stranger)).toEqual({
+        bills: 0,
+        billedPaise: 0,
+        returnedPaise: 0,
+        netPaise: 0,
+      });
+    });
+
+    it('needs the sell permission (#11)', async () => {
+      await at(shop, NOW);
+      const helper = await addStaff(shop, 'helper', ['stock.view']);
+      await staffAt(helper, NOW);
+      expect((await helper.browser.call('GET', '/dashboard/my-sales')).status).toBe(403);
+    });
+  });
+
+  describe("what the owner's switches add for a staff login (08 #10, #11)", () => {
+    let shop: Shop;
+    let second: string;
+    let cashier: Staff;
+    const DEFAULTS = [
+      'billing.sell',
+      'customers.view',
+      'customers.manage',
+      'items.view',
+      'stock.view',
+    ];
+    const ROUTES = ['sales', 'profit', 'payments', 'udhaar', 'stock', 'attendance', 'top-items'];
+
+    /** Sets the cashier's switches; answers which widgets the open login may read right after. */
+    async function openedWith(permissions: string[]) {
+      const saved = await shop.owner.call('PUT', `/staff/${cashier.id}/permissions`, {
+        permissions,
+        discountLimitBasisPoints: null,
+        ownerPassword: PASSWORD,
+      });
+      expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+      const opened: string[] = [];
+      for (const route of ROUTES) {
+        const { status } = await cashier.browser.call('GET', `/dashboard/${route}`);
+        if (status === 200) opened.push(route);
+        else expect(status, route).toBe(403);
+      }
+      return opened;
+    }
+
+    beforeAll(async () => {
+      shop = await open('switches', 'unregistered');
+      await addItem(shop, { key: 'A', price: 10_000, cost: 8_000, opening: 50 });
+      await at(shop, '2026-11-18T04:00:00Z');
+      const branch = await addBranch(shop, 'Second shop', 'S2');
+      second = branch.id;
+      cashier = await addStaff(shop, 'cashier');
+      await sell(shop, '2026-11-18T05:00:00Z', [{ item: 'A', units: 1 }]);
+      await sell(shop, '2026-11-18T05:10:00Z', [{ item: 'A', units: 2 }], { who: branch.owner });
+      await staffAt(cashier, NOW);
+      await at(shop, NOW);
+    });
+
+    it('opens nothing but low stock by default', async () => {
+      expect(await openedWith(DEFAULTS)).toEqual(['stock']);
+    });
+
+    it('opens exactly what each switch says, on the next click, and shuts it again', async () => {
+      const sales = [...DEFAULTS, 'dashboard.sales'];
+      expect(await openedWith(sales)).toEqual(['sales', 'payments', 'stock', 'top-items']);
+      expect(await openedWith([...sales, 'dashboard.profit'])).toEqual([
+        'sales',
+        'profit',
+        'payments',
+        'stock',
+        'top-items',
+      ]);
+      expect(await openedWith([...DEFAULTS, 'dashboard.udhaar'])).toEqual(['udhaar', 'stock']);
+      expect(await openedWith([...DEFAULTS, 'attendance.view_all'])).toEqual([
+        'stock',
+        'attendance',
+      ]);
+      expect(await openedWith(DEFAULTS)).toEqual(['stock']);
+    });
+
+    it('shows low stock and top sellers only with the Items page behind them', async () => {
+      const withoutItems = ['billing.sell', 'stock.view', 'dashboard.sales'];
+      expect(await openedWith(withoutItems)).toEqual(['sales', 'payments']);
+      expect(await openedWith(['billing.sell', 'items.view'])).toEqual([]);
+    });
+
+    it('always answers for the branch they are logged in at, whatever they ask for', async () => {
+      await openedWith([...DEFAULTS, 'dashboard.sales', 'dashboard.profit']);
+      const own = await widget<SalesWidget>(shop, 'sales', `?branch=${shop.branchId}`);
+      expect(own.inclusivePaise.current).toBe(10_000);
+      for (const branch of ['', '?branch=all', `?branch=${second}`]) {
+        const path = `/dashboard/sales${branch}`;
+        expect(await read<SalesWidget>(cashier.browser, path)).toEqual(own);
+      }
+      const profit = await read<ProfitWidget>(cashier.browser, '/dashboard/profit?branch=all');
+      expect(profit.profit.current.profitPaise).toBe(2_000);
+    });
+
+    it('never sends udhaar collections without the udhaar switch, not even inside Payments', async () => {
+      const sales = [...DEFAULTS, 'dashboard.sales'];
+      await openedWith(sales);
+      const without = await read<PaymentsWidget>(cashier.browser, '/dashboard/payments');
+      expect(without.collections).toBeNull();
+      expect(without.sales).toEqual([{ mode: 'cash', amountPaise: 10_000 }]);
+      await openedWith([...sales, 'dashboard.udhaar']);
+      const with_ = await read<PaymentsWidget>(cashier.browser, '/dashboard/payments');
+      expect(with_.collections).toEqual([]);
+    });
+
+    it("keeps the branches' comparison and hiding widgets for the owner, whatever is on", async () => {
+      await openedWith(STAFF_SWITCHES.map((entry) => entry.permission));
+      expect((await cashier.browser.call('GET', '/dashboard/branches')).status).toBe(403);
+      expect((await cashier.browser.call('GET', '/dashboard/layout')).status).toBe(403);
+    });
+
+    it('lets someone who sees the attendance of a branch they help at still open their own month', async () => {
+      await openedWith([...DEFAULTS, 'attendance.view_all']);
+      const allowed = await shop.owner.call('PUT', `/staff/${cashier.id}/branches`, {
+        branchIds: [second],
+        ownerPassword: PASSWORD,
+      });
+      expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+      const there = browser();
+      await at({ ...shop, branchId: second }, NOW, there);
+      const helping: Staff = { ...cashier, browser: counterOf(there) };
+      await staffAt(helping, NOW);
+      const people = await read<AttendancePerson[]>(helping.browser, '/attendance/people');
+      expect(people.map((person) => person.id)).toEqual([cashier.id]);
     });
   });
 });

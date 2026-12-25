@@ -90,5 +90,10 @@ export const PERMISSIONS = [
   // P2.3: mark the branch's attendance; see other people's attendance (`05` #25, #26).
   'attendance.mark',
   'attendance.view_all',
+  // P2.10: the branch's sales, its profit and what customers owe, on a staff login's home page
+  // (`08` #10). Off unless the owner turns them on.
+  'dashboard.sales',
+  'dashboard.profit',
+  'dashboard.udhaar',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];

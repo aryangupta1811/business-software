@@ -574,7 +574,7 @@ describe('cancelling a bill', () => {
         reminders: [{ id: meena, oldestDueDate: '2026-10-31', daysLate: 55 }],
       });
       // The dashboard's udhaar widget works it out the same way.
-      expect((await call('GET', '/dashboard/owner/udhaar', owner)).body).toMatchObject({
+      expect((await call('GET', '/dashboard/udhaar', owner)).body).toMatchObject({
         duePaise: PRICE,
         overduePaise: PRICE,
       });

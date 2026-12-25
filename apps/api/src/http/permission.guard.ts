@@ -53,11 +53,11 @@ export class PermissionGuard implements CanActivate {
     // Login CSRF and every other cross-site write, public routes included (P1.4 design, 8).
     if (unsafe && isCrossSite(request)) throw new ForbiddenException({ code: 'cross_site' });
     if (flag(PUBLIC_KEY)) return true;
-    const permission = this.reflector.getAllAndOverride<Permission | undefined>(
+    const permissions = this.reflector.getAllAndOverride<readonly Permission[] | undefined>(
       PERMISSION_KEY,
       targets,
     );
-    if (permission === undefined) {
+    if (permissions === undefined) {
       throw new Error(
         `Route ${context.getClass().name}.${context.getHandler().name} names no permission`,
       );
@@ -73,7 +73,7 @@ export class PermissionGuard implements CanActivate {
         throw new ForbiddenException({ code: 'csrf' });
       }
     }
-    if (!caller.permissions.includes(permission)) {
+    if (!permissions.every((permission) => caller.permissions.includes(permission))) {
       throw new ForbiddenException({ code: 'forbidden' });
     }
     // Only a write that got this far shows someone is at the counter (#21, #29).

@@ -49,6 +49,18 @@
 - **In v1 (P2.9, P2.10):** everything above.
 - **Waiting in `ideas-backlog.md`:** "expiring soon" (P1.10), flagged activity (P2.6), supplier dues (P2.2). They don't appear until then, not even as empty boxes.
 
+## Filled in while building (P2.10, Claude's call)
+
+Gaps the points above left open, filled on 2026-12-25 (`docs/plans/2026-12-25-p2.10-dashboard-design.md`). The owner may change any of them.
+
+- **A person's own sales (#10)** are the bills they saved today at the branch they are logged in at, cancelled ones left out, less today's credit notes for bills they saved on any day. The return belongs to whoever sold it, not to whoever took it back, so the cashiers' own sales add up to the branch's.
+- **The owner's switches for a person (#10)** are three, all off to begin with: shop sales (net sales, payments, top sellers), profit (only with shop sales) and udhaar totals. "Udhaar collected" inside Payments needs the udhaar switch.
+- **Low stock** on the staff page needs "See stock" and "See items", because the page behind it is Items (#11).
+- **Branches next to each other (`00` #13)** is a widget with net sales, the change, bills and gross profit per branch, best seller first. It shows while all branches are shown; pressing a branch switches to it. An archived branch shows only if it sold in the period. Hiding gross profit hides it here too.
+- **"Udhaar collected this week" (#5)** is the last seven days, as `03` #12 decided and the Customers page counts, not since Monday.
+- **Low stock over all branches** counts an item once, as the Items page does; the rows stay one per branch.
+- **A link to another page takes the branch choice along (#14)**, so the number there is the number here.
+
 ## Open questions
 
 None.
@@ -57,3 +69,4 @@ None.
 
 - 2026-10-29 — Draft created from the planning chat on claude.ai.
 - 2026-11-24 — Finalized in fast-track sitting 3 (`docs/plans/2026-11-20-sitting-3.md`, items 6–10): the owner took every recommendation, including those added at the sitting: today against yesterday to the same time and custom-range comparison (#2), credit notes on their own day (#6), unknown costs (#8), what pending means (#9), widgets bounded by their pages (#11).
+- 2026-12-25 — Built the staff home page and the branches side by side (P2.10); gaps filled by Claude are in "Filled in while building". No decided point changed.

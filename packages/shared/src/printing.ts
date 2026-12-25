@@ -177,7 +177,7 @@ export interface BillListPage {
 export const calendarDate = () =>
   z.string({ error: 'invalid' }).refine(isCalendarDate, { error: 'invalid' });
 
-/** `GET /api/bills?q=&from=&to=&branch=&after=`: dates are business days, both included. */
+/** `GET /api/bills?q=&from=&to=&branch=&mine=&after=`: dates are business days, both included. */
 export const billListQuerySchema = z
   .strictObject({
     q: optionalText(100).optional(),
@@ -185,6 +185,8 @@ export const billListQuerySchema = z
     to: calendarDate().optional(),
     /** The owner's branch picker; staff always get their own branch (ADR 0045). */
     branch: branchScope().optional(),
+    /** Only the bills the caller saved. */
+    mine: z.literal('true', { error: 'invalid' }).optional(),
     after: uuid().optional(),
   })
   .transform((query, context) => {
@@ -196,6 +198,7 @@ export const billListQuerySchema = z
       from: query.from,
       to: query.to,
       branch: query.branch,
+      mine: query.mine,
       after: query.after,
     };
   });

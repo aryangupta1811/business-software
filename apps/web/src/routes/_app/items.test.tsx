@@ -209,6 +209,13 @@ test('filters to low stock', async () => {
   });
 });
 
+test('opens with the low-stock filter on from the home page', async () => {
+  const fetchMock = stubApi(base());
+  renderAt('/items?low=true');
+  expect(await screen.findByRole('checkbox', { name: 'Low stock only' })).toBeChecked();
+  expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/items?low=true');
+});
+
 test('no stock column or filter without stock.view', async () => {
   stubApi({
     ...base({ ...OWNER, canViewStock: false }),

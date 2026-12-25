@@ -1,68 +1,41 @@
-// The owner dashboard's widgets (P2.9; Module 08 #5-#11, #14, #15). Each is bounded by, and links
+// The shop's widgets (P2.9; Module 08 #5-#11, #14, #15). Each is bounded by, and links
 // to, the page behind it; a shop with nothing to show sees a sentence and a link, not zeros.
 import {
   changeBasisPoints,
   type AttendanceWidget,
   type PaymentsWidget,
   type ProfitWidget,
+  type RangeView,
   type SalesWidget,
   type StockWidget,
   type TopItemsWidget,
   type UdhaarWidget,
 } from '@business-software/shared';
 import { Link } from '@tanstack/react-router';
-import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '../components/ui/badge';
-import { buttonVariants } from '../components/ui/button-variants';
 import { StockBadge } from '../items/stock';
 import { stockText } from '../items/stock-form';
 import { cn } from '../lib/cn';
 import { useDateWords } from '../lib/dates';
-import { rupees, trendOf, trendText, type Trend } from './format';
+import { rupees, trendOf } from './format';
+import { PAGE_LINK, useKeepBranch } from './page-links';
+import { Empty, Figure, Row, TrendBadge } from './parts';
 
-/** A big number with what it counts, the figure every widget leads with. */
-function Figure({ value, caption }: { value: string; caption?: string }) {
-  return (
-    <p className="flex flex-wrap items-baseline gap-x-2">
-      <span className="text-figure font-semibold tabular-nums">{value}</span>
-      {caption !== undefined && <span className="text-label text-muted">{caption}</span>}
-    </p>
-  );
-}
-
-/** Up or down against the earlier period, with words, so colour is never the only sign. */
-function TrendBadge({ trend }: { trend: Trend }) {
+/** The bills behind a figure: the Bills page on the same days. */
+function BillsLink({ range }: { range: RangeView }) {
   const { t } = useTranslation();
-  const tone = trend.kind === 'up' ? 'success' : trend.kind === 'down' ? 'danger' : 'neutral';
-  const Icon = trend.kind === 'up' ? ArrowUpRight : trend.kind === 'down' ? ArrowDownRight : Minus;
+  const keepBranch = useKeepBranch();
   return (
-    <Badge tone={tone} className="inline-flex items-center gap-1">
-      <Icon aria-hidden="true" className="size-3.5" />
-      {trendText(t, trend)}
-    </Badge>
-  );
-}
-
-function Empty({ children }: { children: string }) {
-  return <p className="text-muted">{children}</p>;
-}
-
-function LinkButton({ children, ...props }: React.ComponentProps<typeof Link>) {
-  return (
-    <Link className={cn(buttonVariants({ variant: 'secondary' }), 'self-start')} {...props}>
-      {children}
+    <Link
+      className={PAGE_LINK}
+      to="/bills"
+      onClick={keepBranch}
+      search={{ from: range.from, to: range.to }}
+    >
+      {t('dashboard.sales.see')}
     </Link>
-  );
-}
-
-function Row({ label, value }: { label: React.ReactNode; value: React.ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 py-1.5">
-      <dt className="text-muted">{label}</dt>
-      <dd className="font-medium tabular-nums">{value}</dd>
-    </div>
   );
 }
 
@@ -84,7 +57,9 @@ export function SalesBody({ data }: { data: SalesWidget }) {
         <Empty>
           {t(range.untilSameTime ? 'dashboard.sales.emptyToday' : 'dashboard.sales.emptyPeriod')}
         </Empty>
-        <LinkButton to="/bill">{t('dashboard.sales.startBilling')}</LinkButton>
+        <Link className={PAGE_LINK} to="/bill">
+          {t('dashboard.sales.startBilling')}
+        </Link>
       </div>
     );
   }
@@ -99,6 +74,8 @@ export function SalesBody({ data }: { data: SalesWidget }) {
         {t('dashboard.sales.exclLine', { amount: rupees(data.exclusivePaise.current) })}
         {' · '}
         {t('dashboard.sales.bills', { count: data.bills.current })}
+        {data.returnedPaise > 0 &&
+          ` · ${t('dashboard.sales.returned', { amount: rupees(data.returnedPaise) })}`}
       </p>
       <p className="flex flex-wrap items-center gap-2">
         <TrendBadge trend={trend} />
@@ -108,6 +85,7 @@ export function SalesBody({ data }: { data: SalesWidget }) {
           })}
         </span>
       </p>
+      <BillsLink range={range} />
     </div>
   );
 }
@@ -168,10 +146,14 @@ export function PaymentsBody({ data }: { data: PaymentsWidget }) {
         <h3 className="text-label font-medium text-muted">{t('dashboard.payments.sales')}</h3>
         {list(data.sales, t('dashboard.payments.noneSales'))}
       </section>
-      <section aria-label={t('dashboard.payments.collections')} className="flex flex-col gap-1">
-        <h3 className="text-label font-medium text-muted">{t('dashboard.payments.collections')}</h3>
-        {list(data.collections, t('dashboard.payments.noneCollections'))}
-      </section>
+      {data.collections !== null && (
+        <section aria-label={t('dashboard.payments.collections')} className="flex flex-col gap-1">
+          <h3 className="text-label font-medium text-muted">
+            {t('dashboard.payments.collections')}
+          </h3>
+          {list(data.collections, t('dashboard.payments.noneCollections'))}
+        </section>
+      )}
       {data.refunds.length > 0 && (
         <section
           aria-label={t('dashboard.payments.refunds')}
@@ -181,6 +163,9 @@ export function PaymentsBody({ data }: { data: PaymentsWidget }) {
           {list(data.refunds, '', refundName)}
         </section>
       )}
+      <div className="flex sm:col-span-2">
+        <BillsLink range={data.range} />
+      </div>
     </div>
   );
 }
@@ -219,9 +204,14 @@ export function UdhaarBody({ data }: { data: UdhaarWidget }) {
                 className="flex items-center justify-between gap-3 py-1.5"
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  <span title={debtor.name} className="truncate">
+                  <Link
+                    to="/customers/$id"
+                    params={{ id: debtor.customerId }}
+                    title={debtor.name}
+                    className="truncate hover:text-accent"
+                  >
                     {debtor.name}
-                  </span>
+                  </Link>
                   {debtor.overduePaise > 0 && (
                     <Badge tone="danger">{t('dashboard.udhaar.overdueBadge')}</Badge>
                   )}
@@ -232,6 +222,9 @@ export function UdhaarBody({ data }: { data: UdhaarWidget }) {
           </ol>
         </section>
       )}
+      <Link className={PAGE_LINK} to="/customers">
+        {t('dashboard.udhaar.see')}
+      </Link>
     </div>
   );
 }
@@ -240,11 +233,14 @@ export function UdhaarBody({ data }: { data: UdhaarWidget }) {
 
 export function StockBody({ data, branches }: { data: StockWidget; branches: number }) {
   const { t } = useTranslation();
+  const keepBranch = useKeepBranch();
   if (data.lowCount === 0) {
     return (
       <div className="flex flex-col items-start gap-3">
         <Empty>{t('dashboard.stock.empty')}</Empty>
-        <LinkButton to="/items">{t('dashboard.stock.all')}</LinkButton>
+        <Link className={PAGE_LINK} to="/items">
+          {t('dashboard.stock.all')}
+        </Link>
       </div>
     );
   }
@@ -263,6 +259,7 @@ export function StockBody({ data, branches }: { data: StockWidget; branches: num
           <li key={`${row.itemId}-${row.branchId}`}>
             <Link
               to="/items/$id"
+              onClick={keepBranch}
               params={{ id: row.itemId }}
               className="flex items-center justify-between gap-3 py-2 hover:text-accent"
             >
@@ -283,20 +280,24 @@ export function StockBody({ data, branches }: { data: StockWidget; branches: num
           </li>
         ))}
       </ul>
-      <LinkButton to="/items">{t('dashboard.stock.all')}</LinkButton>
+      <Link className={PAGE_LINK} to="/items" onClick={keepBranch} search={{ low: true }}>
+        {t('dashboard.stock.see')}
+      </Link>
     </div>
   );
 }
 
 // ---- Attendance today (08 #5) ----
 
-export function AttendanceBody({ data }: { data: AttendanceWidget }) {
+export function AttendanceBody({ data, canMark }: { data: AttendanceWidget; canMark: boolean }) {
   const { t } = useTranslation();
   if (data.people === 0) {
     return (
       <div className="flex flex-col items-start gap-3">
         <Empty>{t('dashboard.attendance.empty')}</Empty>
-        <LinkButton to="/staff">{t('dashboard.attendance.addStaff')}</LinkButton>
+        <Link className={PAGE_LINK} to="/staff">
+          {t('dashboard.attendance.addStaff')}
+        </Link>
       </div>
     );
   }
@@ -317,7 +318,15 @@ export function AttendanceBody({ data }: { data: AttendanceWidget }) {
           </li>
         ))}
       </ul>
-      <LinkButton to="/attendance">{t('dashboard.attendance.register')}</LinkButton>
+      {canMark ? (
+        <Link className={PAGE_LINK} to="/attendance">
+          {t('dashboard.attendance.register')}
+        </Link>
+      ) : (
+        <Link className={PAGE_LINK} to="/attendance/month">
+          {t('dashboard.attendance.months')}
+        </Link>
+      )}
     </div>
   );
 }

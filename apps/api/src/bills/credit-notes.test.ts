@@ -920,9 +920,11 @@ describe('returns and credit notes', () => {
         collected: { paise: 0, payments: 0 },
         reminders: [{ id: meena, oldestDueDate: '2026-10-31', daysLate: 55 }],
       });
-      expect(
-        (await call<UdhaarWidget>('GET', '/dashboard/owner/udhaar', owner)).body,
-      ).toMatchObject({ duePaise: PRICE, overduePaise: PRICE, collectedThisWeekPaise: 0 });
+      expect((await call<UdhaarWidget>('GET', '/dashboard/udhaar', owner)).body).toMatchObject({
+        duePaise: PRICE,
+        overduePaise: PRICE,
+        collectedThisWeekPaise: 0,
+      });
     });
 
     it('is split on the balance now, not on the one the box opened with', async () => {
@@ -977,7 +979,7 @@ describe('returns and credit notes', () => {
         ['kg', 1_250],
       ]);
       const profit = async () =>
-        (await call<ProfitWidget>('GET', '/dashboard/owner/profit', owner)).body.profit.current;
+        (await call<ProfitWidget>('GET', '/dashboard/profit', owner)).body.profit.current;
       expect((await profit()).uncostedSalesPaise).toBe(2 * PRICE);
       const note = await giveBack(owner, saved.id, { 1: 1_000, 2: 1_000, 3: 750, 4: 250 });
       expect(note.refundPaise).toBe(200_000 + PRICE + PRICE);

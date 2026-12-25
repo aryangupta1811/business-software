@@ -83,6 +83,25 @@ describe('the Bills page', () => {
     });
   });
 
+  test('opens on the days and the person the home page linked to, and staff can take that off', async () => {
+    const user = userEvent.setup();
+    const api = fakeApi(STAFF_SESSION, { 'GET /api/bills': page([first]) });
+    renderAt('/bills?from=2026-11-18&to=2026-11-19&mine=true');
+    await screen.findByText('ABC/26-27/42');
+    expect(urls(api)).toEqual(['/api/bills?from=2026-11-18&to=2026-11-19&mine=true']);
+    await user.click(screen.getByRole('checkbox', { name: 'Only my bills' }));
+    await waitFor(() => {
+      expect(urls(api).at(-1)).toBe('/api/bills?from=2026-11-18&to=2026-11-19');
+    });
+  });
+
+  test('ignores a date in the address that is not one', async () => {
+    const api = fakeApi(OWNER_SESSION, { 'GET /api/bills': page([first]) });
+    renderAt('/bills?from=2026-02-30');
+    await screen.findByText('ABC/26-27/42');
+    expect(urls(api)[0]).toBe(`/api/bills?from=${today}&to=${today}`);
+  });
+
   test('says so when nothing matches', async () => {
     fakeApi(OWNER_SESSION, { 'GET /api/bills': page([]) });
     renderAt('/bills');

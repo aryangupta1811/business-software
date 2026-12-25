@@ -31,7 +31,7 @@ describe('the dashboard on the seeded demo shop', () => {
   const clock = new FakeClock();
 
   const get = async <T>(path: string) => {
-    const answer = await owner.call('GET', `/dashboard/owner/${path}`);
+    const answer = await owner.call('GET', `/dashboard/${path}`);
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);
     return answer.body as unknown as T;
   };

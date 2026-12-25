@@ -1630,7 +1630,8 @@
       "customers": "Customers",
       "items": "Items",
       "stock": "Stock",
-      "attendance": "Attendance"
+      "attendance": "Attendance",
+      "dashboard": "Home page"
     },
     "person": {
       "title": "Person",
@@ -1742,6 +1743,20 @@
         "view_all": {
           "label": "See everyone's attendance",
           "hint": "Other people's days and months. They always see their own."
+        }
+      },
+      "dashboard": {
+        "sales": {
+          "label": "See the shop’s sales",
+          "hint": "Net sales, payments and top sellers of the branch they work at. They always see their own sales."
+        },
+        "profit": {
+          "label": "See the shop’s profit",
+          "hint": "Gross profit of the branch they work at."
+        },
+        "udhaar": {
+          "label": "See udhaar totals",
+          "hint": "What customers owe, what is late and what was collected, on their home page."
         }
       }
     },
@@ -2224,6 +2239,7 @@
     "searchHint": "Bill number, customer name or phone",
     "from": "From",
     "to": "To",
+    "mine": "Only my bills",
     "allDates": "Show every date",
     "actionsFor": "Actions for bill {{number}}",
     "selected": "Bill {{number}}",
@@ -2406,6 +2422,7 @@
     "widgets": {
       "sales": "Net sales",
       "profit": "Gross profit",
+      "branches": "Branches",
       "payments": "Payments",
       "udhaar": "Udhaar",
       "stock": "Low stock",
@@ -2428,12 +2445,14 @@
       "exclLine": "{{amount}} without GST",
       "bills_one": "{{count}} bill",
       "bills_other": "{{count}} bills",
+      "returned": "{{amount}} of returns taken off",
       "period": "{{from}} to {{to}}",
       "beforeSameTime": "Yesterday by this time: {{amount}}",
       "before": "Before: {{amount}}",
       "emptyToday": "No sales yet today",
       "emptyPeriod": "No sales in this period",
-      "startBilling": "Start billing"
+      "startBilling": "Start billing",
+      "see": "See the bills"
     },
     "profit": {
       "basis": "Sales {{sales}} minus cost {{cost}}",
@@ -2441,6 +2460,15 @@
       "uncosted": "{{amount}} of sales not counted: cost not set.",
       "note": "Other expenses aren’t included.",
       "empty": "No sales with a known cost in this period."
+    },
+    "branches": {
+      "branch": "Branch",
+      "sales": "Net sales, with GST",
+      "change": "Against before",
+      "bills": "Bills",
+      "choose": "Show only {{name}}",
+      "archived": "Archived",
+      "note": "Gross profit leaves out other expenses and items with no cost set."
     },
     "payments": {
       "sales": "Bills paid by",
@@ -2463,9 +2491,10 @@
       "overdue_one": "{{amount}} overdue ({{count}} customer)",
       "overdue_other": "{{amount}} overdue ({{count}} customers)",
       "overdueNone": "Nothing overdue",
-      "collected": "Collected this week",
+      "collected": "Collected in the last 7 days",
       "top": "Who owes the most",
       "overdueBadge": "Overdue",
+      "see": "See customers",
       "empty": "Nobody owes you anything."
     },
     "stock": {
@@ -2475,6 +2504,7 @@
       "out_other": "{{count}} out of stock",
       "left": "{{quantity}} left, low at {{level}}",
       "all": "See all items",
+      "see": "See every low item",
       "empty": "Everything is above its low-stock level."
     },
     "attendance": {
@@ -2483,6 +2513,7 @@
       "onLeave": "On leave",
       "off": "Off today",
       "register": "Open the register",
+      "months": "See everyone’s month",
       "empty": "No staff added yet.",
       "addStaff": "Add staff"
     },
@@ -2491,6 +2522,26 @@
       "byMoney": "By money",
       "byQuantity": "By quantity",
       "empty": "Nothing sold in this period."
+    },
+    "mine": {
+      "title": "Your sales today",
+      "empty": "You haven’t saved a bill today.",
+      "lessReturns": "{{billed}} billed, {{returned}} returned",
+      "recent": "Your last bills",
+      "see": "See your bills"
+    },
+    "held": {
+      "waiting_one": "bill waiting",
+      "waiting_other": "bills waiting",
+      "open": "Open the held bills"
+    },
+    "myMonth": {
+      "title": "Your attendance this month",
+      "see": "See every day"
+    },
+    "shop": {
+      "title": "Shop numbers",
+      "lead": "The owner switched these on for you."
     }
   },
   "gst": {

@@ -46,12 +46,13 @@ export const useAttendancePeople = (enabled: boolean) =>
   });
 
 /** One person's month; `userId` null waits until it is known. */
-export const useMonth = (userId: string | null, month: string) =>
+export const useMonth = (userId: string | null, month: string, refetchInterval?: number) =>
   useQuery({
     queryKey: [...ATTENDANCE_KEY, 'month', userId, month],
     queryFn: () =>
       apiRequest<MonthView>('GET', `/api/attendance/month?userId=${userId ?? ''}&month=${month}`),
     enabled: userId !== null,
+    refetchInterval: refetchInterval ?? false,
     retry: false,
   });
 

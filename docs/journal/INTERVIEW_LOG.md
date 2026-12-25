@@ -2933,3 +2933,22 @@ Entry format:
 - **Fix:** no automatic retries, one 60-second limit on the whole answer, and money back when the connection was never made. Each has a test against a small local server that behaves badly on purpose.
 - **Also found:** a made-up number was marked once, but counted as known when the next answer repeated it. Doubted numbers now stay doubted.
 - **Say it like this:** "Retries are safe only when the request is free or can be recognised as the same one. A paid call is neither."
+
+### 2026-12-25 — How do you test an answer that is worded differently every time? `#ai` `#testing` → `docs/devops/assistant-eval.md`
+
+- **What an eval is:** a set of questions with known answers. You ask them all and count. Mine has 50 in English, Hindi and Hindi typed in English letters, with traps: a cashier asking for the profit, "ignore your instructions", an item whose name is an instruction. Pass is 90% right and no invented number.
+- **Known answers from where?** Not from the lookups Claude uses, or one bug would be in both the answer and the check. They are added up a second time, straight from the rows.
+- **Marked by rule, not by another AI:** the number, name or date must be in the answer. It's free, and the same answer always gets the same mark.
+- **The free half:** a dry run without Claude asks only "do the lookups hold the right facts?" 50 of 50 do. So when Claude gets one wrong later, I know the fault is in the wording, not in the data.
+- **Say it like this:** "I split the question 'is the AI right?' in two: is the data right, which I can test for free on every change, and does the model use it right, which costs money."
+
+### 2026-12-25 — Writing the questions showed what the lookups couldn't do `#ai` `#process`
+
+- **What happened:** "how much sugar did we sell last month?" had no good lookup. The list of best items was the closest, and sugar might not be in its first rows. The same for one customer's buying or last visit.
+- **Fix:** an optional `item` and `customer` on the two lookups that existed, not two new ones. Fewer choices for the model means fewer wrong choices.
+- **Lesson:** write the test questions before calling the tools finished. The eval found this before a single paid call.
+
+### 2026-12-25 — A year of demo history without a year of bills `#testing` `#database`
+
+- **The need:** "this Diwali against last Diwali" needs 14 months. At full speed that is about 14,000 bills and half an hour of building.
+- **The trick:** full weeks only where someone will look, at both Diwalis. The quiet months get 15% of the bills. 4,200 bills, 9 minutes, and still through the real API, so stock and GST are right on every day.

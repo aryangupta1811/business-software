@@ -185,7 +185,8 @@ export interface AssistantChatView {
 const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
 const DEVANAGARI_ZERO = 0x0966;
 
-function numbersIn(text: string): Map<string, string> {
+/** Each number of a text, without commas, with how it was written. */
+export function numbersIn(text: string): Map<string, string> {
   const ascii = text.replace(/[०-९]/g, (digit) =>
     String((digit.codePointAt(0) ?? DEVANAGARI_ZERO) - DEVANAGARI_ZERO),
   );

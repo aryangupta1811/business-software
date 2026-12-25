@@ -9,6 +9,7 @@ export {
   MAX_QUESTION_LENGTH,
   QUESTION_OUTCOMES,
   checkedNumbers,
+  numbersIn,
   uncheckedNumbers,
   LOOKUP_SPLITS,
   type AssistantBlock,

@@ -10,6 +10,8 @@ Overwritten at the end of every session. Older handoffs are in git history: `git
 
 **Done: P1.17 GST summary export** (ADR 0053, no migration). An owner-only page and an Excel file for the accountant, by month or quarter and by GSTIN, laid out like GSTR-1 with HSN, document numbers and the purchase register. It only adds up saved amounts and refuses to make a file that is a paisa off. Checked in the running app against plain SQL.
 
+**Fixed: a mistaken purchase now leaves no wrong cost at other branches** (ADR 0052). A branch with no cost of its own borrows the item's last purchase price; cancelling the purchase now corrects that too.
+
 **In progress, on a local branch in a worktree, not pushed yet:** **P2.4 Salary and advances**, `feat/p2.4-salary` (migration `0027`, ADR 0054).
 
 **Next step:** review it, merge `main` into it, run the full suites, try it in the app, and merge it. Then the roadmap from row 5.
@@ -24,7 +26,6 @@ Overwritten at the end of every session. Older handoffs are in git history: `git
 
 **Open, smaller:**
 - For the owner to confirm (Module 04 #9): the item's last purchase price is stored as the cost of one stock unit after free goods and discount, not the price printed on the supplier's bill.
-- A second branch with no cost of its own keeps a wrong last price it took from a stock count (ADR 0052).
 - Not tried on purchases: the internet dropping during a save, in the real app (tests cover it); a real scanner.
 - A CA should confirm: cancelling only on the same day, the 30 November limit for GST credit notes, and the seven points in section 10 of the GST export design.
 - A native Hindi reader should check the new texts, for example "वापस शेल्फ़ पर रखें (ख़राब हो तो टिक हटाएँ)".

@@ -79,6 +79,7 @@ export {
   type AuthTokenKind,
   type SessionEndReason,
 } from './schema.js';
+export { priceWithoutCancelled, readPriceSteps } from './last-price.js';
 export {
   findStockMismatches,
   moveStock,

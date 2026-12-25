@@ -1,6 +1,7 @@
 import type { ActiveSession, Permission } from '@business-software/shared';
 import { Link, useMatches, useNavigate } from '@tanstack/react-router';
 import {
+  Banknote,
   CalendarCheck,
   FileSpreadsheet,
   HandCoins,
@@ -38,6 +39,8 @@ const ITEMS_KEYS = 'Alt+I';
 const PURCHASES_KEYS = 'Alt+S';
 const ATTENDANCE_KEYS = 'Alt+T';
 const CUSTOMERS_KEYS = 'Alt+C';
+// Alt+S is purchases and Alt+P prints or pays, so salary is Alt+Y ("paY").
+const SALARY_KEYS = 'Alt+Y';
 const NAV_LINK =
   'flex min-h-10 items-center gap-2.5 rounded-lg px-2 text-muted hover:bg-surface-muted data-[status=active]:bg-surface-muted data-[status=active]:font-semibold data-[status=active]:text-foreground';
 
@@ -125,6 +128,15 @@ export function AppShell({
     group: 'navigation',
     action: () => {
       if (may('attendance.mark')) void navigate({ to: '/attendance' });
+    },
+  });
+
+  useShortcut({
+    keys: SALARY_KEYS,
+    description: 'salary.shortcuts.go',
+    group: 'navigation',
+    action: () => {
+      if (may('salary.view')) void navigate({ to: '/salary' });
     },
   });
 
@@ -231,6 +243,25 @@ export function AppShell({
                 <Link to="/attendance/month" className={NAV_LINK}>
                   <CalendarCheck aria-hidden="true" className="size-4" />
                   {t('nav.myAttendance')}
+                </Link>
+              )
+            )}
+            {may('salary.view') ? (
+              <Link to="/salary" aria-keyshortcuts={SALARY_KEYS} className={NAV_LINK}>
+                <Banknote aria-hidden="true" className="size-4" />
+                <span className="flex-1">{t('nav.salary')}</span>
+                <KbdGroup aria-hidden="true">
+                  {keyLabels(SALARY_KEYS).map((label) => (
+                    <Kbd key={label}>{label}</Kbd>
+                  ))}
+                </KbdGroup>
+              </Link>
+            ) : (
+              // Everyone sees their own salary (`05` #26).
+              session?.user.role === 'staff' && (
+                <Link to="/salary/$id" params={{ id: session.user.id }} className={NAV_LINK}>
+                  <Banknote aria-hidden="true" className="size-4" />
+                  {t('nav.mySalary')}
                 </Link>
               )
             )}

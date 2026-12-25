@@ -71,6 +71,29 @@ test('one tap marks today without asking a reason, and the count follows', async
   expect(screen.getByText('1 absent')).toBeInTheDocument();
 });
 
+test('a day of a finalized month shows as finalized and cannot be changed (#19)', async () => {
+  const { api } = openRegister([{ ...MEENA, locked: true }, RAJU]);
+  const meena = await rowOf('Meena Devi');
+  expect(meena.getByText('Salary finalized')).toBeInTheDocument();
+  expect(chip(meena, 'Absent')).toBeDisabled();
+  await userEvent.click(chip(meena, 'Absent'));
+  expect(api.sent('PUT', `/api/attendance/${MEENA.id}/${TODAY}`)).toHaveLength(0);
+  expect(chip(await rowOf('Raju Singh'), 'Absent')).toBeEnabled();
+});
+
+test('a month finalized meanwhile is said in words', async () => {
+  fakeApi(OWNER_SESSION, {
+    ...attendanceRoutes([MEENA]).routes,
+    [`PUT /api/attendance/${MEENA.id}/${TODAY}`]: {
+      status: 409,
+      body: { code: 'month_finalized' },
+    },
+  });
+  renderAt('/attendance');
+  await userEvent.click(chip(await rowOf('Meena Devi'), 'Absent'));
+  expect(await screen.findByRole('alert')).toHaveTextContent(/finalized/);
+});
+
 test('the count reads like "2 absent, 1 on leave"', async () => {
   openRegister([MEENA, RAJU, { id: '00000000-0000-4000-8000-0000000000a5', name: 'Geeta Rani' }]);
   const user = userEvent.setup();

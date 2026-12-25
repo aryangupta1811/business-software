@@ -15,7 +15,9 @@
     "attendance": "Attendance",
     "myAttendance": "My attendance",
     "customers": "Customers",
-    "bills": "Bills"
+    "bills": "Bills",
+    "salary": "Salary",
+    "mySalary": "My salary"
   },
   "theme": {
     "toDark": "Switch to dark mode",
@@ -713,8 +715,8 @@
       },
       "billDate": {
         "future_date": "The bill's date can't be after today",
-        "too_old": "GST began on 1 July 2017. Check the year",
-        "invalid": "Choose a real date"
+        "invalid": "Choose a real date",
+        "too_old": "GST began on 1 July 2017. Check the year"
       },
       "search": {
         "no_lines": "Add at least one item"
@@ -750,10 +752,10 @@
         "below_pack_price": "A pack of this item sells for more than this allows. Change the pack on the item's page first"
       },
       "sellingPrice": {
-        "duplicate": "Another line changes these prices already",
-        "above_pack_mrp": "A pack of this item would cost more than its own MRP. Change the pack on the item's page first",
         "item_changed": "The item was changed meanwhile. Check the prices and save again",
-        "forbidden": "You can't change prices. Keep the old ones"
+        "forbidden": "You can't change prices. Keep the old ones",
+        "duplicate": "Another line changes these prices already",
+        "above_pack_mrp": "A pack of this item would cost more than its own MRP. Change the pack on the item's page first"
       }
     },
     "problems": {
@@ -785,8 +787,8 @@
       "item": "Item",
       "costEach": "Cost {{amount}} per stock unit, after discount and free goods",
       "payment": "Payment",
-      "totals": "Totals",
-      "nothingPaid": "Nothing was paid at the time."
+      "nothingPaid": "Nothing was paid at the time.",
+      "totals": "Totals"
     },
     "cancel": {
       "button": "Cancel purchase",
@@ -814,8 +816,8 @@
         "busy": "Not cancelled: another counter is using these items. Try again in a moment.",
         "network": "No answer from the server. Try again: it can't be cancelled twice.",
         "forbidden": "You aren't allowed to cancel purchases.",
-        "not_found": "This purchase can't be found any more.",
-        "failed": "Couldn't cancel. Try again."
+        "failed": "Couldn't cancel. Try again.",
+        "not_found": "This purchase can't be found any more."
       }
     }
   },
@@ -847,7 +849,6 @@
     "archivedNow": "{{name}} is archived.",
     "restoredNow": "{{name}} is back in the list.",
     "changeFailed": "Couldn't change {{name}}. Try again.",
-    "restoreTaken": "{{name}} can't be restored: another supplier in your list has the same GSTIN.",
     "empty": {
       "title": "No suppliers yet",
       "body": "Add who you buy from. Their GSTIN and credit days then fill in on every bill of theirs."
@@ -877,7 +878,6 @@
       "name": "Name",
       "gstin": "GSTIN (optional)",
       "gstinHint": "Leave empty if they are not registered for GST",
-      "gstinTaken": "Another supplier in your list has this GSTIN",
       "gstinState": "The state must be the one the GSTIN starts with",
       "state": "State",
       "stateFromGstin": "Taken from the GSTIN",
@@ -893,8 +893,10 @@
         "archived": "This supplier is archived. Restore them first.",
         "network": "No answer from the server, so it may be saved. Check the list before you add them again.",
         "failed": "Couldn't save. Try again."
-      }
-    }
+      },
+      "gstinTaken": "Another supplier in your list has this GSTIN"
+    },
+    "restoreTaken": "{{name}} can't be restored: another supplier in your list has the same GSTIN."
   },
   "items": {
     "tabs": {
@@ -1630,7 +1632,8 @@
       "customers": "Customers",
       "items": "Items",
       "stock": "Stock",
-      "attendance": "Attendance"
+      "attendance": "Attendance",
+      "salary": "Salary"
     },
     "person": {
       "title": "Person",
@@ -1743,6 +1746,24 @@
           "label": "See everyone's attendance",
           "hint": "Other people's days and months. They always see their own."
         }
+      },
+      "salary": {
+        "view": {
+          "label": "See salaries",
+          "hint": "Everyone's salary, advances and payments in their branch. They always see their own."
+        },
+        "set": {
+          "label": "Set salaries",
+          "hint": "Change salaries; add bonuses, deductions and fines. Never their own."
+        },
+        "advance": {
+          "label": "Give advances",
+          "hint": "Give an advance and record money paid back."
+        },
+        "pay": {
+          "label": "Pay salaries",
+          "hint": "Finalize a month and record salary payments."
+        }
       }
     },
     "new": {
@@ -1783,7 +1804,8 @@
       "invalid_permissions": "Those switches don't fit together. Reload the page and try again.",
       "not_found": "This login no longer exists. Go back to the list.",
       "marks_before_joining": "Attendance is already marked before this joining date. Choose an earlier date.",
-      "stale": "Someone else changed this person. Reload the page and try again."
+      "stale": "Someone else changed this person. Reload the page and try again.",
+      "salary_finalized": "A month's salary is already finalized, so the joining date can't change."
     },
     "noLogin": "No login",
     "noLoginAccess": "Attendance and salary only",
@@ -1819,7 +1841,9 @@
       "body": "They can log in at once with these. Choose what they can do after.",
       "confirm": "Give login",
       "done": "{{name}} can now log in as {{username}}. Choose what they can do below."
-    }
+    },
+    "settle": "Final settlement",
+    "openSalary": "Open salary and advances"
   },
   "branches": {
     "title": "Branches",
@@ -1952,7 +1976,8 @@
       "future_date": "Attendance can be marked for today and earlier days, not ahead.",
       "not_on_register": "That person wasn't working on this day.",
       "other_branch": "That person belongs to another branch.",
-      "own_attendance": "You can't mark your own attendance."
+      "own_attendance": "You can't mark your own attendance.",
+      "month_finalized": "This month's salary is finalized, so its attendance can't change."
     },
     "month": {
       "person": "Person",
@@ -1977,7 +2002,8 @@
       "overtimeTotal": "Overtime",
       "holidaysTaken": "Holidays taken",
       "holidaysTakenHint": "Absent and leave days. Weekly offs and shop holidays are not counted."
-    }
+    },
+    "finalized": "Salary finalized"
   },
   "holidays": {
     "title": "Shop holidays",
@@ -2491,6 +2517,217 @@
       "byMoney": "By money",
       "byQuantity": "By quantity",
       "empty": "Nothing sold in this period."
+    }
+  },
+  "salary": {
+    "lead": "What each person earned, what they still have to return, and what you still have to pay.",
+    "empty": "Nobody has a salary to work out for this month.",
+    "previous": "Previous month",
+    "next": "Next month",
+    "totals": {
+      "label": "This month in short",
+      "due": "Still to pay",
+      "advance": "Advances to come back",
+      "open": "Still to finalize"
+    },
+    "columns": {
+      "name": "Name",
+      "days": "Days",
+      "payable": "Pay for the month",
+      "advance": "Advance left",
+      "due": "Still to pay",
+      "status": "Status"
+    },
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "status": {
+      "finalized": "Finalized",
+      "ready": "Ready to finalize",
+      "month_running": "Month still running",
+      "salary_not_set": "Salary not set",
+      "deductions_too_big": "Too much taken off",
+      "not_on_register": "No days this month"
+    },
+    "left": "Left {{date}}",
+    "back": "All salaries",
+    "person": {
+      "title": "Salary",
+      "joined": "Joined {{date}}",
+      "due": "Still to pay",
+      "advance": "Advance left to return",
+      "ownDue": "Still to come to you",
+      "ownNone": "Your salary shows here once the month is finalized.",
+      "notInMonth": "Nothing to pay for this month: {{name}} has no days on the register."
+    },
+    "plan": {
+      "label": "Advance comes back",
+      "allAtOnce": "All at once, at most {{percent}}% of a month's pay",
+      "perMonth": "{{amount}} a month, at most {{percent}}% of the pay",
+      "paused": "Paused: nothing comes off",
+      "change": "Change",
+      "title": "How the advance comes back",
+      "lead": "It comes off the pay when a month is finalized. What doesn't fit waits for the next month.",
+      "perMonthLabel": "Amount a month (₹)",
+      "perMonthHint": "Leave it empty to take it all at once. 0 pauses it.",
+      "cap": "Most to take from a month's pay (%)",
+      "capHint": "From 1 to 100. The law allows at most 50% in deductions.",
+      "save": "Save",
+      "saved": "Saved how the advance comes back."
+    },
+    "slip": {
+      "title": "Pay for {{month}}",
+      "draft": "Not finalized yet",
+      "settlement": "Final settlement",
+      "settlementNote": "{{name}} has left, so the whole advance comes off this pay.",
+      "noRate": "No salary is set for this month.",
+      "basic": "Basic",
+      "absent": "Less days absent",
+      "offDayWork": "Work on days off",
+      "overtime": "Overtime",
+      "recovery": "Advance taken off",
+      "roundOff": "Round off",
+      "payable": "To pay",
+      "ofDays": "{{days}} of {{total}} days",
+      "overtimeAt": "{{time}} at {{amount}} an hour",
+      "leaveBeyond_one": "includes {{count}} paid leave beyond the {{quota}} allowed",
+      "leaveBeyond_other": "includes {{count}} paid leaves beyond the {{quota}} allowed",
+      "advanceAfter": "Advance left after this: {{amount}}",
+      "unpaid": "{{amount}} of this is still to be paid.",
+      "paid": "Paid in full.",
+      "days": "See the days",
+      "finalize": "Finalize {{month}}"
+    },
+    "blocks": {
+      "month_running": "The month can be finalized after its last day.",
+      "salary_not_set": "Set a salary for this month below, then finalize it.",
+      "deductions_too_big": "{{amount}} more is taken off than there is to pay. Lower a deduction, or move part of it to the next month.",
+      "not_on_register": "No days on the register this month."
+    },
+    "warnings": {
+      "deductions_over_half": "More than half of this pay is being taken off. The Code on Wages, 2019 allows at most 50%.",
+      "fines_over_limit": "Fines are above 3% of this pay, the most the Code on Wages, 2019 allows.",
+      "overtime_off": "Overtime was marked, but this person has no overtime rate, so it pays nothing."
+    },
+    "adjust": {
+      "button": "Add bonus or deduction",
+      "title": "Bonus, deduction or fine for {{month}}",
+      "kind": "What is it",
+      "kinds": {
+        "addition": "Bonus or extra pay",
+        "deduction": "Deduction",
+        "fine": "Fine"
+      },
+      "fineNote": "By law a fine is at most 3% of the month's pay, after the person has had a chance to explain.",
+      "reason": "Reason",
+      "reasonHint": "It shows on the slip. For example: Diwali bonus.",
+      "save": "Add",
+      "saved": "Added to the month.",
+      "remove": "Remove",
+      "removeNamed": "Remove: {{reason}}",
+      "removed": "Removed from the month."
+    },
+    "finalize": {
+      "title": "Finalize {{month}} for {{name}}?",
+      "pay": "{{amount}} will be owed to {{name}}.",
+      "recovery": "{{amount}} of the advance comes off.",
+      "lock": "The month's attendance and pay can't be changed after this. A mistake is put right with a bonus or deduction next month.",
+      "confirm": "Finalize",
+      "done": "{{month}} is finalized."
+    },
+    "money": {
+      "amount": "Amount (₹)",
+      "mode": "Paid by",
+      "all": "Full amount",
+      "saving": "Saving…",
+      "payments": {
+        "button": "Pay salary",
+        "title": "Pay {{name}}",
+        "lead": "{{amount}} is still to be paid.",
+        "save": "Save payment",
+        "saved": "Payment of {{amount}} saved."
+      },
+      "advances": {
+        "button": "Give advance",
+        "title": "Advance for {{name}}",
+        "lead": "{{amount}} is already out. More adds to it.",
+        "leadNone": "It comes off the salary when a month is finalized.",
+        "save": "Save advance",
+        "saved": "Advance of {{amount}} saved."
+      },
+      "repayments": {
+        "button": "Money paid back",
+        "title": "Money paid back by {{name}}",
+        "lead": "{{amount}} of the advance is left.",
+        "save": "Save",
+        "saved": "{{amount}} paid back, saved."
+      }
+    },
+    "writeOff": {
+      "button": "Write off",
+      "title": "Write off the advance",
+      "body": "Use this only when the money will never come back. It stays in the ledger with your reason.",
+      "reasonHint": "For example: left the city, can't be reached.",
+      "confirm": "Write off",
+      "saved": "{{amount}} of the advance written off."
+    },
+    "reverse": {
+      "button": "Reverse",
+      "buttonNamed": "Reverse: {{what}}, {{date}}",
+      "title": "Reverse this entry",
+      "body": "The entry stays in the ledger and an opposite one is added.",
+      "reasonHint": "For example: typed twice, or the wrong person.",
+      "confirm": "Reverse entry",
+      "saved": "Entry reversed."
+    },
+    "months": {
+      "title": "Finalized months",
+      "none": "No month is finalized yet.",
+      "unpaid": "{{amount}} to pay",
+      "paid": "Paid"
+    },
+    "ledger": {
+      "title": "Payments and advances",
+      "empty": "Nothing here yet.",
+      "date": "Date",
+      "what": "What",
+      "amount": "Amount",
+      "advanceAfter": "Advance left",
+      "dueAfter": "Still to pay",
+      "actions": "Actions",
+      "reversed": "Reversed"
+    },
+    "entry": {
+      "advance_given": "Advance given, {{mode}}",
+      "advance_repaid": "Advance paid back, {{mode}}",
+      "advance_recovered": "Advance taken off {{month}}",
+      "advance_written_off": "Advance written off",
+      "salary_earned": "Salary for {{month}}",
+      "salary_paid": "Salary paid, {{mode}}",
+      "reversal": "Entry taken back"
+    },
+    "errors": {
+      "amount": {
+        "invalid": "Enter an amount like 500 or 141.50",
+        "too_small": "Enter an amount above zero",
+        "too_big": "That is too much"
+      },
+      "percent": "Enter a whole number from 1 to 100",
+      "more_than_due": "Only {{amount}} is still to be paid. Money above that is an advance.",
+      "more_than_advance": "Only {{amount}} of the advance is left.",
+      "changed": "The figures changed while this was open. Close this, check them and try again.",
+      "already_finalized": "This month is already finalized. Close this to see it.",
+      "month_finalized": "This month is finalized, so it can't be changed.",
+      "already_reversed": "This entry was already reversed.",
+      "already_used": "Part of this advance has already come back, so it can't be reversed.",
+      "own_salary": "You can't change your own salary.",
+      "other_branch": "That person belongs to another branch.",
+      "network": "No connection. It may already be saved: press the button again to check, it is never saved twice.",
+      "failed": "That couldn't be saved. Reload the page and try again."
+    },
+    "shortcuts": {
+      "go": "Go to Salary",
+      "pay": "Pay salary",
+      "advance": "Give an advance"
     }
   },
   "gst": {

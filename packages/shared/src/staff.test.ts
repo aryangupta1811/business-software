@@ -435,6 +435,21 @@ describe('the attendance switches (05 #25, #26)', () => {
   });
 });
 
+describe('the salary switches (05 #25, #26)', () => {
+  it('start off, and every one that changes something needs seeing salaries', () => {
+    const salary = STAFF_SWITCHES.filter((entry) => entry.group === 'salary');
+    expect(salary.map((entry) => [entry.permission, entry.default, entry.parent])).toEqual([
+      ['salary.view', false, null],
+      ['salary.set', false, 'salary.view'],
+      ['salary.advance', false, 'salary.view'],
+      ['salary.pay', false, 'salary.view'],
+    ]);
+    expect(effectivePermissions({ added: ['salary.pay'], removed: [] })).not.toContain(
+      'salary.pay',
+    );
+  });
+});
+
 describe('staffPasswordProblem', () => {
   const account = { username: 'ramesh', phone: '9111111111' };
   it.each([

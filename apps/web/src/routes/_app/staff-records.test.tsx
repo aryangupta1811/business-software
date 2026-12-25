@@ -6,7 +6,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { changeLanguage } from '../../i18n';
 import { fakeApi, OWNER_SESSION, renderAt } from '../../test/fake-api';
-import { BRANCH_ID, CASHIER, HELPER, OWNER_PASSWORD, staffRoutes } from '../../test/fake-staff';
+import {
+  BRANCH_ID,
+  CASHIER,
+  FORMER,
+  HELPER,
+  OWNER_PASSWORD,
+  staffRoutes,
+} from '../../test/fake-staff';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -311,6 +318,20 @@ test('the salary card shows the history with the rate in force marked, and "Sala
   expect(card.getByRole('button', { name: 'Change salary' })).toBeInTheDocument();
 });
 
+test('the staff page leads to the salary; for someone who left, to the final settlement', async () => {
+  ownerWithStaff([HELPER, FORMER]);
+  const history = renderAt(`/staff/${HELPER.id}`);
+  expect(await screen.findByRole('link', { name: 'Open salary and advances' })).toHaveAttribute(
+    'href',
+    `/salary/${HELPER.id}`,
+  );
+  history.push(`/staff/${FORMER.id}`);
+  expect(await screen.findByRole('link', { name: 'Final settlement' })).toHaveAttribute(
+    'href',
+    `/salary/${FORMER.id}`,
+  );
+});
+
 test('with no salary yet the card says so and offers "Set salary"', async () => {
   ownerWithStaff();
   renderAt(`/staff/${CASHIER.id}`);
@@ -320,7 +341,10 @@ test('with no salary yet the card says so and offers "Set salary"', async () => 
 });
 
 test('a salary can start this month or a later one, never an earlier one (#30)', async () => {
-  ownerWithStaff();
+  // Paid since they joined: a month with no salary at all could still get one.
+  ownerWithStaff([
+    { ...HELPER, salary: { fromMonth: '2026-03-01', kind: 'monthly', amountPaise: 1_200_000 } },
+  ]);
   renderAt(`/staff/${HELPER.id}`);
   await userEvent.click(await screen.findByRole('button', { name: 'Change salary' }));
   const box = await dialog('Salary for Raju Singh');

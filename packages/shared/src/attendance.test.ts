@@ -28,6 +28,7 @@ const person: RegisterPerson = {
   deactivatedOn: null,
   weeklyOffDay: 0,
   homeBranchId: BRANCH,
+  breaks: [],
 };
 
 const present = (extra: Partial<DayState> = {}): DayState => ({
@@ -215,13 +216,28 @@ describe('salaryRateFor (05 #3)', () => {
 });
 
 describe('salaryRateProblem (05 #30)', () => {
-  it('allows this month and later, never an earlier one', () => {
-    expect(salaryRateProblem('2026-11', '2026-11-22')).toBeNull();
-    expect(salaryRateProblem('2026-11', '2026-11-01')).toBeNull();
-    expect(salaryRateProblem('2026-12', '2026-11-30')).toBeNull();
-    expect(salaryRateProblem('2027-01', '2026-11-22')).toBeNull();
-    expect(salaryRateProblem('2026-10', '2026-11-01')).toBe('past_month');
-    expect(salaryRateProblem('2025-12', '2026-01-15')).toBe('past_month');
+  const rate = (fromMonth: string): SalaryRate => ({
+    fromMonth,
+    kind: 'monthly',
+    amountPaise: 1_000_000,
+  });
+
+  it('allows this month and later, never a change to an earlier one', () => {
+    const paid = { joiningDate: '2025-01-01', rates: [rate('2025-01-01')] };
+    expect(salaryRateProblem('2026-11', '2026-11-22', paid)).toBeNull();
+    expect(salaryRateProblem('2026-11', '2026-11-01', paid)).toBeNull();
+    expect(salaryRateProblem('2026-12', '2026-11-30', paid)).toBeNull();
+    expect(salaryRateProblem('2027-01', '2026-11-22', paid)).toBeNull();
+    expect(salaryRateProblem('2026-10', '2026-11-01', paid)).toBe('past_month');
+    expect(salaryRateProblem('2025-12', '2026-01-15', paid)).toBe('past_month');
+  });
+
+  it('gives a past month its first salary, back to the joining month', () => {
+    const joined = { joiningDate: '2026-09-20', rates: [rate('2026-11-01')] };
+    expect(salaryRateProblem('2026-10', '2026-12-05', joined)).toBeNull();
+    expect(salaryRateProblem('2026-09', '2026-12-05', joined)).toBeNull();
+    expect(salaryRateProblem('2026-08', '2026-12-05', joined)).toBe('past_month');
+    expect(salaryRateProblem('2026-11', '2026-12-05', joined)).toBe('past_month');
   });
 });
 

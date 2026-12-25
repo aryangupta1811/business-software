@@ -71,6 +71,7 @@ flowchart LR
 - On `docker stop` (SIGTERM), `api` and `worker` finish their work, close the database pool and exit 0 [0020].
 - pg-boss runs in the `worker` under its own role, `app_queue`, which owns only the `pgboss` schema [0022].
 - **PDFs** [0055]: the API saves a `documents` row (what to draw) and rings `pg_notify('document_requested')` in the same transaction; the worker listens, queues `document.render`, draws `packages/print`'s HTML with a Chromium started for that job, and stores the PDF in the row. The browser asks until it is ready. One row per kind, subject and content, so the same bill is drawn once.
+- **The assistant** [0015, 0056]: the `api` alone calls Anthropic. Claude never sees the database: it asks for one of eleven lookups, each runs as the person asking in a read-only transaction and checks their permissions, and the answer streams back as JSON lines. The most a call could cost is set aside before it is made, so the monthly caps hold with many questions at once.
 - Secrets reach containers only as environment variables at start, never inside the image (`docs/devops/secrets.md`).
 - `web` is its own image (Vite build served by Caddy) and starts without waiting for the API: if the API is down, the page still loads and its connection badge says so [0023].
 

@@ -260,6 +260,9 @@ const DEFINER_ALLOWED: string[] = [
   'app_register_demo_business',
   'app_find_demo_business',
   'app_archive_demo_businesses',
+  // P3.5 (ADR 0056): the app's AI money crosses businesses. It adds for the current business only
+  // and answers that business's total and what is left, never another business's figure.
+  'app_assistant_spend',
 ];
 
 // The policy function's body exactly as migration 0001 writes it (ADR 0027).

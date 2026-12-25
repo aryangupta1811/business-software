@@ -8,7 +8,7 @@
 
 1. The browser posts the question. The API checks: the person may use the assistant, the owner has turned it on, a key is configured, the month's money isn't used up, and (demo) not too many questions from one computer.
 2. The API sends Claude the fixed instructions, the list of lookups, the last few questions and answers of this chat, and today's date.
-3. Claude asks for lookups. Each is one of our own functions. It runs as the person asking, inside their business, and checks their permissions itself. At most 8 lookups and 5 rounds for a question.
+3. Claude asks for lookups. Each is one of our own functions. It runs as the person asking, inside their business, and checks their permissions itself. At most 8 lookups for a question.
 4. Claude writes the answer. It streams to the screen as it is written.
 5. The question, the answer, the lookups used and the cost are saved.
 

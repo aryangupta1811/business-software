@@ -76,6 +76,17 @@ install -d -m 750 -g 1000 /run/business-software-mail
 printf '%s\nAPP_URL=https://%s.duckdns.org\nEMAIL_LIMITED=true\n' \
   "$mail_settings" "$subdomain" >"$secrets/mail.env"
 
+# The assistant's Claude key (ADR 0056), for the api alone. Without one in SSM the app starts and
+# the assistant says it isn't set up.
+if assistant_key=$(param assistant/anthropic-api-key 2>/dev/null); then
+  printf 'ANTHROPIC_API_KEY=%s\n' "$assistant_key" >"$secrets/assistant.env"
+  echo "assistant: on"
+else
+  : >"$secrets/assistant.env"
+  echo "assistant: off, no key in SSM" >&2
+fi
+unset assistant_key
+
 # 4. Start. Pulls images it doesn't have yet; --wait returns once migrate has finished and
 # the api is healthy, and fails (so systemd retries) if RDS isn't up yet.
 docker compose -f "$dir/compose.yaml" --env-file "$dir/release.env" \

@@ -22,6 +22,7 @@ import {
   BILL_LANGUAGES,
   FOOTER_NOTE_MAX_LENGTH,
   ITEM_KINDS,
+  MAX_QUESTION_LENGTH,
   MAX_DUE_DAYS,
   MAX_PURCHASE_ROUND_OFF_PAISE,
   MONEY_PAYMENT_MODES,
@@ -30,6 +31,7 @@ import {
   PAYMENT_MODES,
   PRICE_LISTS,
   PURCHASE_PAYMENT_MODES,
+  QUESTION_OUTCOMES,
   RECEIPT_SIZES,
   REFUND_MODES,
   RETURN_REASONS,
@@ -2643,6 +2645,86 @@ export const documents = pgTable(
       'documents_finished_check',
       sql`(${t.status} = 'ready') = (${t.pdf} is not null)
         and (${t.status} = 'waiting') = (${t.finishedAt} is null)`,
+    ),
+  ],
+);
+
+// ---- The AI assistant (P3.3, P3.5; Module 09; ADR 0056). Both tables are append-only (the
+// migration revokes UPDATE; DELETE was never granted). The month's money is not here: it crosses
+// businesses, so it lives in schema auth behind app_assistant_spend. ----
+
+/** One question and its answer, saved together when the answer is finished. */
+export const assistantQuestions = pgTable(
+  'assistant_questions',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    userId: uuid('user_id').notNull(),
+    /** The demo's visitors share a login, so there a chat belongs to a session (`09` #18). */
+    sessionId: uuid('session_id').notNull(),
+    /** Questions of one conversation share this. */
+    chatId: uuid('chat_id').notNull(),
+    requestKey: uuid('request_key').notNull(),
+    question: text('question').notNull(),
+    answer: text('answer').notNull(),
+    /** `AssistantLookup[]`: what was looked at, never what came back. */
+    lookups: jsonb('lookups').notNull(),
+    uncheckedNumbers: text('unchecked_numbers').array().notNull(),
+    outcome: text('outcome').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('assistant_questions_business_id_id_unique').on(t.businessId, t.id),
+    // Per person, so one person's key can never answer with another's question.
+    unique('assistant_questions_request_key_unique').on(t.businessId, t.userId, t.requestKey),
+    index('assistant_questions_user_idx').on(t.businessId, t.userId, t.createdAt),
+    index('assistant_questions_chat_idx').on(t.businessId, t.chatId, t.createdAt),
+    foreignKey({
+      name: 'assistant_questions_user_fk',
+      columns: [t.businessId, t.userId],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    check(
+      'assistant_questions_question_check',
+      sql`char_length(${t.question}) between 1 and ${sql.raw(String(MAX_QUESTION_LENGTH))}`,
+    ),
+    check(
+      'assistant_questions_outcome_check',
+      sql`${t.outcome} in (${literals(QUESTION_OUTCOMES)})`,
+    ),
+  ],
+);
+
+/** One call to Claude: what `09` #19 adds up, and how to see where the money goes. */
+export const assistantCalls = pgTable(
+  'assistant_calls',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    userId: uuid('user_id').notNull(),
+    /** The question it was for. Not a foreign key: the question is saved after its last call. */
+    requestKey: uuid('request_key').notNull(),
+    model: text('model').notNull(),
+    inputTokens: integer('input_tokens').notNull(),
+    cacheWriteTokens: integer('cache_write_tokens').notNull(),
+    cacheReadTokens: integer('cache_read_tokens').notNull(),
+    outputTokens: integer('output_tokens').notNull(),
+    /** Millionths of a US dollar. */
+    costMicroUsd: bigint('cost_micro_usd', { mode: 'number' }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('assistant_calls_business_id_id_unique').on(t.businessId, t.id),
+    foreignKey({
+      name: 'assistant_calls_user_fk',
+      columns: [t.businessId, t.userId],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    check(
+      'assistant_calls_amounts_check',
+      sql`least(${t.inputTokens}, ${t.cacheWriteTokens}, ${t.cacheReadTokens}, ${t.outputTokens}, ${t.costMicroUsd}) >= 0`,
     ),
   ],
 );

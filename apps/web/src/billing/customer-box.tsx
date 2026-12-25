@@ -21,6 +21,7 @@ import { Input } from '../components/ui/input';
 import { Kbd } from '../components/ui/kbd';
 import { Select } from '../components/ui/select';
 import { Textarea } from '../components/ui/textarea';
+import { useModal } from '../components/ui/use-modal';
 import { useFieldError } from '../lib/field-error';
 import { useStanding } from '../udhaar/api';
 import { BalanceBadge } from '../udhaar/balance';
@@ -160,18 +161,8 @@ export function CustomerBox({
   onChange: (customer: BillCustomer | null, placeOfSupplyStateCode: string) => void;
 }) {
   const { t } = useTranslation();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModal(open, '[data-autofocus]');
   const titleId = useId();
-
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    if (open && !element.open) {
-      element.showModal();
-      element.querySelector<HTMLElement>('[data-autofocus]')?.focus();
-    }
-    if (!open && element.open) element.close();
-  }, [open]);
 
   return (
     <dialog

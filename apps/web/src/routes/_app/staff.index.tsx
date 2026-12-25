@@ -65,29 +65,29 @@ function StaffList() {
 
       <LoadGate queries={[list]}>
         {() => (
-          <Card className="overflow-hidden">
+          <Card className="overflow-x-auto">
             <table className="w-full text-left">
               <caption className="sr-only">{t('nav.staff')}</caption>
               <thead className="border-b border-border text-label text-muted">
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th scope="col" className="px-2 py-3 font-medium xl:px-4">
                     {t('staff.columns.name')}
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th scope="col" className="px-2 py-3 font-medium xl:px-4">
                     {t('staff.columns.username')}
                   </th>
                   {showBranch && (
-                    <th scope="col" className="px-4 py-3 font-medium">
+                    <th scope="col" className="px-2 py-3 font-medium xl:px-4">
                       {t('staff.columns.branch')}
                     </th>
                   )}
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th scope="col" className="px-2 py-3 font-medium xl:px-4">
                     {t('staff.columns.access')}
                   </th>
-                  <th scope="col" className="px-4 py-3 font-medium">
+                  <th scope="col" className="px-2 py-3 font-medium xl:px-4">
                     {t('staff.columns.status')}
                   </th>
-                  <th scope="col" className="px-4 py-3 text-right font-medium">
+                  <th scope="col" className="px-2 py-3 text-right font-medium xl:px-4">
                     {t('staff.columns.actions')}
                   </th>
                 </tr>
@@ -121,7 +121,7 @@ function StaffRow({
   const { t } = useTranslation();
   return (
     <tr className={person.active ? 'hover:bg-surface-muted' : 'text-muted hover:bg-surface-muted'}>
-      <td className="px-4 py-2.5">
+      <td className="px-2 py-2.5 xl:px-4">
         <div className="flex flex-col">
           <Link
             to="/staff/$id"
@@ -137,19 +137,19 @@ function StaffRow({
           </span>
         </div>
       </td>
-      <td className="px-4 py-2.5 font-mono text-label">
+      <td className="px-2 py-2.5 font-mono text-label xl:px-4">
         {person.username ?? <Badge>{t('staff.noLogin')}</Badge>}
       </td>
-      {showBranch && <td className="px-4 py-2.5 text-muted">{person.homeBranchName}</td>}
-      <td className="px-4 py-2.5 text-muted">
+      {showBranch && <td className="px-2 py-2.5 text-muted xl:px-4">{person.homeBranchName}</td>}
+      <td className="px-2 py-2.5 text-muted xl:px-4">
         {person.username === null ? t('staff.noLoginAccess') : accessSummary(t, person.permissions)}
       </td>
-      <td className="px-4 py-2.5">
+      <td className="px-2 py-2.5 xl:px-4">
         <Badge tone={person.active ? 'success' : 'warning'}>
           {t(person.active ? 'staff.status.active' : 'staff.status.inactive')}
         </Badge>
       </td>
-      <td className="px-4 py-2.5">
+      <td className="px-2 py-2.5 xl:px-4">
         <div className="flex justify-end gap-1">
           <Link
             to="/staff/$id"

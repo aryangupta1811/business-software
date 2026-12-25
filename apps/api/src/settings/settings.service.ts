@@ -22,6 +22,7 @@ import type {
   Feature,
   GstStatus,
   SettingsAlertsInput,
+  SettingsAssistantInput,
   SettingsBusinessInput,
   SettingsFeaturesInput,
   SettingsInvoicesInput,
@@ -124,6 +125,23 @@ export class SettingsService {
           .update(businesses)
           .set({ features: input.features, updatedAt: new Date() })
           .where(eq(businesses.id, caller.businessId)),
+    );
+  }
+
+  /** `09` #17: the page shows the notice about what goes to Anthropic beside the switch. */
+  saveAssistant(caller: Caller, input: SettingsAssistantInput): Promise<SettingsView> {
+    return this.save(
+      caller,
+      (current) => current.view.assistant,
+      input,
+      async (tx) => {
+        // The next visitor should find it on.
+        await refuseInDemo(tx);
+        await tx
+          .update(businesses)
+          .set({ assistantEnabled: input.enabled, updatedAt: new Date() })
+          .where(eq(businesses.id, caller.businessId));
+      },
     );
   }
 
@@ -326,6 +344,7 @@ export class SettingsService {
           footerNote: business.billFooterNote,
         },
         udhaar: { overCreditLimit: business.overCreditLimit as OverCreditLimitSetting },
+        assistant: { enabled: business.assistantEnabled },
         nextInvoice: { financialYear: year, sequence: (counter?.lastNumber ?? 0) + 1 },
       },
     };

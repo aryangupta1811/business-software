@@ -149,6 +149,8 @@ export const businesses = pgTable(
      * refuse what could spoil it for the next visitor (apps/api/src/demo).
      */
     demo: boolean('demo').notNull().default(false),
+    /** `09` #17: the AI assistant, off until the owner turns it on. */
+    assistantEnabled: boolean('assistant_enabled').notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

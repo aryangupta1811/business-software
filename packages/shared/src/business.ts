@@ -101,5 +101,8 @@ export const PERMISSIONS = [
   'dashboard.sales',
   'dashboard.profit',
   'dashboard.udhaar',
+  // P3.3: ask the assistant (`09` #10). It sees only what the person may see. Off unless the owner
+  // turns it on.
+  'assistant.use',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];

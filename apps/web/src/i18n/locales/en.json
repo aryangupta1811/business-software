@@ -1635,7 +1635,8 @@
       "stock": "Stock",
       "attendance": "Attendance",
       "salary": "Salary",
-      "dashboard": "Home page"
+      "dashboard": "Home page",
+      "assistant": "Assistant"
     },
     "person": {
       "title": "Person",
@@ -1779,6 +1780,12 @@
         "udhaar": {
           "label": "See udhaar totals",
           "hint": "What customers owe, what is late and what was collected, on their home page."
+        }
+      },
+      "assistant": {
+        "use": {
+          "label": "Ask the assistant",
+          "hint": "Ask questions in plain words. It answers only with what they may already see."
         }
       }
     },

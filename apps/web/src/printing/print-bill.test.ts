@@ -1,7 +1,7 @@
-import { sampleBill } from '@business-software/print';
+import { sampleBill, sampleCreditNote } from '@business-software/print';
 import type { BillDetailView } from '@business-software/shared';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { addStylesheet, printBill } from './print-bill';
+import { addStylesheet, printBill, printCreditNote } from './print-bill';
 import { printFrame } from './print-frame';
 
 vi.mock('./print-frame', () => ({ printFrame: vi.fn() }));
@@ -40,6 +40,22 @@ describe('printBill', () => {
     expect(page.html).toContain('Basmati rice');
     expect(page.css).toContain('.s58{width:48mm');
     expect(page.lang).toBe('en');
+  });
+
+  test('prints a credit note the same way, in the bill language', async () => {
+    let html = '';
+    let lang = '';
+    vi.mocked(printFrame).mockImplementation((win) => {
+      html = win.document.body.innerHTML;
+      lang = win.document.documentElement.lang;
+    });
+    const note = sampleCreditNote({ language: 'hi' });
+    await printCreditNote(note, '58', '2026-11-26T09:00:00.000Z');
+    expect(html).toContain('class="bill credit s58 ');
+    expect(html).toContain('क्रेडिट नोट');
+    expect(html).toContain('दोबारा छपा');
+    expect(lang).toBe('hi');
+    expect(document.querySelector('iframe')?.title).toBe(note.number);
   });
 
   test('puts the bill language on the page', async () => {

@@ -25,6 +25,7 @@ export function ChoiceCards({
   choices,
   error,
   columns = 'grid-cols-2',
+  value,
   inputProps,
 }: {
   type?: 'radio' | 'checkbox';
@@ -32,7 +33,9 @@ export function ChoiceCards({
   choices: Choice[];
   error?: string | undefined;
   /** A whole class name, so Tailwind can see it. */
-  columns?: 'grid-cols-1' | 'grid-cols-2' | 'grid-cols-3';
+  columns?: 'grid-cols-1' | 'grid-cols-2' | 'grid-cols-3' | 'grid-cols-4';
+  /** The chosen radio, for a form that keeps it in its own state. */
+  value?: string;
   /** Spread onto every input (React Hook Form's `register`). */
   inputProps: ComponentProps<'input'>;
 }) {
@@ -60,6 +63,7 @@ export function ChoiceCards({
               {...(choice.disabled
                 ? { disabled: true, defaultChecked: choice.checked }
                 : inputProps)}
+              {...(value !== undefined && { checked: choice.value === value })}
               {...(choice.hint && { 'aria-describedby': `${id}-${choice.value}-hint` })}
             />
             {choice.icon && (

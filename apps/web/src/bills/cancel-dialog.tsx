@@ -22,7 +22,14 @@ export interface BillToCancel {
 }
 
 /** Answers that another try can't change: the box then offers only Close. */
-const FINAL = ['already_cancelled', 'not_today', 'other_branch', 'forbidden', 'not_found'] as const;
+const FINAL = [
+  'already_cancelled',
+  'has_credit_notes',
+  'not_today',
+  'other_branch',
+  'forbidden',
+  'not_found',
+] as const;
 type Failure = (typeof FINAL)[number] | 'key_reused' | 'network' | 'failed';
 
 function failureOf(error: unknown): Failure {

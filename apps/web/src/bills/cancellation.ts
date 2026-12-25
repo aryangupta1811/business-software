@@ -44,8 +44,11 @@ export function useHandBackWords(): (rows: CancelEffects['handBack']) => string 
     );
 }
 
-/** Bills, udhaar, customers, items with their stock, the dashboard and the alerts read again. */
-export function refreshAfterCancel(queryClient: QueryClient): void {
+/**
+ * After a cancellation or a return: bills, udhaar, customers, items with their stock, the
+ * dashboard and the alerts read again.
+ */
+export function refreshAfterCorrection(queryClient: QueryClient): void {
   for (const queryKey of [
     billKeys.all,
     UDHAAR_KEY,

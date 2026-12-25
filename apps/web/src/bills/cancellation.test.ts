@@ -4,7 +4,7 @@ import { ALERTS_KEY } from '../alerts/api';
 import { dashboardKey } from '../dashboard/api';
 import { itemKeys } from '../items/api';
 import { udhaarKeys } from '../udhaar/api';
-import { cancelEffects, refreshAfterCancel } from './cancellation';
+import { cancelEffects, refreshAfterCorrection } from './cancellation';
 import { billKeys } from './use-bills';
 
 const row = (mode: 'cash' | 'upi' | 'udhaar' | 'advance' | 'cheque', amountPaise: number) => ({
@@ -41,7 +41,7 @@ describe('what a cancellation will do', () => {
   });
 });
 
-test('refreshes every kind of page a cancellation changes, and nothing else', () => {
+test('refreshes every kind of page a cancellation or a return changes, and nothing else', () => {
   const client = new QueryClient();
   const changed = [
     billKeys.list({ q: '', from: '', to: '', branch: undefined }),
@@ -61,7 +61,7 @@ test('refreshes every kind of page a cancellation changes, and nothing else', ()
   ];
   const same = [['session'], ['staff'], itemKeys.units];
   for (const key of [...changed, ...same]) client.setQueryData(key, {});
-  refreshAfterCancel(client);
+  refreshAfterCorrection(client);
   const stale = (key: readonly unknown[]) => client.getQueryState(key)?.isInvalidated;
   for (const key of changed) expect(stale(key), JSON.stringify(key)).toBe(true);
   for (const key of same) expect(stale(key), JSON.stringify(key)).toBe(false);

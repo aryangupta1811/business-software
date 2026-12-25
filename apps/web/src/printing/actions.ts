@@ -5,19 +5,23 @@ import {
   formatPaise,
   whatsAppLink,
   type BillDetailView,
+  type CreditNoteView,
   type PrintSize,
   type ReceiptSize,
   type ReprintView,
 } from '@business-software/shared';
 import { apiRequest } from '../api/client';
 import { i18n } from '../i18n';
-import { printBill } from './print-bill';
+import { printBill, printCreditNote } from './print-bill';
 
 /**
  * `02` #31: a bill with the buyer's GSTIN prints on A4 by default, even at a receipt counter
  * (the buyer files it for their input tax credit); every other bill uses the counter's paper.
  */
-export function defaultSize(bill: BillDetailView, receiptSize: ReceiptSize): PrintSize {
+export function defaultSize(
+  bill: Pick<BillDetailView, 'buyer'>,
+  receiptSize: ReceiptSize,
+): PrintSize {
   if (bill.buyer !== null && bill.buyer.gstin !== null) return 'a4';
   return receiptSize === 80 ? '80' : '58';
 }
@@ -27,21 +31,34 @@ export function defaultSize(bill: BillDetailView, receiptSize: ReceiptSize): Pri
  * A reprint is logged first, and its date goes on the paper (`02` #32, #33); the first print of
  * a bill is not a reprint.
  */
-export async function printSavedBill(input: {
+export async function printSavedBill(input: PrintInput): Promise<void> {
+  const bill = await apiRequest<BillDetailView>('GET', `/api/bills/${input.id}`);
+  await printBill(bill, sizeFor(bill, input), await logReprint('bills', input));
+}
+
+/** The same for a credit note (P1.16), with its own reprint log. */
+export async function printSavedCreditNote(input: PrintInput): Promise<void> {
+  const note = await apiRequest<CreditNoteView>('GET', `/api/credit-notes/${input.id}`);
+  await printCreditNote(note, sizeFor(note, input), await logReprint('credit-notes', input));
+}
+
+interface PrintInput {
   id: string;
   size: PrintSize | 'auto';
   receiptSize: ReceiptSize;
   reprint: boolean;
-}): Promise<void> {
-  const bill = await apiRequest<BillDetailView>('GET', `/api/bills/${input.id}`);
-  const reprintedAt = input.reprint
-    ? (await apiRequest<ReprintView>('POST', `/api/bills/${input.id}/reprints`)).reprintedAt
-    : null;
-  await printBill(
-    bill,
-    input.size === 'auto' ? defaultSize(bill, input.receiptSize) : input.size,
-    reprintedAt,
-  );
+}
+
+const sizeFor = (doc: Pick<BillDetailView, 'buyer'>, { size, receiptSize }: PrintInput) =>
+  size === 'auto' ? defaultSize(doc, receiptSize) : size;
+
+/** The moment to print as "Reprint", once the server has logged it; null for a first print. */
+async function logReprint(
+  route: 'bills' | 'credit-notes',
+  { id, reprint }: PrintInput,
+): Promise<string | null> {
+  if (!reprint) return null;
+  return (await apiRequest<ReprintView>('POST', `/api/${route}/${id}/reprints`)).reprintedAt;
 }
 
 /**

@@ -105,6 +105,8 @@ export const ENTRY_ACTIONS = {
   'credit_note.pdf_requested': { reasonRequired: false },
   'udhaar.statement_requested': { reasonRequired: false }, // after: the period
   'salary.slip_requested': { reasonRequired: false }, // P2.5 (`05` #24); after: the month
+  // P3.3 (`09` #18): a lookup said no. after: which lookups, never the question (chats are private).
+  'assistant.refused': { reasonRequired: false },
 } as const satisfies Record<string, { reasonRequired: boolean }>;
 
 export type EntryAction = keyof typeof ENTRY_ACTIONS;

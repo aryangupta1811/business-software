@@ -57,6 +57,9 @@ import {
   UnitsController,
 } from './items/items.controller.js';
 import { ItemsService } from './items/items.service.js';
+import { AssistantController } from './assistant/assistant.controller.js';
+import { CHAT_MODEL, ChatService, LOOKUPS, type Lookups } from './assistant/chat.service.js';
+import type { ChatModel } from './assistant/model.js';
 import { AttendanceController } from './attendance/attendance.controller.js';
 import { AttendanceService } from './attendance/attendance.service.js';
 import { HolidaysController } from './attendance/holidays.controller.js';
@@ -111,6 +114,7 @@ export const API_CONTROLLERS = [
   DashboardController,
   GstController,
   DocumentsController,
+  AssistantController,
 ];
 
 export interface AppOptions {
@@ -122,6 +126,10 @@ export interface AppOptions {
   hashGate?: HashGate;
   /** Tests read the emails instead of sending them (ADR 0040). */
   mailer?: Mailer;
+  /** Claude, behind the assistant (ADR 0015); none without a key. Tests pass a stand-in. */
+  model?: ChatModel | null;
+  /** Tests may pass their own lookups. */
+  lookups?: Lookups;
 }
 
 @Module({})
@@ -177,6 +185,15 @@ class ApiModule {
         DashboardService,
         GstService,
         DocumentsService,
+        ChatService,
+        { provide: CHAT_MODEL, useValue: options.model ?? null },
+        {
+          provide: LOOKUPS,
+          useValue: options.lookups ?? {
+            definitions: () => [],
+            run: () => Promise.reject(new Error('none')),
+          },
+        },
         // One Argon2 queue for signup and logins (ADR 0038).
         { provide: HASH_GATE, useValue: options.hashGate ?? new HashGate() },
         {

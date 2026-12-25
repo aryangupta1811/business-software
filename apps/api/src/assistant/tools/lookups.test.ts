@@ -637,7 +637,11 @@ describe('the lookups', () => {
       // The return counts on the day the goods came back.
       expect(days.at(-1)).toMatchObject({ date: '2026-12-11', netSales: '-₹118.00', bills: 0 });
       const month = await data(shop.owner, 'sales', { period: DECEMBER, by: 'day' });
-      expect(month.split).toMatchObject({ order: 'best day first', moreRows: 5 });
+      expect(month.split).toMatchObject({
+        order: 'best day first',
+        rowsShown: 20,
+        moreRows: 5,
+      });
     });
 
     it('averages each weekday over how often it came', async () => {

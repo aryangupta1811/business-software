@@ -1,4 +1,4 @@
-// The owner's dashboard (P2.9; Module 08 `docs/requirements/08-dashboard.md`). The date ranges and
+// The dashboard (P2.9, P2.10; Module 08 `docs/requirements/08-dashboard.md`). The date ranges and
 // what they are compared with (#1, #2), the change between two figures, and gross profit (#7, #8)
 // live here as plain functions, so one set of tests pins the rules and the API only does the
 // adding up. Dates are IST calendar days as `YYYY-MM-DD`; money is whole paise (ADR 0008).
@@ -6,6 +6,8 @@
 import { z } from 'zod';
 import { daysInMonth, isCalendarDate, weekdayOf } from './attendance.js';
 import { branchScope } from './fields.js';
+import type { Permission } from './business.js';
+import type { SalaryTotals } from './salary-requests.js';
 import type { BuiltInUnit } from './units.js';
 import { movementValue } from './stock.js';
 import { addDays } from './udhaar.js';
@@ -27,13 +29,37 @@ export const MAX_CUSTOM_DAYS = 366;
 export const DASHBOARD_WIDGETS = [
   'sales',
   'profit',
+  'branches',
   'payments',
   'udhaar',
   'stock',
   'attendance',
+  'salary',
   'top_items',
 ] as const;
 export type DashboardWidget = (typeof DASHBOARD_WIDGETS)[number];
+
+/**
+ * What a login needs, all of it, to see a widget (08 #10, #11): the owner's switch for the number
+ * and the permission of the page behind it. The routes and the page both read this list, so the
+ * page never asks for what the server refuses. The owner holds every permission.
+ */
+export const WIDGET_PERMISSIONS = {
+  sales: ['dashboard.sales'],
+  profit: ['dashboard.profit'],
+  // Only the owner sees more than one branch.
+  branches: ['settings.manage'],
+  payments: ['dashboard.sales'],
+  udhaar: ['dashboard.udhaar'],
+  stock: ['stock.view', 'items.view'],
+  attendance: ['attendance.view_all'],
+  salary: ['salary.view'],
+  top_items: ['dashboard.sales', 'items.view'],
+} as const satisfies Record<DashboardWidget, readonly [Permission, ...Permission[]]>;
+
+export function maySeeWidget(widget: DashboardWidget, permissions: readonly Permission[]): boolean {
+  return WIDGET_PERMISSIONS[widget].every((permission) => permissions.includes(permission));
+}
 
 /** How many days from `from` to `to`, both counted. */
 function daysBetween(from: string, to: string): number {
@@ -248,7 +274,7 @@ export interface RangeView {
   untilSameTime: boolean;
 }
 
-/** `GET /api/dashboard/owner/sales`: net sales, shown with and without GST (08 #6). */
+/** `GET /api/dashboard/sales`: net sales, shown with and without GST (08 #6). */
 export interface SalesWidget {
   range: RangeView;
   /** Grand totals, GST included, rounded as the bills were. */
@@ -256,9 +282,50 @@ export interface SalesWidget {
   /** The same bills without GST. */
   exclusivePaise: Period<number>;
   bills: Period<number>;
+  /** Credit notes made in the range, GST included, already taken off `inclusivePaise.current`. */
+  returnedPaise: number;
 }
 
-/** `GET /api/dashboard/owner/profit`. */
+export interface MyBill {
+  id: string;
+  number: string;
+  createdAt: string;
+  /** GST included. */
+  totalPaise: number;
+}
+
+/**
+ * `GET /api/dashboard/my-sales` (08 #10): the bills the caller saved today at the branch they are
+ * logged in at, less the credit notes made today against bills they saved. GST included.
+ */
+export interface MySalesWidget {
+  date: string;
+  bills: number;
+  billedPaise: number;
+  returnedPaise: number;
+  netPaise: number;
+  /** The latest few, newest first. */
+  recent: MyBill[];
+}
+
+export interface BranchFigures {
+  branchId: string;
+  name: string;
+  /** An archived branch is listed only if it sold something in the range. */
+  archived: boolean;
+  /** Net sales, GST included. */
+  inclusivePaise: Period<number>;
+  bills: number;
+  profitPaise: number;
+}
+
+/** `GET /api/dashboard/branches`: the branches next to each other, best seller first. */
+export interface BranchesWidget {
+  range: RangeView;
+  rows: BranchFigures[];
+}
+
+/** `GET /api/dashboard/profit`. */
 export interface ProfitWidget {
   range: RangeView;
   profit: Period<Profit>;
@@ -266,13 +333,16 @@ export interface ProfitWidget {
 
 export const SALE_PAYMENT_MODES = ['cash', 'upi', 'card', 'cheque', 'udhaar', 'advance'] as const;
 
-/** `GET /api/dashboard/owner/payments`: what bills were paid with, and udhaar money taken, apart. */
+/** `GET /api/dashboard/payments`: what bills were paid with, and udhaar money taken, apart. */
 export interface PaymentsWidget {
   range: RangeView;
   /** Bills' payments by mode; `udhaar` is what went on the account, `advance` an advance used. */
   sales: { mode: string; amountPaise: number }[];
-  /** Money taken against udhaar, by mode, after any payment that was reversed. */
-  collections: { mode: string; amountPaise: number }[];
+  /**
+   * Money taken against udhaar, by mode, after any payment that was reversed. Null for a login
+   * that may see sales but not udhaar totals.
+   */
+  collections: { mode: string; amountPaise: number }[] | null;
   /** Given back on credit notes made in the range, by `RefundMode`; not taken off `sales`. */
   refunds: { mode: string; amountPaise: number }[];
 }
@@ -285,7 +355,7 @@ export interface Debtor {
   overduePaise: number;
 }
 
-/** `GET /api/dashboard/owner/udhaar`: now, not a range (08 #1). */
+/** `GET /api/dashboard/udhaar`: now, not a range (08 #1). */
 export interface UdhaarWidget {
   /** Everything customers owe. */
   duePaise: number;
@@ -293,7 +363,7 @@ export interface UdhaarWidget {
   /** Of it, past its due date. */
   overduePaise: number;
   customersOverdue: number;
-  /** Money taken from Monday to today, reversals taken off (`03` #13). */
+  /** Money taken in the last seven days, today included, reversals taken off (`03` #12). */
   collectedThisWeekPaise: number;
   /** Who owes the most, largest first. */
   topDebtors: Debtor[];
@@ -312,16 +382,16 @@ export interface LowStockRow {
   lowStockLevel: number;
 }
 
-/** `GET /api/dashboard/owner/stock`. */
+/** `GET /api/dashboard/stock`. */
 export interface StockWidget {
-  /** Items at or below their level (out of stock included). */
+  /** Items at or below their level at any branch asked for (out of stock included), each once. */
   lowCount: number;
   outCount: number;
   /** The few that matter most: out of stock first, then the lowest against its level. */
   rows: LowStockRow[];
 }
 
-/** `GET /api/dashboard/owner/attendance`: today. */
+/** `GET /api/dashboard/attendance`: today. */
 export interface AttendanceWidget {
   date: string;
   present: number;
@@ -330,6 +400,14 @@ export interface AttendanceWidget {
   /** Weekly off or a shop holiday. */
   off: number;
   people: number;
+}
+
+/** `GET /api/dashboard/salary` (08 #9): now, not a range. As the Salary page shows it. */
+export interface SalaryWidget extends SalaryTotals {
+  /** The last finished month, `YYYY-MM`: the one `toFinalize` is about. */
+  month: string;
+  /** Who is owed the most, largest first. */
+  topDue: { userId: string; name: string; duePaise: number }[];
 }
 
 export interface TopItem {
@@ -343,14 +421,14 @@ export interface TopItem {
   quantity: number;
 }
 
-/** `GET /api/dashboard/owner/top-items`: the same five-or-so items ranked two ways. */
+/** `GET /api/dashboard/top-items`: the same five-or-so items ranked two ways. */
 export interface TopItemsWidget {
   range: RangeView;
   byMoney: TopItem[];
   byQuantity: TopItem[];
 }
 
-/** `GET` and `PUT /api/dashboard/owner/layout` (08 #12): the widgets this person hid. */
+/** `GET` and `PUT /api/dashboard/layout` (08 #12): the widgets this person hid. */
 export const dashboardLayoutSchema = z.strictObject({
   hidden: z
     .array(z.enum(DASHBOARD_WIDGETS, { error: 'invalid' }), { error: 'invalid' })

@@ -7,7 +7,7 @@ import {
   type HeldBillView,
   type CatalogueView,
 } from '@business-software/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { CatalogueCopy } from '../../billing/catalogue-copy';
@@ -78,9 +78,12 @@ const CATALOGUE: CatalogueView = {
   serverTime: '2026-11-21T10:00:00.000Z',
 };
 
+let history: ReturnType<typeof renderAt>;
+
 function counter(
   session: ActiveSession = OWNER_SESSION,
   routes: Parameters<typeof fakeApi>[1] = {},
+  path = '/bill',
 ) {
   const api = fakeApi(session, {
     'GET /api/billing/context': { body: CONTEXT },
@@ -91,7 +94,7 @@ function counter(
     }),
     ...routes,
   });
-  renderAt('/bill');
+  history = renderAt(path);
   return api;
 }
 
@@ -508,6 +511,21 @@ describe('the billing counter', () => {
     expect(quantityOf(rows()[0])).toBe('2');
     expect(rows()[0]).toHaveTextContent('Price changed');
     expect(rows()[0]).toHaveTextContent('28.00');
+  });
+
+  test('the home page opens the held list, once, and never over an open bill', async () => {
+    const user = userEvent.setup();
+    counter(OWNER_SESSION, {}, '/bill?held=true');
+    expect(await screen.findByRole('heading', { name: 'Held bills' })).toBeInTheDocument();
+    expect(history.location.href).toBe('/bill');
+    await user.keyboard('{Escape}');
+    await user.type(await search(), '8901234567890{Enter}');
+    await screen.findByRole('table');
+    cleanup();
+
+    counter(OWNER_SESSION, {}, '/bill?held=true');
+    await screen.findByRole('table');
+    expect(screen.queryByRole('heading', { name: 'Held bills' })).toBeNull();
   });
 
   test('the whole bill by keyboard: scan, F3 customer, F10 payment, ready to save', async () => {

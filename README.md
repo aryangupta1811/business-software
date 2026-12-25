@@ -37,7 +37,7 @@ The feature list is ordinary. Getting it **exactly right** is the hard part, so 
 | Staff attendance | Daily register, month view, shop holidays, salary rates |
 | Salary & advances | Each month worked out from the register with overtime, bonuses and fines; advances recovered at most 50% a month; part payments; a finalized month is locked for good |
 | Alerts | Low and out-of-stock alerts raised in the same transaction as the stock change |
-| Owner dashboard | Today's sales, collections, udhaar, stock alerts and trends |
+| Dashboards | The owner: sales, profit, collections, udhaar, low stock, salaries due, and branches side by side. Staff: their own day, plus what the owner switches on |
 | Audit log | Every change, with who, why and before → after, written in the action's own transaction |
 
 Planned and already specified: PDF salary slips, supplier ledgers, Excel import, batches and expiry, and an AI assistant that answers questions about the shop's own data. See [`docs/requirements/ideas-backlog.md`](docs/requirements/ideas-backlog.md).
@@ -101,7 +101,7 @@ Every choice has a written decision record with the options rejected: [50 ADRs](
 
 | | |
 | --- | --- |
-| Automated tests | 3,782 (shared, print, web, db, api) |
+| Automated tests | 3,828 (shared, print, web, db, api) |
 | Architecture Decision Records | 50 |
 | Interface languages | 2 (English, Hindi) |
 | Bill save target | under 1 second |

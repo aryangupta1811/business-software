@@ -188,10 +188,11 @@ export class ItemsService {
           ? sql<number>`(select coalesce(sum(s.quantity), 0) from item_stock s
               where s.item_id = ${items.id})`.mapWith(Number)
           : itemStock.quantity;
-      // At or below the level, with a level above 0; over all branches, any branch counts.
+      // At or below the level, with a level above 0; over all branches, any live one counts.
       const lowOf =
         one === null
           ? sql<boolean>`exists (select 1 from item_branch_levels l
+              join branches b on b.id = l.branch_id and b.archived_at is null
               left join item_stock s on s.branch_id = l.branch_id and s.item_id = l.item_id
               where l.item_id = ${items.id} and l.low_stock_level > 0
                 and coalesce(s.quantity, 0) <= l.low_stock_level)`

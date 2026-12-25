@@ -44,7 +44,7 @@ describe('what a cancellation will do', () => {
 test('refreshes every kind of page a cancellation or a return changes, and nothing else', () => {
   const client = new QueryClient();
   const changed = [
-    billKeys.list({ q: '', from: '', to: '', branch: undefined }),
+    billKeys.list({ q: '', from: '', to: '', branch: undefined, mine: false }),
     billKeys.one('b1'),
     udhaarKeys.ledger('c1'),
     udhaarKeys.standing('c1'),

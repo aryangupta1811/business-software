@@ -44,9 +44,9 @@ Update this as the project grows.
 | Largest exact amount in JavaScript | ≈ ₹90 lakh crore in paise (2^53) | ADR 0008 |
 | Business types in v1 | 5 | Module 00 |
 | Modules | 10 (00–09) | `docs/requirements/` |
-| ADRs | 52 (16 at kickoff) | `docs/decisions/` |
+| ADRs | 54 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 3,782 (2026-12-25): 1,360 shared, 173 print, 1,005 web, 472 db, 772 api | `pnpm test` |
+| Automated tests | 3,828 (2026-12-25): 1,364 shared, 173 print, 1,021 web, 472 db, 798 api | `pnpm test` |
 | Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
@@ -2766,3 +2766,28 @@ Entry format:
 
 - **What happened:** I ran two halves of the web tests, two database suites and several helpers at once. 17 unrelated tests failed on time limits, and all of them pass on a quiet machine.
 - **What I learned:** run independent parts together only while the computer has room. A failed run on an overloaded one says nothing, so run it again before looking for a bug.
+
+### 2026-12-25 — One route per number, for the owner and for staff `#backend` `#security`
+
+- **Choice:** the owner's dashboard and a cashier's call the same routes. One shared list says which permissions each number needs; the server checks it and the page reads it to decide what to show.
+- **Why:** two routes for one number drift apart, and one of them ends up less protected.
+
+### 2026-12-25 — Dashboard numbers that disagreed with their own page `#bug` `#product`
+
+- **What happened:** "collected this week" counted from Monday on the dashboard and the last seven days on the Customers page. Low stock counted an item once for each branch there and once in all on the Items page.
+- **Fix:** each card is tested against the page it opens. The salaries card goes further: it adds up the Salary page's own list with the same function.
+
+### 2026-12-25 — Who does a return belong to? `#product`
+
+- **Problem:** Asha sells a bill and Bala takes the goods back. Whose "sales today" goes down?
+- **Choice:** Asha's, the one who sold it. Then everyone's own sales add up to the shop's.
+
+### 2026-12-25 — A rejected URL value stayed in the search `#frontend` `#gotcha`
+
+- **What happened:** TanStack Router keeps the raw value from the address bar if `validateSearch` just leaves the key out.
+- **Fix:** return the key as `undefined` when its value isn't valid.
+
+### 2026-12-25 — A pipe hid that a command was cut short `#testing` `#mistake`
+
+- **What happened:** `timeout 60 … | tail` ended without an error although the time limit had stopped the demo seed half-way: a pipe reports the last command's result. The numbers checked afterwards came from half a shop.
+- **Fix:** no pipe on a command whose result matters, or `set -o pipefail`.

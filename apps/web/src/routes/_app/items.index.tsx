@@ -28,8 +28,10 @@ type Tab = 'items' | 'catalogue';
 export const Route = createFileRoute('/_app/items/')({
   component: Items,
   staticData: { titleKey: 'nav.items', permission: 'items.view', branchPicker: true },
-  validateSearch: (search: Record<string, unknown>): { tab?: Tab } =>
-    search.tab === 'catalogue' ? { tab: 'catalogue' } : {},
+  validateSearch: (search: Record<string, unknown>): { tab?: Tab; low?: true } => ({
+    ...(search.tab === 'catalogue' && { tab: 'catalogue' }),
+    ...(search.low === true && { low: true }),
+  }),
 });
 
 const NEW_ITEM_KEYS = 'Alt+N';
@@ -82,7 +84,8 @@ function ItemList() {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [archived, setArchived] = useState(false);
-  const [low, setLow] = useState(false);
+  // The home page's low-stock card opens the list with the filter on.
+  const [low, setLow] = useState(Route.useSearch().low === true);
   // What a scan's lookup ended in, when it didn't open an item.
   const [scanError, setScanError] = useState<{
     code: string;

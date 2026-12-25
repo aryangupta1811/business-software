@@ -715,8 +715,8 @@
       },
       "billDate": {
         "future_date": "The bill's date can't be after today",
-        "invalid": "Choose a real date",
-        "too_old": "GST began on 1 July 2017. Check the year"
+        "too_old": "GST began on 1 July 2017. Check the year",
+        "invalid": "Choose a real date"
       },
       "search": {
         "no_lines": "Add at least one item"
@@ -752,10 +752,10 @@
         "below_pack_price": "A pack of this item sells for more than this allows. Change the pack on the item's page first"
       },
       "sellingPrice": {
-        "item_changed": "The item was changed meanwhile. Check the prices and save again",
-        "forbidden": "You can't change prices. Keep the old ones",
         "duplicate": "Another line changes these prices already",
-        "above_pack_mrp": "A pack of this item would cost more than its own MRP. Change the pack on the item's page first"
+        "above_pack_mrp": "A pack of this item would cost more than its own MRP. Change the pack on the item's page first",
+        "item_changed": "The item was changed meanwhile. Check the prices and save again",
+        "forbidden": "You can't change prices. Keep the old ones"
       }
     },
     "problems": {
@@ -787,8 +787,8 @@
       "item": "Item",
       "costEach": "Cost {{amount}} per stock unit, after discount and free goods",
       "payment": "Payment",
-      "nothingPaid": "Nothing was paid at the time.",
-      "totals": "Totals"
+      "totals": "Totals",
+      "nothingPaid": "Nothing was paid at the time."
     },
     "cancel": {
       "button": "Cancel purchase",
@@ -816,8 +816,8 @@
         "busy": "Not cancelled: another counter is using these items. Try again in a moment.",
         "network": "No answer from the server. Try again: it can't be cancelled twice.",
         "forbidden": "You aren't allowed to cancel purchases.",
-        "failed": "Couldn't cancel. Try again.",
-        "not_found": "This purchase can't be found any more."
+        "not_found": "This purchase can't be found any more.",
+        "failed": "Couldn't cancel. Try again."
       }
     }
   },
@@ -849,6 +849,7 @@
     "archivedNow": "{{name}} is archived.",
     "restoredNow": "{{name}} is back in the list.",
     "changeFailed": "Couldn't change {{name}}. Try again.",
+    "restoreTaken": "{{name}} can't be restored: another supplier in your list has the same GSTIN.",
     "empty": {
       "title": "No suppliers yet",
       "body": "Add who you buy from. Their GSTIN and credit days then fill in on every bill of theirs."
@@ -878,6 +879,7 @@
       "name": "Name",
       "gstin": "GSTIN (optional)",
       "gstinHint": "Leave empty if they are not registered for GST",
+      "gstinTaken": "Another supplier in your list has this GSTIN",
       "gstinState": "The state must be the one the GSTIN starts with",
       "state": "State",
       "stateFromGstin": "Taken from the GSTIN",
@@ -893,10 +895,8 @@
         "archived": "This supplier is archived. Restore them first.",
         "network": "No answer from the server, so it may be saved. Check the list before you add them again.",
         "failed": "Couldn't save. Try again."
-      },
-      "gstinTaken": "Another supplier in your list has this GSTIN"
-    },
-    "restoreTaken": "{{name}} can't be restored: another supplier in your list has the same GSTIN."
+      }
+    }
   },
   "items": {
     "tabs": {
@@ -1633,7 +1633,8 @@
       "items": "Items",
       "stock": "Stock",
       "attendance": "Attendance",
-      "salary": "Salary"
+      "salary": "Salary",
+      "dashboard": "Home page"
     },
     "person": {
       "title": "Person",
@@ -1763,6 +1764,20 @@
         "pay": {
           "label": "Pay salaries",
           "hint": "Finalize a month and record salary payments."
+        }
+      },
+      "dashboard": {
+        "sales": {
+          "label": "See the shop’s sales",
+          "hint": "Net sales, payments and top sellers of the branch they work at. They always see their own sales."
+        },
+        "profit": {
+          "label": "See the shop’s profit",
+          "hint": "Gross profit of the branch they work at."
+        },
+        "udhaar": {
+          "label": "See udhaar totals",
+          "hint": "What customers owe, what is late and what was collected, on their home page."
         }
       }
     },
@@ -2250,6 +2265,7 @@
     "searchHint": "Bill number, customer name or phone",
     "from": "From",
     "to": "To",
+    "mine": "Only my bills",
     "allDates": "Show every date",
     "actionsFor": "Actions for bill {{number}}",
     "selected": "Bill {{number}}",
@@ -2432,10 +2448,12 @@
     "widgets": {
       "sales": "Net sales",
       "profit": "Gross profit",
+      "branches": "Branches",
       "payments": "Payments",
       "udhaar": "Udhaar",
       "stock": "Low stock",
       "attendance": "Attendance today",
+      "salary": "Salaries and advances",
       "top_items": "Top sellers"
     },
     "allHidden": "Every widget is hidden. Open Widgets to show some.",
@@ -2454,12 +2472,14 @@
       "exclLine": "{{amount}} without GST",
       "bills_one": "{{count}} bill",
       "bills_other": "{{count}} bills",
+      "returned": "{{amount}} of returns taken off",
       "period": "{{from}} to {{to}}",
       "beforeSameTime": "Yesterday by this time: {{amount}}",
       "before": "Before: {{amount}}",
       "emptyToday": "No sales yet today",
       "emptyPeriod": "No sales in this period",
-      "startBilling": "Start billing"
+      "startBilling": "Start billing",
+      "see": "See the bills"
     },
     "profit": {
       "basis": "Sales {{sales}} minus cost {{cost}}",
@@ -2467,6 +2487,15 @@
       "uncosted": "{{amount}} of sales not counted: cost not set.",
       "note": "Other expenses aren’t included.",
       "empty": "No sales with a known cost in this period."
+    },
+    "branches": {
+      "branch": "Branch",
+      "sales": "Net sales, with GST",
+      "change": "Against before",
+      "bills": "Bills",
+      "choose": "Show only {{name}}",
+      "archived": "Archived",
+      "note": "Gross profit leaves out other expenses and items with no cost set."
     },
     "payments": {
       "sales": "Bills paid by",
@@ -2489,18 +2518,20 @@
       "overdue_one": "{{amount}} overdue ({{count}} customer)",
       "overdue_other": "{{amount}} overdue ({{count}} customers)",
       "overdueNone": "Nothing overdue",
-      "collected": "Collected this week",
+      "collected": "Collected in the last 7 days",
       "top": "Who owes the most",
       "overdueBadge": "Overdue",
+      "see": "See customers",
       "empty": "Nobody owes you anything."
     },
     "stock": {
-      "low_one": "{{count}} item low",
-      "low_other": "{{count}} items low",
+      "low_one": "item low",
+      "low_other": "items low",
       "out_one": "{{count}} out of stock",
       "out_other": "{{count}} out of stock",
       "left": "{{quantity}} left, low at {{level}}",
       "all": "See all items",
+      "see": "See every low item",
       "empty": "Everything is above its low-stock level."
     },
     "attendance": {
@@ -2509,14 +2540,46 @@
       "onLeave": "On leave",
       "off": "Off today",
       "register": "Open the register",
+      "months": "See everyone’s month",
       "empty": "No staff added yet.",
       "addStaff": "Add staff"
+    },
+    "salary": {
+      "owed": "still to pay",
+      "people_one": "{{count}} person",
+      "people_other": "{{count}} people",
+      "toFinalize_one": "{{count}} salary for {{month}} not finalized yet",
+      "toFinalize_other": "{{count}} salaries for {{month}} not finalized yet",
+      "advances": "Advances to come back",
+      "top": "Who is owed the most",
+      "see": "Open salaries",
+      "empty": "No salary or advance is pending."
     },
     "top": {
       "by": "Rank by",
       "byMoney": "By money",
       "byQuantity": "By quantity",
       "empty": "Nothing sold in this period."
+    },
+    "mine": {
+      "title": "Your sales today",
+      "empty": "You haven’t saved a bill today.",
+      "lessReturns": "{{billed}} billed, {{returned}} returned",
+      "recent": "Your last bills",
+      "see": "See your bills"
+    },
+    "held": {
+      "waiting_one": "bill waiting",
+      "waiting_other": "bills waiting",
+      "open": "Open the held bills"
+    },
+    "myMonth": {
+      "title": "Your attendance this month",
+      "see": "See every day"
+    },
+    "shop": {
+      "title": "Shop numbers",
+      "lead": "The owner switched these on for you."
     }
   },
   "salary": {

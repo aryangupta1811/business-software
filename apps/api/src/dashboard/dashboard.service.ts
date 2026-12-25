@@ -1,4 +1,4 @@
-// The owner's dashboard (P2.9; Module 08). Every widget works its numbers out when asked, from the
+// The dashboard (P2.9, P2.10; Module 08). Every widget works its numbers out when asked, from the
 // tables the pages behind it use: no summary tables (08 #13). Dates are the business date, in
 // Indian time (#3); the rules for ranges and profit are `packages/shared/src/dashboard.ts`.
 import { Inject, Injectable } from '@nestjs/common';
@@ -32,21 +32,26 @@ import {
   type Transaction,
 } from '@business-software/db';
 import {
+  addMonth,
   businessDate,
+  collectedFrom,
   dayStatus,
   grossProfit,
   isLow,
   resolveRange,
+  salaryTotals,
   sameTimeYesterday,
   unpaidEntries,
   type AttendanceStatus,
   type AttendanceWidget,
+  type BranchesWidget,
   type BillDocument,
   type BuiltInUnit,
   type DashboardLayout,
   type DashboardQuery,
   type Debtor,
   type LedgerEntry,
+  type MySalesWidget,
   type PaymentsWidget,
   type Period,
   type Profit,
@@ -54,6 +59,7 @@ import {
   type ProfitWidget,
   type RangeView,
   type ResolvedRange,
+  type SalaryWidget,
   type SalesWidget,
   type StockWidget,
   type TopItem,
@@ -67,10 +73,21 @@ import { branchScope } from '../branches/scope.js';
 import { DATABASE } from '../database.module.js';
 import type { Caller } from '../http/session.js';
 import { inBusiness } from '../items/conflicts.js';
+import { SalaryService } from '../salary/salary.service.js';
 
 /** How many rows a ranked list shows (the widget links to the page for the rest). */
 const LIST_SIZE = 5;
 const LOW_STOCK_ROWS = 8;
+
+/** What bills came to less credit notes, and the credit notes' share of it. */
+interface Sales {
+  bills: number;
+  inclusive: number;
+  exclusive: number;
+  returned: number;
+}
+
+const NO_SALES: Sales = { bills: 0, inclusive: 0, exclusive: 0, returned: 0 };
 
 /** One side of a comparison: which days, and for today's yesterday, up to what time. */
 interface Span {
@@ -87,6 +104,7 @@ export class DashboardService {
   constructor(
     @Inject(DATABASE) private readonly database: Database,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(SalaryService) private readonly salaries: SalaryService,
   ) {}
 
   /** Net sales, with and without GST, for the range and the days it is compared with. */
@@ -102,11 +120,95 @@ export class DashboardService {
         inclusivePaise: pair(current.inclusive, previous.inclusive),
         exclusivePaise: pair(current.exclusive, previous.exclusive),
         bills: pair(current.bills, previous.bills),
+        returnedPaise: current.returned,
       };
     });
   }
 
-  /** Gross profit (08 #7, #8), owner only like the rest. */
+  /**
+   * The caller's own sales today, at the branch they are logged in at (08 #10). A return comes off
+   * the sales of whoever saved the bill, whoever took the goods back, so everyone's own sales add
+   * up to the branch's.
+   */
+  mySales(caller: Caller): Promise<MySalesWidget> {
+    const today = businessDate(this.clock.now());
+    const span = { from: today, to: today };
+    const own = eq(bills.createdBy, caller.userId);
+    return inBusiness(this.database, caller, async (tx) => {
+      const mine = and(billsWhere(span, caller.branchId), own);
+      const [billed] = await tx
+        .select({
+          count: num(sql`count(*)`),
+          paise: num(sql`coalesce(sum(${bills.grandTotalPaise}), 0)`),
+        })
+        .from(bills)
+        .where(mine);
+      const [returned] = await tx
+        .select({ paise: num(sql`coalesce(sum(${creditNotes.refundPaise}), 0)`) })
+        .from(creditNotes)
+        .innerJoin(bills, eq(bills.id, creditNotes.billId))
+        .where(and(creditNotesWhere(span, caller.branchId), own));
+      const recent = await tx
+        .select({
+          id: bills.id,
+          number: bills.number,
+          createdAt: bills.createdAt,
+          totalPaise: bills.grandTotalPaise,
+        })
+        .from(bills)
+        .where(mine)
+        .orderBy(desc(bills.id))
+        .limit(LIST_SIZE);
+      const billedPaise = billed?.paise ?? 0;
+      const returnedPaise = returned?.paise ?? 0;
+      return {
+        date: today,
+        bills: billed?.count ?? 0,
+        billedPaise,
+        returnedPaise,
+        netPaise: billedPaise - returnedPaise,
+        recent: recent.map((bill) => ({ ...bill, createdAt: bill.createdAt.toISOString() })),
+      };
+    });
+  }
+
+  /** The branches next to each other (08 #4), best seller first: the owner's combined view. */
+  branches(caller: Caller, query: DashboardQuery): Promise<BranchesWidget> {
+    const { range, now } = this.read(caller, query);
+    return inBusiness(this.database, caller, async (tx) => {
+      const [currentSpan, previousSpan] = spans(range, now);
+      const current = await this.salesByBranch(tx, currentSpan, 'all');
+      const previous = await this.salesByBranch(tx, previousSpan, 'all');
+      const lines = await this.profitLines(tx, currentSpan, 'all');
+      const all = await tx
+        .select({ id: branches.id, name: branches.name, archivedAt: branches.archivedAt })
+        .from(branches);
+      return {
+        range: rangeView(range),
+        rows: all
+          .filter(
+            ({ id, archivedAt }) => archivedAt === null || current.has(id) || previous.has(id),
+          )
+          .map(({ id, name, archivedAt }) => {
+            const sales = current.get(id) ?? NO_SALES;
+            return {
+              branchId: id,
+              name,
+              archived: archivedAt !== null,
+              inclusivePaise: pair(sales.inclusive, previous.get(id)?.inclusive ?? 0),
+              bills: sales.bills,
+              profitPaise: grossProfit(lines.filter((line) => line.branchId === id)).profitPaise,
+            };
+          })
+          .sort(
+            (a, b) =>
+              b.inclusivePaise.current - a.inclusivePaise.current || a.name.localeCompare(b.name),
+          ),
+      };
+    });
+  }
+
+  /** Gross profit (08 #7, #8): the owner's, and staff's only with the owner's switch (#10). */
   profit(caller: Caller, query: DashboardQuery): Promise<ProfitWidget> {
     const { range, now, branch } = this.read(caller, query);
     return inBusiness(this.database, caller, async (tx) => {
@@ -117,8 +219,12 @@ export class DashboardService {
     });
   }
 
-  /** What bills were paid with, udhaar money taken and refunds given, all apart (08 #5). */
+  /**
+   * What bills were paid with, udhaar money taken and refunds given, all apart (08 #5). Udhaar
+   * money taken is an udhaar total, so it needs that switch too (#10).
+   */
   payments(caller: Caller, query: DashboardQuery): Promise<PaymentsWidget> {
+    const seesUdhaar = caller.permissions.includes('dashboard.udhaar');
     const { range, now, branch } = this.read(caller, query);
     const [current] = spans(range, now);
     return inBusiness(this.database, caller, async (tx) => {
@@ -132,20 +238,22 @@ export class DashboardService {
         .where(billsWhere(current, branch))
         .groupBy(billPayments.mode)
         .orderBy(asc(billPayments.mode));
-      const collections = await tx
-        .select({
-          mode: sql<string>`coalesce(${udhaarEntries.mode}, 'cash')`,
-          amountPaise: num(sql`sum(-${udhaarEntries.amountPaise})`),
-        })
-        .from(udhaarEntries)
-        .where(
-          and(
-            ...collectionsWhere(current.from, current.to),
-            branch === 'all' ? undefined : eq(udhaarEntries.branchId, branch),
-          ),
-        )
-        .groupBy(sql`coalesce(${udhaarEntries.mode}, 'cash')`)
-        .orderBy(asc(sql`coalesce(${udhaarEntries.mode}, 'cash')`));
+      const collections = !seesUdhaar
+        ? null
+        : await tx
+            .select({
+              mode: sql<string>`coalesce(${udhaarEntries.mode}, 'cash')`,
+              amountPaise: num(sql`sum(-${udhaarEntries.amountPaise})`),
+            })
+            .from(udhaarEntries)
+            .where(
+              and(
+                ...collectionsWhere(current.from, current.to),
+                branch === 'all' ? undefined : eq(udhaarEntries.branchId, branch),
+              ),
+            )
+            .groupBy(sql`coalesce(${udhaarEntries.mode}, 'cash')`)
+            .orderBy(asc(sql`coalesce(${udhaarEntries.mode}, 'cash')`));
       const refunds = await tx
         .select({
           mode: creditNoteRefunds.mode,
@@ -167,7 +275,6 @@ export class DashboardService {
    */
   udhaar(caller: Caller): Promise<UdhaarWidget> {
     const today = businessDate(this.clock.now());
-    const monday = mondayOf(today);
     return inBusiness(this.database, caller, async (tx) => {
       const owing = await tx
         .select({
@@ -212,7 +319,8 @@ export class DashboardService {
       const [collected] = await tx
         .select({ paise: num(sql`coalesce(sum(-${udhaarEntries.amountPaise}), 0)`) })
         .from(udhaarEntries)
-        .where(and(...collectionsWhere(monday, today)));
+        // The Customers page's own window: the last seven days (`03` #12).
+        .where(and(...collectionsWhere(collectedFrom(today), today)));
       return {
         duePaise: debtors.reduce((sum, row) => sum + row.balancePaise, 0),
         customersOwing: debtors.length,
@@ -266,9 +374,11 @@ export class DashboardService {
             a.name.localeCompare(b.name) ||
             a.branchName.localeCompare(b.branchName),
         );
+      // An item low at two branches is one item, as on the Items page.
+      const itemsIn = (some: typeof low) => new Set(some.map((row) => row.itemId)).size;
       return {
-        lowCount: low.length,
-        outCount: low.filter((row) => row.quantity <= 0).length,
+        lowCount: itemsIn(low),
+        outCount: itemsIn(low.filter((row) => row.quantity <= 0)),
         rows: low.slice(0, LOW_STOCK_ROWS).map((row) => ({
           ...row,
           stockUnit: row.stockUnit as BuiltInUnit,
@@ -340,6 +450,24 @@ export class DashboardService {
       }
       return { date: today, ...counts };
     });
+  }
+
+  /**
+   * Salaries still to pay and advances still to come back (08 #9), from the Salary page's own list
+   * for the last finished month, so the card and the page can't differ.
+   */
+  async salary(caller: Caller, query: DashboardQuery): Promise<SalaryWidget> {
+    const month = addMonth(businessDate(this.clock.now()).slice(0, 7), -1);
+    const { people } = await this.salaries.month(caller, month, { branch: query.branch });
+    return {
+      month,
+      ...salaryTotals(people),
+      topDue: people
+        .filter((row) => row.duePaise > 0)
+        .sort((a, b) => b.duePaise - a.duePaise)
+        .slice(0, LIST_SIZE)
+        .map(({ userId, name, duePaise }) => ({ userId, name, duePaise })),
+    };
   }
 
   /**
@@ -434,33 +562,72 @@ export class DashboardService {
     };
   }
 
+  /** The branches' sales added up, so the total can't differ from the branches next to each other. */
+  private async salesIn(tx: Transaction, span: Span, branch: string): Promise<Sales> {
+    const byBranch = await this.salesByBranch(tx, span, branch);
+    return [...byBranch.values()].reduce(
+      (sum, one) => ({
+        bills: sum.bills + one.bills,
+        inclusive: sum.inclusive + one.inclusive,
+        exclusive: sum.exclusive + one.exclusive,
+        returned: sum.returned + one.returned,
+      }),
+      NO_SALES,
+    );
+  }
+
   /** What the bills came to, less the credit notes made on these days; the count is the bills'. */
-  private async salesIn(tx: Transaction, span: Span, branch: string) {
-    const [row] = await tx
+  private async salesByBranch(
+    tx: Transaction,
+    span: Span,
+    branch: string,
+  ): Promise<Map<string, Sales>> {
+    const billed = await tx
       .select({
+        branchId: bills.branchId,
         bills: num(sql`count(*)`),
-        inclusive: num(sql`coalesce(sum(${bills.grandTotalPaise}), 0)`),
-        exclusive: num(sql`coalesce(sum(${bills.taxablePaise}), 0)`),
+        inclusive: num(sql`sum(${bills.grandTotalPaise})`),
+        exclusive: num(sql`sum(${bills.taxablePaise})`),
       })
       .from(bills)
-      .where(billsWhere(span, branch));
-    const [returned] = await tx
+      .where(billsWhere(span, branch))
+      .groupBy(bills.branchId);
+    const returned = await tx
       .select({
-        inclusive: num(sql`coalesce(sum(${creditNotes.refundPaise}), 0)`),
-        exclusive: num(sql`coalesce(sum(${creditNotes.taxablePaise}), 0)`),
+        branchId: creditNotes.branchId,
+        inclusive: num(sql`sum(${creditNotes.refundPaise})`),
+        exclusive: num(sql`sum(${creditNotes.taxablePaise})`),
       })
       .from(creditNotes)
-      .where(creditNotesWhere(span, branch));
-    return {
-      bills: row?.bills ?? 0,
-      inclusive: (row?.inclusive ?? 0) - (returned?.inclusive ?? 0),
-      exclusive: (row?.exclusive ?? 0) - (returned?.exclusive ?? 0),
-    };
+      .where(creditNotesWhere(span, branch))
+      .groupBy(creditNotes.branchId);
+    const byBranch = new Map<string, Sales>(
+      billed.map(({ branchId, ...sales }) => [branchId, { ...sales, returned: 0 }]),
+    );
+    for (const { branchId, inclusive, exclusive } of returned) {
+      const sales = byBranch.get(branchId) ?? NO_SALES;
+      byBranch.set(branchId, {
+        bills: sales.bills,
+        inclusive: sales.inclusive - inclusive,
+        exclusive: sales.exclusive - exclusive,
+        returned: inclusive,
+      });
+    }
+    return byBranch;
   }
 
   private async profitIn(tx: Transaction, span: Span, branch: string): Promise<Profit> {
+    return grossProfit(await this.profitLines(tx, span, branch));
+  }
+
+  private async profitLines(
+    tx: Transaction,
+    span: Span,
+    branch: string,
+  ): Promise<(ProfitLine & { branchId: string })[]> {
     const sold = await tx
       .select({
+        branchId: bills.branchId,
         document: bills.document,
         taxablePaise: billLines.taxablePaise,
         totalPaise: billLines.totalPaise,
@@ -473,6 +640,7 @@ export class DashboardService {
     // What came back is a sale the other way: at the bill line's own cost, so it undoes the profit.
     const returned = await tx
       .select({
+        branchId: creditNotes.branchId,
         document: bills.document,
         taxablePaise: num(sql`-${creditNoteLines.taxablePaise}`),
         totalPaise: num(sql`-${creditNoteLines.totalPaise}`),
@@ -484,12 +652,10 @@ export class DashboardService {
       .innerJoin(bills, eq(bills.id, creditNotes.billId))
       .innerJoin(billLines, eq(billLines.id, creditNoteLines.billLineId))
       .where(creditNotesWhere(span, branch));
-    return grossProfit(
-      [...sold, ...returned].map(({ document, ...line }): ProfitLine => ({
-        ...line,
-        scheme: schemeOf(document as BillDocument),
-      })),
-    );
+    return [...sold, ...returned].map(({ document, ...line }) => ({
+      ...line,
+      scheme: schemeOf(document as BillDocument),
+    }));
   }
 }
 
@@ -558,9 +724,4 @@ function collectionsWhere(from: string, to: string): (SQL | undefined)[] {
     lte(udhaarEntries.businessDate, to),
     sql`not exists (select 1 from udhaar_entries r where r.reverses_entry_id = ${udhaarEntries.id})`,
   ];
-}
-
-/** The Monday on or before a business date (08 #1: the week starts on Monday). */
-function mondayOf(date: string): string {
-  return resolveRange({ range: 'week' }, date).from;
 }

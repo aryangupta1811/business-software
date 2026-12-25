@@ -16,6 +16,7 @@ import {
   attendanceMarks,
   eq,
   inArray,
+  or,
   recordEntry,
   sql,
   users,
@@ -253,7 +254,7 @@ export class AttendanceService {
     });
   }
 
-  /** Whose months the caller may open: the owner everyone, `view_all` its own branch. */
+  /** Whose months the caller may open: the owner everyone, `view_all` its own branch and itself. */
   people(caller: Caller): Promise<AttendancePerson[]> {
     const owner = caller.role === 'owner';
     if (!owner && !caller.permissions.includes('attendance.view_all')) {
@@ -264,7 +265,13 @@ export class AttendanceService {
         .select(PERSON)
         .from(users)
         .where(
-          and(eq(users.role, 'staff'), owner ? undefined : eq(users.homeBranchId, caller.branchId)),
+          and(
+            eq(users.role, 'staff'),
+            // Your own month is always yours, also while you work at another branch (`05` #25).
+            owner
+              ? undefined
+              : or(eq(users.homeBranchId, caller.branchId), eq(users.id, caller.userId)),
+          ),
         )
         .orderBy(asc(users.name), asc(users.id));
       return people.map((person) => ({

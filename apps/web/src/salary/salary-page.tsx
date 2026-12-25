@@ -1,4 +1,10 @@
-import { addMonth, businessDate, formatPaise, type SalaryRow } from '@business-software/shared';
+import {
+  addMonth,
+  businessDate,
+  formatPaise,
+  salaryTotals,
+  type SalaryRow,
+} from '@business-software/shared';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useBranchScope } from '../branches/branch-scope-context';
@@ -31,8 +37,7 @@ export function SalaryPage({
   const month = asked ?? addMonth(thisMonth, -1);
   const view = useSalaryMonth(month, scope.param);
   const people = view.data?.people ?? [];
-  const sum = (of: (row: SalaryRow) => number) => people.reduce((all, row) => all + of(row), 0);
-  const open = people.filter((row) => row.slip.id === null && row.slip.daysOnRegister > 0).length;
+  const totals = salaryTotals(people);
 
   return (
     <div className="flex max-w-6xl flex-col gap-5">
@@ -44,12 +49,9 @@ export function SalaryPage({
         {() => (
           <>
             <dl aria-label={t('salary.totals.label')} className="grid grid-cols-3 gap-4">
-              <Total label={t('salary.totals.due')} value={rupeesText(sum((r) => r.duePaise))} />
-              <Total
-                label={t('salary.totals.advance')}
-                value={rupeesText(sum((r) => r.advancePaise))}
-              />
-              <Total label={t('salary.totals.open')} value={String(open)} />
+              <Total label={t('salary.totals.due')} value={rupeesText(totals.duePaise)} />
+              <Total label={t('salary.totals.advance')} value={rupeesText(totals.advancePaise)} />
+              <Total label={t('salary.totals.open')} value={String(totals.toFinalize)} />
             </dl>
             <Card className="overflow-x-auto">
               <table className="w-full text-left">

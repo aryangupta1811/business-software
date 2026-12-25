@@ -539,6 +539,352 @@
     "foot": "foot",
     "pair": "pair"
   },
+  "purchases": {
+    "title": "Purchases",
+    "newTitle": "New purchase",
+    "new": "New purchase",
+    "back": "All purchases",
+    "cancelled": "Cancelled",
+    "due": "due {{date}}",
+    "lead": "Every supplier bill you have entered, newest first. Saving one adds its goods to stock.",
+    "leadOwn": "The supplier bills you entered, newest first. Saving one adds its goods to stock.",
+    "tabs": {
+      "label": "Purchases and suppliers"
+    },
+    "shortcuts": {
+      "go": "Go to Purchases",
+      "search": "Search purchases",
+      "new": "Enter a new purchase",
+      "itemSearch": "Search or scan an item",
+      "save": "Save the purchase",
+      "clear": "Start the entry again",
+      "removeLine": "Remove the line you are in"
+    },
+    "fields": {
+      "supplier": "Supplier",
+      "billNumber": "Bill number",
+      "billDate": "Bill date",
+      "billTotal": "Bill total",
+      "gstin": "GSTIN",
+      "prices": "Prices are"
+    },
+    "prices": {
+      "before": "before GST",
+      "with": "with GST",
+      "none": "No GST on this bill"
+    },
+    "modes": {
+      "cash": "Cash",
+      "upi": "UPI",
+      "bank": "Bank transfer",
+      "cheque": "Cheque"
+    },
+    "totals": {
+      "taxable": "Before GST",
+      "gst": "GST",
+      "roundOff": "Round off"
+    },
+    "list": {
+      "search": "Search",
+      "searchHint": "Bill number or supplier",
+      "everySupplier": "All suppliers",
+      "from": "Bill date from",
+      "to": "To",
+      "backwards": "Must not be before the first date",
+      "unpaid": "On credit",
+      "paid": "Paid",
+      "bill": "Bill {{number}}",
+      "stockIn": "stock in {{date}}",
+      "more": "Show more purchases",
+      "clearFilters": "Clear the filters",
+      "noMatch": {
+        "title": "No purchase matches",
+        "body": "Try another bill number, supplier or date."
+      },
+      "empty": {
+        "title": "No purchases yet",
+        "body": "When goods arrive, enter the supplier's bill here. It adds the stock, works out your cost and remembers what you owe."
+      }
+    },
+    "entry": {
+      "supplierHint": "Name, phone or GSTIN",
+      "supplierNoGst": "No GSTIN, so no GST on this bill · {{state}}",
+      "lines": "Items on the bill",
+      "noLines": "Scan the first item, or search for it below.",
+      "totals": "Totals and payment",
+      "search": "Scan or search to add an item",
+      "searchHint": "Scan or search to add; 10*code adds 10",
+      "results": "Items found",
+      "addItem": "Add as a new item",
+      "notices": {
+        "unknown": "No item matches \"{{text}}\".",
+        "several": "More than one item matches \"{{text}}\". Choose one.",
+        "archived": "{{name}} is archived. Restore it on its page first.",
+        "service": "{{name}} is a service. It has no stock, so it can't be on a purchase.",
+        "failed": "Couldn't look up \"{{text}}\". Press Enter to try again."
+      },
+      "columns": {
+        "pack": "Pack",
+        "quantity": "Qty",
+        "free": "Free",
+        "cost": "Cost",
+        "discount": "Discount",
+        "rate": "GST",
+        "amount": "Amount"
+      },
+      "fields": {
+        "pack": "Pack",
+        "quantity": "Quantity",
+        "free": "Free quantity",
+        "cost": "Cost",
+        "discount": "Discount",
+        "rate": "GST rate",
+        "mrp": "MRP",
+        "sellingPrice": "Selling price"
+      },
+      "lineLabel": "Line {{number}}, {{name}}",
+      "priceNow": "Sells at {{price}}",
+      "pricesNow": "MRP {{mrp}} · sells at {{price}}",
+      "updatePrices": "Update",
+      "updatePricesOf": "Update the prices of {{name}}",
+      "newPricesOf": "New prices of {{name}}",
+      "newPrices": "New prices per {{unit}}, from this purchase on",
+      "keepPrices": "Keep the old ones",
+      "keepPricesOf": "Keep the old prices of {{name}}",
+      "removeLine": "Remove {{name}}",
+      "removeHint": "Remove (Ctrl+Delete)",
+      "discountKindOf": "Discount in % or ₹, {{name}}",
+      "noGst": "No GST",
+      "chooseRate": "Rate",
+      "adds": "Adds {{quantity}}",
+      "costEach": "Costs {{amount}} per {{unit}}",
+      "aboveSelling": "Above what it sells for: {{price}} before GST",
+      "aboveSellingPlain": "Above its selling price, {{price}}",
+      "charges": {
+        "title": "Other charges",
+        "hint": "Freight or packing, spread over the items",
+        "rate": "GST rate on other charges"
+      },
+      "calculated": "Calculated",
+      "billTotalHint": "As printed on the supplier's bill",
+      "check": {
+        "matches": "Matches",
+        "roundOff": "Matches, round off {{amount}}",
+        "more": "Off by {{amount}}: the bill says more",
+        "less": "Off by {{amount}}: the bill says less"
+      },
+      "paid": {
+        "title": "Paid now",
+        "amount": "Paid now, amount {{number}}",
+        "mode": "Paid by, payment {{number}}",
+        "reference": "Reference, payment {{number}}",
+        "referenceHint": "Reference (optional)",
+        "remove": "Remove payment {{number}}",
+        "add": "Paid another way too"
+      },
+      "credit": {
+        "title": "On credit",
+        "over": "Paid too much",
+        "none": "Fully paid"
+      },
+      "save": "Save purchase",
+      "saving": "Saving…",
+      "saveAgain": "Save again",
+      "saved": "Saved: {{supplier}}, bill {{number}}, {{amount}}. The stock is in.",
+      "seeSaved": "See it",
+      "clear": {
+        "button": "Start again",
+        "title": "Start this entry again?",
+        "body": "Everything typed here is dropped. Nothing has been saved.",
+        "bodyUnsure": "The last save had no answer, so this bill may be saved already. Check Purchases before you enter it again.",
+        "confirm": "Start again"
+      }
+    },
+    "errors": {
+      "supplier": {
+        "choose": "Choose the supplier",
+        "archived": "This supplier is archived. Restore them or choose another",
+        "gone": "This supplier can't be found. Choose again"
+      },
+      "billNumber": {
+        "duplicate_bill": "This supplier has a bill with this number in this financial year already"
+      },
+      "billDate": {
+        "future_date": "The bill's date can't be after today",
+        "invalid": "Choose a real date"
+      },
+      "search": {
+        "no_lines": "Add at least one item"
+      },
+      "item": {
+        "archived": "This item is archived. Restore it on its page, or remove the line",
+        "gone": "This item can't be found. Remove the line",
+        "service_has_no_stock": "A service has no stock. Remove the line"
+      },
+      "pack": {
+        "not_found": "This pack isn't on the item any more. Choose again"
+      },
+      "discount": {
+        "discount_too_big": "More than the line comes to",
+        "invalid": "Enter a number like 5 or 2.5"
+      },
+      "rate": {
+        "choose": "Choose the GST rate"
+      },
+      "chargesRate": {
+        "choose": "Choose the GST rate"
+      },
+      "billTotal": {
+        "required": "Type the total from the bill",
+        "total_mismatch": "Doesn't match what the lines come to"
+      },
+      "payments": {
+        "too_big": "More than the bill total"
+      },
+      "mrp": {
+        "duplicate": "Another line changes these prices already"
+      },
+      "sellingPrice": {
+        "item_changed": "The item was changed meanwhile. Check the prices and save again",
+        "forbidden": "You can't change prices. Keep the old ones"
+      }
+    },
+    "problems": {
+      "check_one": "Not saved: {{count}} thing to fix, marked in red.",
+      "check_other": "Not saved: {{count}} things to fix, marked in red.",
+      "fields": "Not saved. Fix what is marked in red, then save again.",
+      "duplicate_bill": "Not saved: this bill is entered already. Check the bill number, or find it in Purchases.",
+      "total_mismatch": "Not saved: the bill total doesn't match the lines. Check quantities, costs and GST.",
+      "total_mismatch_amount": "Not saved: the lines come to {{amount}}, not the bill total typed. Check quantities, costs and GST.",
+      "item_changed": "Not saved: someone changed an item while you were typing. Its line shows today's prices; check yours and save again.",
+      "prices_forbidden": "Not saved: you may not change item prices. Keep the old ones and save again.",
+      "forbidden": "Not saved: you aren't allowed to enter purchases now. Ask the owner.",
+      "not_found": "Not saved: something on this bill can't be found any more. Check the supplier, the items and their packs.",
+      "item_archived": "Not saved: an item on this bill is archived.",
+      "supplier_archived": "Not saved: this supplier is archived.",
+      "key_reused": "An earlier version of this entry was saved already. Find it in Purchases, then start again here.",
+      "busy": "Not saved: another counter is using these items. Save again in a moment.",
+      "network": "No answer from the server, so we can't tell if it was saved. Press Save again: it is never saved twice.",
+      "failed": "Couldn't save. Everything you typed is still here; try again."
+    },
+    "page": {
+      "title": "Purchase",
+      "notFound": {
+        "title": "This purchase can't be found",
+        "body": "It may belong to another branch, or the link is wrong."
+      },
+      "stockIn": "Stock came in",
+      "enteredBy": "Entered by {{name}} · {{branch}}",
+      "item": "Item",
+      "costEach": "Cost {{amount}} per stock unit, all in",
+      "payment": "Payment",
+      "nothingPaid": "Nothing was paid at the time."
+    },
+    "cancel": {
+      "button": "Cancel purchase",
+      "title": "Cancel this purchase?",
+      "which": "{{supplier}}, bill {{number}}, {{amount}}",
+      "stock": "The stock it added goes back out, free items too.",
+      "cost": "The average cost of its items is corrected.",
+      "profit": "Profit on bills already made doesn't change.",
+      "kept": "The purchase stays in the list, marked cancelled. This can't be undone.",
+      "reason": "Why is it being cancelled?",
+      "reasonHint": "For example: entered twice, or the goods went back",
+      "keep": "Keep it",
+      "confirm": "Cancel purchase",
+      "anItem": "an item",
+      "done": "Cancelled on {{date}}.",
+      "doneBy": "Cancelled on {{date}} by {{name}}.",
+      "because": "Reason: {{reason}}",
+      "belowZero": "These items went below zero",
+      "belowZeroHint": "Some were sold already. Count them and fix the stock on their pages.",
+      "problems": {
+        "already_cancelled": "This purchase is cancelled already.",
+        "other_branch": "Only the branch that entered it can cancel it.",
+        "below_zero": "Not cancelled: {{name}} would go below zero, because some of it is sold. Your settings don't allow that.",
+        "key_reused": "This was sent before with another reason. Close this and open the purchase again to see what happened.",
+        "busy": "Not cancelled: another counter is using these items. Try again in a moment.",
+        "network": "No answer from the server. Try again: it can't be cancelled twice.",
+        "forbidden": "You aren't allowed to cancel purchases.",
+        "failed": "Couldn't cancel. Try again."
+      }
+    }
+  },
+  "suppliers": {
+    "title": "Suppliers",
+    "shortcuts": {
+      "search": "Search suppliers",
+      "new": "Add a supplier"
+    },
+    "add": "Add supplier",
+    "results": "Suppliers found",
+    "addNamed": "Add \"{{name}}\" as a new supplier",
+    "searchFailed": "Couldn't load suppliers. Type again to retry.",
+    "search": "Search suppliers",
+    "searchHint": "Name, phone or GSTIN",
+    "showArchived": "Show archived",
+    "archivedBadge": "Archived",
+    "noGstin": "No GSTIN",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "edit": "Edit",
+    "editNamed": "Edit {{name}}",
+    "archiveNamed": "Archive {{name}}",
+    "restore": "Restore",
+    "restoreNamed": "Restore {{name}}",
+    "first_one": "Showing the first {{count}}. Search to find the rest.",
+    "first_other": "Showing the first {{count}}. Search to find the rest.",
+    "saved": "{{name}} is saved.",
+    "archivedNow": "{{name}} is archived.",
+    "restoredNow": "{{name}} is back in the list.",
+    "changeFailed": "Couldn't change {{name}}. Try again.",
+    "empty": {
+      "title": "No suppliers yet",
+      "body": "Add who you buy from. Their GSTIN and credit days then fill in on every bill of theirs."
+    },
+    "noneArchived": {
+      "title": "No archived suppliers",
+      "body": "A supplier you archive shows here, and can be restored."
+    },
+    "noMatch": {
+      "title": "No supplier matches",
+      "body": "Try part of the name, the phone number or the GSTIN."
+    },
+    "columns": {
+      "name": "Supplier",
+      "gstin": "GSTIN and state",
+      "creditDays": "Pay within",
+      "actions": "Actions"
+    },
+    "archive": {
+      "title": "Archive {{name}}?",
+      "body": "They stop showing when you enter a purchase. Their old bills stay, and you can restore them any time.",
+      "confirm": "Archive"
+    },
+    "form": {
+      "addTitle": "Add a supplier",
+      "editTitle": "Edit supplier",
+      "name": "Name",
+      "gstin": "GSTIN (optional)",
+      "gstinHint": "Leave empty if they are not registered for GST",
+      "gstinState": "The state must be the one the GSTIN starts with",
+      "state": "State",
+      "stateFromGstin": "Taken from the GSTIN",
+      "chooseState": "Choose the state",
+      "phone": "Phone (optional)",
+      "creditDays": "Days to pay",
+      "creditDaysHint": "Counted from the bill date",
+      "creditDaysInvalid": "Enter whole days, 0 to {{max}}",
+      "add": "Add supplier",
+      "save": "Save",
+      "problems": {
+        "stale": "Someone else changed this supplier. These are their details now; make your change again.",
+        "archived": "This supplier is archived. Restore them first.",
+        "network": "No answer from the server, so it may be saved. Check the list before you add them again.",
+        "failed": "Couldn't save. Try again."
+      }
+    }
+  },
   "items": {
     "tabs": {
       "label": "Items sections",
@@ -1353,6 +1699,16 @@
         "adjust": {
           "label": "Change stock",
           "hint": "Enter opening stock and fix counts."
+        }
+      },
+      "purchases": {
+        "enter": {
+          "label": "Enter purchases",
+          "hint": "Enter suppliers' bills, which adds to stock, and add suppliers."
+        },
+        "cancel": {
+          "label": "Cancel purchases",
+          "hint": "Cancel an entered bill, which takes its stock back out."
         }
       },
       "attendance": {

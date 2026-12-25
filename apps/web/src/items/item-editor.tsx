@@ -72,12 +72,15 @@ export function ItemEditor({
   categories,
   units,
   barcode,
+  onCreated,
 }: {
   item?: ItemView;
   context: ItemsContext;
   categories: CategoryView[];
   units: UnitView[];
   barcode?: string | undefined;
+  /** What a new item does instead of opening its page (a purchase entry puts it on the bill). */
+  onCreated?: (item: ItemView) => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -112,6 +115,8 @@ export function ItemEditor({
         loadedVersion.current = view.version;
         form.reset(itemFormFrom(view, context));
         setSaved(true);
+      } else if (onCreated !== undefined) {
+        onCreated(view);
       } else {
         await navigate({ to: '/items/$id', params: { id: view.id } });
       }

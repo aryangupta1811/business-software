@@ -27,6 +27,10 @@ import { Route as AppCustomersIdRouteImport } from './routes/_app/customers.$id'
 import { Route as AppItemsIndexRouteImport } from './routes/_app/items.index'
 import { Route as AppItemsIdRouteImport } from './routes/_app/items.$id'
 import { Route as AppItemsNewRouteImport } from './routes/_app/items.new'
+import { Route as AppPurchasesIndexRouteImport } from './routes/_app/purchases.index'
+import { Route as AppPurchasesIdRouteImport } from './routes/_app/purchases.$id'
+import { Route as AppPurchasesNewRouteImport } from './routes/_app/purchases.new'
+import { Route as AppPurchasesSuppliersRouteImport } from './routes/_app/purchases.suppliers'
 import { Route as AppStaffIndexRouteImport } from './routes/_app/staff.index'
 import { Route as AppStaffIdRouteImport } from './routes/_app/staff.$id'
 import { Route as AppStaffNewRouteImport } from './routes/_app/staff.new'
@@ -122,6 +126,26 @@ const AppItemsNewRoute = AppItemsNewRouteImport.update({
   path: '/items/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppPurchasesIndexRoute = AppPurchasesIndexRouteImport.update({
+  id: '/purchases/',
+  path: '/purchases/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPurchasesIdRoute = AppPurchasesIdRouteImport.update({
+  id: '/purchases/$id',
+  path: '/purchases/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPurchasesNewRoute = AppPurchasesNewRouteImport.update({
+  id: '/purchases/new',
+  path: '/purchases/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPurchasesSuppliersRoute = AppPurchasesSuppliersRouteImport.update({
+  id: '/purchases/suppliers',
+  path: '/purchases/suppliers',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppStaffIndexRoute = AppStaffIndexRouteImport.update({
   id: '/staff/',
   path: '/staff/',
@@ -169,12 +193,16 @@ export interface FileRoutesByFullPath {
   '/customers/$id': typeof AppCustomersIdRoute
   '/items/$id': typeof AppItemsIdRoute
   '/items/new': typeof AppItemsNewRoute
+  '/purchases/$id': typeof AppPurchasesIdRoute
+  '/purchases/new': typeof AppPurchasesNewRoute
+  '/purchases/suppliers': typeof AppPurchasesSuppliersRoute
   '/staff/$id': typeof AppStaffIdRoute
   '/staff/new': typeof AppStaffNewRoute
   '/signup/recovery-key': typeof PublicSignupRecoveryKeyRoute
   '/attendance/': typeof AppAttendanceIndexRoute
   '/customers/': typeof AppCustomersIndexRoute
   '/items/': typeof AppItemsIndexRoute
+  '/purchases/': typeof AppPurchasesIndexRoute
   '/staff/': typeof AppStaffIndexRoute
   '/confirm-email/$businessId/$token': typeof PublicConfirmEmailBusinessIdTokenRoute
   '/reset/$businessId/$token': typeof PublicResetBusinessIdTokenRoute
@@ -193,12 +221,16 @@ export interface FileRoutesByTo {
   '/customers/$id': typeof AppCustomersIdRoute
   '/items/$id': typeof AppItemsIdRoute
   '/items/new': typeof AppItemsNewRoute
+  '/purchases/$id': typeof AppPurchasesIdRoute
+  '/purchases/new': typeof AppPurchasesNewRoute
+  '/purchases/suppliers': typeof AppPurchasesSuppliersRoute
   '/staff/$id': typeof AppStaffIdRoute
   '/staff/new': typeof AppStaffNewRoute
   '/signup/recovery-key': typeof PublicSignupRecoveryKeyRoute
   '/attendance': typeof AppAttendanceIndexRoute
   '/customers': typeof AppCustomersIndexRoute
   '/items': typeof AppItemsIndexRoute
+  '/purchases': typeof AppPurchasesIndexRoute
   '/staff': typeof AppStaffIndexRoute
   '/confirm-email/$businessId/$token': typeof PublicConfirmEmailBusinessIdTokenRoute
   '/reset/$businessId/$token': typeof PublicResetBusinessIdTokenRoute
@@ -220,12 +252,16 @@ export interface FileRoutesById {
   '/_app/customers/$id': typeof AppCustomersIdRoute
   '/_app/items/$id': typeof AppItemsIdRoute
   '/_app/items/new': typeof AppItemsNewRoute
+  '/_app/purchases/$id': typeof AppPurchasesIdRoute
+  '/_app/purchases/new': typeof AppPurchasesNewRoute
+  '/_app/purchases/suppliers': typeof AppPurchasesSuppliersRoute
   '/_app/staff/$id': typeof AppStaffIdRoute
   '/_app/staff/new': typeof AppStaffNewRoute
   '/_public/signup_/recovery-key': typeof PublicSignupRecoveryKeyRoute
   '/_app/attendance/': typeof AppAttendanceIndexRoute
   '/_app/customers/': typeof AppCustomersIndexRoute
   '/_app/items/': typeof AppItemsIndexRoute
+  '/_app/purchases/': typeof AppPurchasesIndexRoute
   '/_app/staff/': typeof AppStaffIndexRoute
   '/_public/confirm-email/$businessId/$token': typeof PublicConfirmEmailBusinessIdTokenRoute
   '/_public/reset/$businessId/$token': typeof PublicResetBusinessIdTokenRoute
@@ -246,12 +282,16 @@ export interface FileRouteTypes {
     | '/customers/$id'
     | '/items/$id'
     | '/items/new'
+    | '/purchases/$id'
+    | '/purchases/new'
+    | '/purchases/suppliers'
     | '/staff/$id'
     | '/staff/new'
     | '/signup/recovery-key'
     | '/attendance/'
     | '/customers/'
     | '/items/'
+    | '/purchases/'
     | '/staff/'
     | '/confirm-email/$businessId/$token'
     | '/reset/$businessId/$token'
@@ -270,12 +310,16 @@ export interface FileRouteTypes {
     | '/customers/$id'
     | '/items/$id'
     | '/items/new'
+    | '/purchases/$id'
+    | '/purchases/new'
+    | '/purchases/suppliers'
     | '/staff/$id'
     | '/staff/new'
     | '/signup/recovery-key'
     | '/attendance'
     | '/customers'
     | '/items'
+    | '/purchases'
     | '/staff'
     | '/confirm-email/$businessId/$token'
     | '/reset/$businessId/$token'
@@ -296,12 +340,16 @@ export interface FileRouteTypes {
     | '/_app/customers/$id'
     | '/_app/items/$id'
     | '/_app/items/new'
+    | '/_app/purchases/$id'
+    | '/_app/purchases/new'
+    | '/_app/purchases/suppliers'
     | '/_app/staff/$id'
     | '/_app/staff/new'
     | '/_public/signup_/recovery-key'
     | '/_app/attendance/'
     | '/_app/customers/'
     | '/_app/items/'
+    | '/_app/purchases/'
     | '/_app/staff/'
     | '/_public/confirm-email/$businessId/$token'
     | '/_public/reset/$businessId/$token'
@@ -440,6 +488,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppItemsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/purchases/': {
+      id: '/_app/purchases/'
+      path: '/purchases'
+      fullPath: '/purchases/'
+      preLoaderRoute: typeof AppPurchasesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/purchases/$id': {
+      id: '/_app/purchases/$id'
+      path: '/purchases/$id'
+      fullPath: '/purchases/$id'
+      preLoaderRoute: typeof AppPurchasesIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/purchases/new': {
+      id: '/_app/purchases/new'
+      path: '/purchases/new'
+      fullPath: '/purchases/new'
+      preLoaderRoute: typeof AppPurchasesNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/purchases/suppliers': {
+      id: '/_app/purchases/suppliers'
+      path: '/purchases/suppliers'
+      fullPath: '/purchases/suppliers'
+      preLoaderRoute: typeof AppPurchasesSuppliersRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/staff/': {
       id: '/_app/staff/'
       path: '/staff'
@@ -496,11 +572,15 @@ interface AppRouteChildren {
   AppCustomersIdRoute: typeof AppCustomersIdRoute
   AppItemsIdRoute: typeof AppItemsIdRoute
   AppItemsNewRoute: typeof AppItemsNewRoute
+  AppPurchasesIdRoute: typeof AppPurchasesIdRoute
+  AppPurchasesNewRoute: typeof AppPurchasesNewRoute
+  AppPurchasesSuppliersRoute: typeof AppPurchasesSuppliersRoute
   AppStaffIdRoute: typeof AppStaffIdRoute
   AppStaffNewRoute: typeof AppStaffNewRoute
   AppAttendanceIndexRoute: typeof AppAttendanceIndexRoute
   AppCustomersIndexRoute: typeof AppCustomersIndexRoute
   AppItemsIndexRoute: typeof AppItemsIndexRoute
+  AppPurchasesIndexRoute: typeof AppPurchasesIndexRoute
   AppStaffIndexRoute: typeof AppStaffIndexRoute
 }
 
@@ -515,11 +595,15 @@ const AppRouteChildren: AppRouteChildren = {
   AppCustomersIdRoute: AppCustomersIdRoute,
   AppItemsIdRoute: AppItemsIdRoute,
   AppItemsNewRoute: AppItemsNewRoute,
+  AppPurchasesIdRoute: AppPurchasesIdRoute,
+  AppPurchasesNewRoute: AppPurchasesNewRoute,
+  AppPurchasesSuppliersRoute: AppPurchasesSuppliersRoute,
   AppStaffIdRoute: AppStaffIdRoute,
   AppStaffNewRoute: AppStaffNewRoute,
   AppAttendanceIndexRoute: AppAttendanceIndexRoute,
   AppCustomersIndexRoute: AppCustomersIndexRoute,
   AppItemsIndexRoute: AppItemsIndexRoute,
+  AppPurchasesIndexRoute: AppPurchasesIndexRoute,
   AppStaffIndexRoute: AppStaffIndexRoute,
 }
 

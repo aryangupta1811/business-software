@@ -5,15 +5,17 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { useEffect } from 'react';
 import { clearBranchScope } from '../branches/branch-scope-context';
 import { clearOpenBills } from '../billing/open-bill';
+import { clearPurchaseEntries } from '../purchases/entry';
 import { apiRequest, onAuthError, setCsrfToken } from './client';
 
 export const SESSION_KEY = ['session'];
 
 function remember(view: SessionView): SessionView {
   setCsrfToken(view.state === 'none' ? null : view.csrfToken);
-  // A session that ended (idle, logged out elsewhere) takes its unsaved bill with it.
+  // A session that ended (idle, logged out elsewhere) takes its unsaved bill and purchase with it.
   if (view.state === 'none') {
     clearOpenBills();
+    clearPurchaseEntries();
     clearBranchScope();
   }
   return view;
@@ -55,8 +57,9 @@ export function setSession(queryClient: QueryClient, view: SessionView): void {
 /** After a logout: forget the token and everything loaded, then read the session again. */
 export function forgetSession(queryClient: QueryClient): void {
   setCsrfToken(null);
-  // An unsaved bill never outlives the login on a shared counter (`00` #40).
+  // An unsaved bill or purchase never outlives the login on a shared counter (`00` #40).
   clearOpenBills();
+  clearPurchaseEntries();
   clearBranchScope();
   queryClient.clear();
 }

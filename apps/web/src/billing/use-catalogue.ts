@@ -10,8 +10,10 @@ export const FULL_EVERY_MS = 30 * 60_000;
 
 export const billingKeys = { context: ['billing', 'context'] as const };
 
-export const useBillingContext = () =>
+/** Off for a login without `billing.sell`, which the route needs. */
+export const useBillingContext = (enabled = true) =>
   useQuery({
+    enabled,
     queryKey: billingKeys.context,
     queryFn: () => apiRequest<BillingContext>('GET', '/api/billing/context'),
     retry: false,

@@ -48,5 +48,5 @@ These are **decided** features, not loose ideas: their requirements stay DECIDED
 | P2.1 Purchase entries | Suppliers and stock coming in on a purchase bill | `04` | — | see `PROGRESS.md` | Done (v2, 2026-12-25) |
 | P1.15 PR 2 PDFs | A4 invoice and udhaar statement PDFs from the worker with headless Chromium; browser printing (#84) already works | `02` #28–#34; ADR 0014 | — | see `PROGRESS.md` | Done (v2, 2026-12-25) |
 | P2.10 Staff dashboard & branches view | A dashboard for staff and one view across branches; the owner dashboard (#89) is built | `08` | — | see `PROGRESS.md` | Done (v2, 2026-12-25) |
-| P3.1–P3.5 AI assistant | Longer demo history, read-only tools, chat with the Claude API, an eval set, guardrails and a monthly cost cap | `09` | Owner: API key | see `PROGRESS.md` | Deferred (not reached by 2026-11-29) |
+| P3.1–P3.5 AI assistant | Longer demo history, read-only tools, chat with the Claude API, an eval set, guardrails and a monthly cost cap | `09` | Owner: API key | see `PROGRESS.md` | P3.2, P3.3, P3.5 done (v2, 2026-12-25); P3.1 and P3.4 next |
 | DevOps stages 9–10 | Observability (logs, metrics, uptime, a failed-backup alert) and the security review (Trivy, dependency audit, least privilege) | `docs/devops/DEVOPS_PLAN.md` | — | see `PROGRESS.md` | Deferred (not reached by 2026-11-29) |

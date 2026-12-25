@@ -44,7 +44,7 @@ Update this as the project grows.
 | Largest exact amount in JavaScript | ≈ ₹90 lakh crore in paise (2^53) | ADR 0008 |
 | Business types in v1 | 5 | Module 00 |
 | Modules | 10 (00–09) | `docs/requirements/` |
-| ADRs | 51 (16 at kickoff) | `docs/decisions/` |
+| ADRs | 52 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
 | Automated tests | 3,407 (2026-12-25, with returns): 1,259 shared, 173 print, 858 web, 436 db, 681 api | `pnpm test` |
 | Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
@@ -2574,3 +2574,75 @@ Entry format:
 - **Why / what I learned:** a test is only worth something once it has failed for the right reason, and layout needs a real browser.
 - **Say it in an interview:** "I use mutation checks on money code: break it on purpose and see that a test notices."
 - **Follow-ups to expect:** why not do this everywhere? (it costs time, so I keep it for money, stock and locking).
+
+### 2026-12-25 — A purchase entry is cancelled, never edited `#architecture` `#database` `#decision` → ADR 0052
+- **What happened:** a supplier's bill is saved into tables the app can only add to. A wrong one gets a cancellation row and the stock goes back out. I rejected an editable entry (every later sale's stock and cost would need redoing) and drafts (nobody asked).
+- **Why / what I learned:** the CA reads these records, so the history has to stay. Same rule as my own bills.
+- **Say it in an interview:** "Corrections are new records. The database itself refuses an update, so a bug can't rewrite history."
+- **Follow-ups to expect:** what if the item was archived since? (cancelling is still allowed, or the mistake would be stuck).
+
+### 2026-12-25 — A cancelled mistake was still hiding in the average cost `#money` `#bug` `#mistake` → ADR 0052
+- **What happened:** stock going out doesn't change the average, so a cancelled ₹1,000-instead-of-₹100 entry would leave the average too high. My first fix replayed the item's history without the entry, using the costs written on each movement. But stock found in a count, or returned by a customer, had been written at the wrong average, so it gave ₹250 instead of ₹100. Now the replay works those costs out again.
+- **Why / what I learned:** a saved number can be derived from the mistake. Removing the source isn't enough; everything derived from it must be derived again. A random test compares with a shop that never made the mistake.
+- **Say it in an interview:** "I replay the item's history as if the entry never existed, and recalculate the costs that came from the average."
+- **Follow-ups to expect:** what is still not undone? (profit on past bills, on purpose).
+
+### 2026-12-25 — The mistake came back with the returned goods `#money` `#bug` `#testing` → ADR 0052
+- **What happened:** a wrong purchase was cancelled and the average was right again. Then a customer returned goods sold while the mistake stood. They came back at the cost on their bill, so the average went wrong again: ₹283 instead of ₹133 in the test. Now, when sold goods come back to an item with a cancelled purchase, the average is worked out by the same replay. The stock movement still carries the bill's cost, so that bill's profit is undone exactly.
+- **Why / what I learned:** one number had two jobs: undoing a bill's profit and pricing the shelf. After a cancelled mistake those need different answers, so I separated them. Writing the limits into the ADR is what made this one visible.
+- **Say it in an interview:** "I found it by asking what can still happen after a correction, not only what happened before it."
+- **Follow-ups to expect:** is it slow? (only items with a cancelled purchase are replayed, and only on a return or a cancelled bill).
+
+### 2026-12-25 — Un-mixing a rounded average with one formula doesn't work `#money` `#testing` `#gotcha`
+- **What happened:** the obvious sum, (quantity × average − cancelled value) ÷ quantity left, was wrong in 90% of 200,000 random cases, by up to ₹9.99 a unit.
+- **Why / what I learned:** the stored average is rounded to the paisa, and dividing by a small quantity makes that rounding much bigger. I checked the formula with random data before building on it.
+- **Say it in an interview:** "A rounded average loses information, so I recompute from the ledger instead of reversing the formula."
+- **Follow-ups to expect:** is replaying slow? (it reads one item's history at one branch, only when cancelling).
+
+### 2026-12-25 — A row lock stops one supplier bill going in twice `#database` `#backend` `#decision` → ADR 0052
+- **What happened:** the rule is one bill number per supplier per year, ignoring cancelled entries. A unique key can't look at another table. The design said advisory lock; while building I lock the supplier's row (SELECT ... FOR UPDATE), and cancelling takes the same lock. Lock order: supplier, items by id, stock.
+- **Why / what I learned:** the app is allowed to update suppliers, so it can lock their rows (it can't for bills, ADR 0051). Everyone locking in the same order is what prevents deadlocks.
+- **Say it in an interview:** "When a unique constraint can't express a rule, I lock the parent row, check, then insert."
+- **Follow-ups to expect:** why lock the items too? (two purchases of one item would both hold a shared lock and then both try to change its price: a deadlock).
+
+### 2026-12-25 — The same supplier twice would let the same bill in twice `#database` `#product`
+- **What happened:** only one active supplier may have a given GSTIN (a partial unique index). Restoring an archived one is checked too; the answer is 409 gstin_taken.
+- **Why / what I learned:** the duplicate-bill check is per supplier, so duplicate suppliers would walk around it.
+- **Say it in an interview:** "I protect the identity a rule depends on, not only the rule."
+- **Follow-ups to expect:** what about suppliers without a GSTIN? (the index skips them, so two can share a name).
+
+### 2026-12-25 — What "purchase price" means after free goods and tax `#money` `#gst` `#product`
+- **What happened:** buy 10 + 1 free at ₹110: the last purchase price becomes ₹100 per piece (₹118 for a composition shop, which can't claim GST back). The shop's GST status is stored on the entry, an entry paid in full has no due date, and a price change raises the item's version so an open editor is told it is out of date.
+- **Why / what I learned:** what a piece really cost is what profit and price warnings need, and settings can change later, so the entry keeps what was true then.
+- **Say it in an interview:** "I store the facts that decided a number next to the number."
+- **Follow-ups to expect:** why raise the version? (without it, saving an old edit screen would put the old price back).
+
+### 2026-12-25 — Staff who buy are not staff who bill `#backend` `#security` `#gotcha`
+- **What happened:** the purchase screen needed the branch's state to show CGST + SGST or IGST, and only the billing endpoint gave it, which needs the billing permission. The items context now answers it too.
+- **Why / what I learned:** a screen for one permission shouldn't lean on another permission's endpoint. Without it the total could differ by a paisa a line.
+- **Say it in an interview:** "I check each screen with the smallest set of permissions that can open it."
+- **Follow-ups to expect:** why not give them billing? (least privilege).
+
+### 2026-12-25 — A scan can land in the wrong box `#frontend` `#gotcha`
+- **What happened:** a scanner is a keyboard. On the entry form, if the cursor is in Cost, the form takes the scanned characters back out and treats them as a scan. A scan while the Cancel box is open does nothing.
+- **Why / what I learned:** people scan without looking at the screen.
+- **Say it in an interview:** "I detect a burst of keys, undo what it typed and handle it as a barcode."
+- **Follow-ups to expect:** how do you tell it from typing? (the speed of the keys, and the Enter at the end).
+
+### 2026-12-25 — Equal totals can't catch a wrong pack `#frontend` `#product` `#money`
+- **What happened:** a box of 24 and a single piece can give the same bill total, but very different stock. So an item found by name starts in the stock unit and the cursor goes to the pack box when there is a choice; a scanned code already says which pack.
+- **Why / what I learned:** a check on money doesn't check quantities.
+- **Say it in an interview:** "I looked for the mistakes my validation can't see and handled them in the form."
+- **Follow-ups to expect:** what other check exists? (each line shows how much it adds to stock and the cost per piece).
+
+### 2026-12-25 — Compare like with like in the loss warning `#gst` `#frontend` `#gotcha`
+- **What happened:** a regular shop's cost leaves GST out, but its selling price usually includes it. The warning takes GST out of the selling price before comparing.
+- **Why / what I learned:** comparing the two directly would hide real losses.
+- **Say it in an interview:** "Before comparing two amounts I check they are on the same tax basis."
+- **Follow-ups to expect:** and a composition shop? (both sides include GST, so no change).
+
+### 2026-12-25 — A lost answer on a purchase locks the form `#frontend` `#money`
+- **What happened:** if the connection drops while saving, the same key is sent, up to three tries, and then the form locks so only that very request can go again. Blank payment rows aren't sent, so the screen maps the server's error positions back to the right rows.
+- **Why / what I learned:** idempotency only works if the client doesn't change the request behind the key.
+- **Say it in an interview:** "Unknown outcome means resend the same request, never a changed one."
+- **Follow-ups to expect:** what if the user reloads? (the half-typed entry and its key survive a refresh).

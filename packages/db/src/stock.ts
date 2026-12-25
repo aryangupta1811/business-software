@@ -9,6 +9,7 @@ import {
   stockQuantityProblem,
   type AdjustmentReason,
   type BuiltInUnit,
+  type CostMovement,
   type NegativeStockSetting,
   type Paise,
   type StockMovementKind,
@@ -114,15 +115,17 @@ function isSoldGoodsBack(line: StockLine): boolean {
   return line.kind === 'sale_cancelled' || line.kind === 'sale_return';
 }
 
-/**
- * The average cost of `itemId` at the branch as if this purchase, and every one cancelled before
- * it, had never been entered (`04` #11). Read under the item's stock row lock, one item at a
- * time: a popular item has many movements.
- */
-async function averageWithoutPurchase(
+/** An item's movements at a branch, and the purchases its average cost must forget (`04` #11). */
+interface CostReplay {
+  movements: CostMovement[];
+  cancelled: Set<string>;
+}
+
+/** Read under the item's stock row lock, one item at a time: a popular item has many movements. */
+async function readCostReplay(
   tx: Transaction,
-  { branchId, itemId, purchaseId }: { branchId: string; itemId: string; purchaseId: string },
-): Promise<Paise | null> {
+  { branchId, itemId }: { branchId: string; itemId: string },
+): Promise<CostReplay> {
   const movements = await tx
     .select({
       kind: sql<StockMovementKind>`${stockMovements.kind}`,
@@ -141,13 +144,63 @@ async function averageWithoutPurchase(
     )
     .where(and(eq(stockMovements.branchId, branchId), eq(stockMovements.itemId, itemId)))
     .orderBy(asc(stockMovements.id));
-  const leftOut = new Set([purchaseId]);
-  for (const movement of movements) {
-    if (movement.kind === 'purchase_cancelled' && movement.purchaseId !== null) {
-      leftOut.add(movement.purchaseId);
-    }
+  const cancelled = new Set<string>();
+  for (const { kind, purchaseId } of movements) {
+    if (kind === 'purchase_cancelled' && purchaseId !== null) cancelled.add(purchaseId);
   }
-  return averageWithout(movements, leftOut);
+  return { movements, cancelled };
+}
+
+/**
+ * The items of `lines` whose average can't simply be mixed on: a purchase being cancelled now,
+ * and sold goods coming back to an item that had one cancelled, as their bill may carry the
+ * mistaken cost.
+ */
+async function costReplays(
+  tx: Transaction,
+  { branchId, purchaseId, lines }: MoveStockInput,
+): Promise<Map<string, CostReplay>> {
+  const idsOf = (wanted: (line: StockLine) => boolean) => [
+    ...new Set(lines.filter(wanted).map((line) => line.itemId)),
+  ];
+  const itemIds = idsOf((line) => line.kind === 'purchase_cancelled');
+  if (itemIds.length > 0 && purchaseId === undefined) {
+    throw new Error('A cancelled purchase needs its purchase');
+  }
+  const comingBack = idsOf(isSoldGoodsBack);
+  if (comingBack.length > 0) {
+    const rows = await tx
+      .selectDistinct({ itemId: stockMovements.itemId })
+      .from(stockMovements)
+      .where(
+        and(
+          eq(stockMovements.branchId, branchId),
+          inArray(stockMovements.itemId, comingBack),
+          eq(stockMovements.kind, 'purchase_cancelled'),
+        ),
+      );
+    itemIds.push(...rows.map((row) => row.itemId));
+  }
+  const replays = new Map<string, CostReplay>();
+  for (const itemId of itemIds) {
+    const replay = await readCostReplay(tx, { branchId, itemId });
+    if (purchaseId !== undefined) replay.cancelled.add(purchaseId);
+    replays.set(itemId, replay);
+  }
+  return replays;
+}
+
+/** The bill the call's sold goods come back from. */
+async function returnedBill(
+  tx: Transaction,
+  { billId, creditNoteId }: MoveStockInput,
+): Promise<string | null> {
+  if (creditNoteId === undefined) return billId ?? null;
+  const [note] = await tx
+    .select({ billId: creditNotes.billId })
+    .from(creditNotes)
+    .where(eq(creditNotes.id, creditNoteId));
+  return note?.billId ?? null;
 }
 
 interface Balance {
@@ -238,14 +291,8 @@ export async function moveStock(tx: Transaction, input: MoveStockInput): Promise
     .for('update');
   const balances = new Map<string, Balance>(stockRows.map((row) => [row.itemId, { ...row }]));
 
-  // Only a cancelled purchase changes the average while taking stock out.
-  const undone = new Map<string, Paise | null>();
-  for (const { itemId, kind } of input.lines) {
-    if (kind !== 'purchase_cancelled' || undone.has(itemId)) continue;
-    const { branchId, purchaseId } = input;
-    if (purchaseId === undefined) throw new Error('A cancelled purchase needs its purchase');
-    undone.set(itemId, await averageWithoutPurchase(tx, { branchId, itemId, purchaseId }));
-  }
+  const replays = await costReplays(tx, input);
+  const billId = replays.size > 0 ? await returnedBill(tx, input) : null;
 
   // Every line's rules are checked before any movement is written, so a refusal leaves no
   // movement behind even for a caller that catches it (only empty stock rows, which hold).
@@ -271,10 +318,18 @@ export async function moveStock(tx: Transaction, input: MoveStockInput): Promise
     if (line.kind === 'opening' && unitCost === null) {
       throw new StockRuleError('cost_required', line.itemId);
     }
+    const replay = replays.get(line.itemId);
+    replay?.movements.push({
+      kind: line.kind,
+      quantity: line.quantity,
+      unitCost,
+      billId: isSoldGoodsBack(line) ? billId : null,
+      purchaseId: input.purchaseId ?? null,
+    });
     const averageCost =
-      line.kind === 'purchase_cancelled'
-        ? entry(undone, line.itemId)
-        : averageAfter(balance.quantity, balance.averageCost, line.quantity, unitCost);
+      replay === undefined
+        ? averageAfter(balance.quantity, balance.averageCost, line.quantity, unitCost)
+        : averageWithout(replay.movements, replay.cancelled);
     planned.push({
       line,
       itemId: line.itemId,

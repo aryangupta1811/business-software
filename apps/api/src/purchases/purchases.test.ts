@@ -789,6 +789,46 @@ describe('suppliers and purchases', () => {
       expect(await shelf(owner, rice)).toEqual({ quantity: 0, averageCost: null });
     });
 
+    it('stays undone when goods sold in between are returned later', async () => {
+      const owner = await shop('unregistered');
+      const from = await supplier(owner, { gstin: null });
+      const rice = await item(owner);
+      await buy(owner, draft(from, [line(rice, { unitCostPaise: 10_000 })], 100_000));
+      const wrong = await buy(
+        owner,
+        draft(from, [line(rice, { unitCostPaise: 100_000 })], 1_000_000),
+      );
+      const sold = await call<{ id: string }>('POST', '/bills', owner, {
+        billKey: crypto.randomUUID(),
+        priceList: 'retail',
+        customerId: null,
+        placeOfSupplyStateCode: '27',
+        lines: [
+          {
+            itemId: rice.id,
+            packId: null,
+            quantityThousandths: 5_000,
+            shownUnitPricePaise: 20_000,
+          },
+        ],
+        payments: [{ mode: 'cash', amountPaise: 100_000 }],
+        shownGrandTotalPaise: 100_000,
+      });
+      expect(sold.status).toBe(201);
+      expect((await cancel(owner, wrong.id)).status).toBe(201);
+      const back = await call('POST', `/bills/${sold.body.id}/credit-notes`, owner, {
+        requestKey: crypto.randomUUID(),
+        lines: [{ lineNo: 1, quantityThousandths: 5_000, toShelf: true }],
+        reason: 'changed_mind',
+        note: null,
+        restMode: 'cash',
+        reference: null,
+        shownRefundPaise: 100_000,
+      });
+      expect(back.status, JSON.stringify(back.body)).toBe(201);
+      expect(await shelf(owner, rice)).toEqual({ quantity: 10_000, averageCost: 10_000 });
+    });
+
     it('warns below zero, or refuses under "block", when goods are gone (`01` #12)', async () => {
       const owner = await shop();
       const rice = await item(owner);

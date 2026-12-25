@@ -203,6 +203,7 @@ describe('items', () => {
         branchId: aBranch,
         needsGst: true,
         features: expect.any(Array) as unknown,
+        branchStateCode: '27',
         branches: [{ id: aBranch, name: expect.any(String) as unknown }],
       });
       const viewer = await call<ItemsContext>('GET', '/items/context', staff(b, ['items.view']));

@@ -57,6 +57,17 @@ Not in the owner's original brief. It became necessary once Module 01 decided th
 - **In v1 (P2.1):** #1–#15 except where marked. The unpaid amount of each bill shows on the entry, but later payments can't be recorded, so the app shows no "supplier dues" until P2.2.
 - **Waiting in `ideas-backlog.md`:** #16–#19 and the opening balance (P2.2); batch, expiry and IMEI (P1.10); the purchase side of inter-state transfers (P1.11); the daily summary line (P2.8).
 
+## Filled in while building P2.1 (Claude's call)
+
+No point above changed; the owner can change any of these (design `docs/plans/2026-12-25-p2.1-purchases-design.md`, ADR 0052).
+
+- **#9:** the "last purchase price" is the cost per stock unit, after free goods and discount (and with GST for composition and unregistered shops, #13), not the price typed for one pack. The shop's GST status at that time is stored on the entry, and any price change raises the item's version.
+- **#11:** cancelling works the average cost out again from the item's history without the entry, including stock counted or returned after it, and goods returned after the cancelling (the owner asked for this last part on 2026-12-25). The goods go out at the cost they came in at. It is allowed when the item was archived or edited since.
+- **#7:** two saves of one supplier's bill wait for each other on the supplier's record.
+- **#1:** one live supplier per GSTIN, also when restoring one.
+- **#8:** an entry paid in full has no due date.
+- **#12:** staff who can't bill also see CGST + SGST or IGST while entering.
+
 ## Open questions
 
 None.
@@ -65,3 +76,4 @@ None.
 
 - 2026-10-29 — Draft created from the planning chat on claude.ai.
 - 2026-11-24 — Finalized in fast-track sitting 3 (`docs/plans/2026-11-20-sitting-3.md`, items 1–5): the owner took every recommendation, including those added at the sitting: free goods and line discounts (#4), total check (#6), the financial year in the duplicate rule (#7), cancelling after some goods are sold (#11), cost including GST for composition and unregistered businesses (#13), the "Cancel purchases" switch (#15). Purchase orders and reading bills from a photo moved to the backlog.
+- 2026-12-25 — P2.1 built: added "Filled in while building P2.1" (Claude's calls on #1, #7, #8, #9, #11 and #12). No DECIDED point changed.

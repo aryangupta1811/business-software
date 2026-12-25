@@ -104,7 +104,8 @@ export interface CostMovement {
 /**
  * The average cost an item would have if some purchases had never been entered: its movements at
  * one branch, oldest first, played again without them. Cancelling a purchase uses it, because a
- * rounded average can't be un-mixed.
+ * rounded average can't be un-mixed, and so do goods that come back to an item with a cancelled
+ * purchase, because their bill may carry the mistaken cost.
  *
  * Opening stock and other purchases keep the cost they came in at. Stock found in a count, and
  * goods a bill gave back, were written down at the average of that day, which the purchase left
@@ -116,17 +117,19 @@ export function averageWithout(
 ): Paise | null {
   let quantity = 0;
   let average: Paise | null = null;
-  let spoiled = false;
+  /** Left-out purchases not cancelled yet at this point: a cost guessed meanwhile isn't trusted. */
+  const standing = new Set<string>();
   const soldAt = new Map<string, Paise | null>();
   for (const movement of movements) {
     const { kind, billId, purchaseId } = movement;
     if (purchaseId !== null && leftOut.has(purchaseId)) {
-      spoiled = true;
+      if (kind === 'purchase_cancelled') standing.delete(purchaseId);
+      else standing.add(purchaseId);
       continue;
     }
     let unitCost = movement.unitCost;
     if (kind === 'adjustment' || kind === 'sale') {
-      unitCost = average ?? (spoiled ? null : unitCost);
+      unitCost = average ?? (standing.size > 0 ? null : unitCost);
       if (billId !== null) soldAt.set(billId, unitCost);
     } else if (billId !== null) {
       unitCost = soldAt.get(billId) ?? null;

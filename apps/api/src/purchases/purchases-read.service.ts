@@ -43,13 +43,16 @@ export const PURCHASES_PAGE_SIZE = 30;
 
 const enteredBy = sql<string | null>`coalesce(${users.name}, ${users.username})`;
 
-/** Of a bill's total, what wasn't paid when it was entered. */
+/**
+ * Of a bill's total, what wasn't paid when it was entered. The table's name is written out in both:
+ * Drizzle leaves it off a column when a query has no join, and then `id` is the inner table's.
+ */
 export const unpaidPaise =
   sql<number>`${purchases.billTotalPaise} - (select coalesce(sum(p.amount_paise), 0)
-    from purchase_payments p where p.purchase_id = ${purchases.id})`.mapWith(Number);
+    from purchase_payments p where p.purchase_id = purchases.id)`.mapWith(Number);
 
 export const purchaseCancelled = sql<boolean>`exists (select 1 from purchase_cancellations c
-    where c.purchase_id = ${purchases.id})`;
+    where c.purchase_id = purchases.id)`;
 
 const listColumns = {
   id: purchases.id,

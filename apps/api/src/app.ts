@@ -59,6 +59,7 @@ import {
 import { ItemsService } from './items/items.service.js';
 import { AssistantController } from './assistant/assistant.controller.js';
 import { CHAT_MODEL, ChatService, LOOKUPS, type Lookups } from './assistant/chat.service.js';
+import { LookupsService } from './assistant/tools/lookups.service.js';
 import type { ChatModel } from './assistant/model.js';
 import { AttendanceController } from './attendance/attendance.controller.js';
 import { AttendanceService } from './attendance/attendance.service.js';
@@ -186,13 +187,12 @@ class ApiModule {
         GstService,
         DocumentsService,
         ChatService,
+        LookupsService,
         { provide: CHAT_MODEL, useValue: options.model ?? null },
         {
           provide: LOOKUPS,
-          useValue: options.lookups ?? {
-            definitions: () => [],
-            run: () => Promise.reject(new Error('none')),
-          },
+          inject: [LookupsService],
+          useFactory: (own: LookupsService) => options.lookups ?? own,
         },
         // One Argon2 queue for signup and logins (ADR 0038).
         { provide: HASH_GATE, useValue: options.hashGate ?? new HashGate() },

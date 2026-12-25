@@ -1,4 +1,4 @@
-import type { BillDraft, SavedBillView } from '@business-software/shared';
+import type { BillDraft, DiscountLimits, SavedBillView } from '@business-software/shared';
 import { ApiError, apiRequest } from '../api/client';
 import type { CreditApproval } from './credit';
 import type { PaymentRow } from './payment-panel';
@@ -82,13 +82,14 @@ export type SaveProblem =
   | { kind: 'prices_changed'; lines: NewPrices }
   | { kind: 'stock_short'; itemId: string }
   | { kind: 'items_unavailable'; lines: number[] }
+  /** `shares`: the discounts the owner's OK must cover, as the server worked them out. */
+  | { kind: 'approval_required'; shares?: DiscountLimits }
   | { kind: (typeof PLAIN)[number] }
   | { kind: 'network' }
   | { kind: 'failed' };
 
 // Codes whose message needs nothing from the answer.
 const PLAIN = [
-  'approval_required',
   'approval_invalid',
   'gstin_required',
   'buyer_details_required',
@@ -120,6 +121,12 @@ export function saveProblem(error: unknown): SaveProblem {
   }
   if (code === 'items_unavailable' && Array.isArray(detail.lines)) {
     return { kind: code, lines: detail.lines as number[] };
+  }
+  if (code === 'approval_required') {
+    const { lineBasisPoints, billBasisPoints } = detail;
+    return typeof lineBasisPoints === 'number' && typeof billBasisPoints === 'number'
+      ? { kind: code, shares: { lineBasisPoints, billBasisPoints } }
+      : { kind: code };
   }
   const plain = PLAIN.find((known) => known === code);
   return plain === undefined ? { kind: 'failed' } : { kind: plain };

@@ -604,6 +604,21 @@ describe('branches', () => {
       expect(await archive()).toMatchObject({ status: 200, body: { archived: true } });
     });
 
+    it('counts a person without a login too: it is their home branch all the same', async () => {
+      const shop = await signUp();
+      const andheri = await addBranch(shop, 'AND');
+      const geeta = await shop.owner.call('POST', '/staff', {
+        name: 'Geeta',
+        homeBranchId: andheri.id,
+      });
+      expect(geeta).toMatchObject({ status: 201, body: { username: null } });
+      expect(
+        await shop.owner.call('POST', `/branches/${andheri.id}/archive`, {
+          ownerPassword: PASSWORD,
+        }),
+      ).toMatchObject({ status: 409, body: { code: 'branch_in_use', staff: 1 } });
+    });
+
     it('forgets its computers, ends the sessions on them and keeps its stock and history', async () => {
       const shop = await signUp();
       const andheri = await addBranch(shop, 'AND');

@@ -163,9 +163,14 @@ export {
   type CreditedLine,
   type CreditNoteBlock,
   type CreditNoteDraft,
+  type CreditNoteLineView,
+  type CreditNoteSummary,
+  type CreditNoteView,
   type PricedCreditNote,
   type RefundMode,
   type RestMode,
+  type ReturnableLine,
+  type ReturnOptionsView,
   type ReturnReason,
 } from './credit-notes.js';
 export {

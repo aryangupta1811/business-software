@@ -6,6 +6,7 @@ import { optionalText, uuid } from './fields.js';
 import { divideHalfUp } from './gst.js';
 import { financialYear, invoiceNumber, type BillDocument } from './invoice.js';
 import type { Paise } from './money.js';
+import type { BillBuyerView, BillDetailView, BillLanguage, BillSellerView } from './printing.js';
 
 /** `02` #42. */
 export const RETURN_REASONS = ['changed_mind', 'faulty', 'wrong_item', 'other'] as const;
@@ -212,3 +213,77 @@ export const creditNoteDraftSchema = z
     }
   });
 export type CreditNoteDraft = z.infer<typeof creditNoteDraftSchema>;
+
+// ---- What the routes answer ----
+
+/** One bill line in the Return items box: enough for `priceCreditNote` to show the refund live. */
+export interface ReturnableLine extends CreditableLine {
+  itemName: string;
+  itemHindiName: string | null;
+  /** The bill line's unit: only whole ones come back where only whole ones are sold. */
+  unit: string;
+}
+
+/** `GET /api/bills/:id/return-options` (`billing.return`): what the Return items box opens with. */
+export interface ReturnOptionsView {
+  billId: string;
+  billNumber: string;
+  /** Why nothing can be returned now; null when it can. */
+  block: CreditNoteBlock | null;
+  lines: ReturnableLine[];
+  /** For `refundSplit`; all 0 for a bill without a customer. */
+  billUdhaarPaise: Paise;
+  creditedUdhaarPaise: Paise;
+  balancePaise: Paise;
+  /** Only a bill with a customer can keep the rest as an advance. */
+  hasCustomer: boolean;
+}
+
+export interface CreditNoteLineView extends CreditAmounts {
+  /** The line's number on the bill. */
+  lineNo: number;
+  itemName: string;
+  itemHindiName: string | null;
+  unit: string;
+  hsn: string;
+  rateBasisPoints: number;
+  quantityThousandths: number;
+}
+
+/**
+ * What `POST /api/bills/:id/credit-notes` and `GET /api/credit-notes/:id` answer, and what the
+ * print template draws. The seller, buyer and tax kind are the bill's own copies.
+ */
+export interface CreditNoteView extends CreditAmounts {
+  id: string;
+  number: string;
+  billId: string;
+  billNumber: string;
+  billDate: string;
+  document: BillDocument;
+  businessDate: string;
+  /** ISO 8601. */
+  createdAt: string;
+  /** The name or username of the login; null if it has neither (never an email). */
+  cashierName: string | null;
+  seller: BillSellerView;
+  buyer: BillBuyerView | null;
+  tax: BillDetailView['tax'];
+  placeOfSupplyStateCode: string;
+  reason: ReturnReason;
+  note: string | null;
+  lines: CreditNoteLineView[];
+  roundOffPaise: Paise;
+  refundPaise: Paise;
+  refunds: { mode: RefundMode; amountPaise: Paise; reference: string | null }[];
+  language: BillLanguage;
+  footerNote: string | null;
+}
+
+/** A bill's credit notes, oldest first, in `GET /api/bills/:id`. */
+export interface CreditNoteSummary {
+  id: string;
+  number: string;
+  businessDate: string;
+  refundPaise: Paise;
+}

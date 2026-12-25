@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'drizzle-orm';
 import { runMigrations } from './migrate.js';
-import { bills, branches, businesses, creditNotes, purchases, users } from './schema.js';
+import { bills, branches, creditNotes, purchases, users } from './schema.js';
 import type { Transaction } from './tenancy.js';
 
 const bootstrapFile = fileURLToPath(new URL('../bootstrap/create-roles.sql', import.meta.url));
@@ -185,7 +185,12 @@ export async function insertTestBusiness(
   businessId: string,
   name: string,
 ): Promise<{ businessId: string; branchId: string; ownerId: string }> {
-  await tx.insert(businesses).values(testBusiness(name, businessId));
+  // Only the columns it fills: Drizzle names every column it knows, and the migration tests make
+  // their shop in a database that doesn't have the newest ones yet.
+  const { businessType, phone, gstStatus } = testBusiness(name);
+  await tx.execute(sql`
+    insert into businesses (id, name, business_type, phone, gst_status, features)
+    values (${businessId}, ${name}, ${businessType}, ${phone}, ${gstStatus}, '{}')`);
   const [branch] = await tx
     .insert(branches)
     .values(testBranch(businessId, `${name} main`))

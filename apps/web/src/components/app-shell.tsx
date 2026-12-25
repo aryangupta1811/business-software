@@ -9,6 +9,7 @@ import {
   IndianRupee,
   Keyboard,
   MapPin,
+  MessagesSquare,
   Package,
   Receipt,
   Settings,
@@ -41,6 +42,8 @@ const ATTENDANCE_KEYS = 'Alt+T';
 const CUSTOMERS_KEYS = 'Alt+C';
 // Alt+S is purchases and Alt+P prints or pays, so salary is Alt+Y ("paY").
 const SALARY_KEYS = 'Alt+Y';
+// Alt+A opens alerts, so the assistant is Alt+Q ("question").
+const ASSISTANT_KEYS = 'Alt+Q';
 const NAV_LINK =
   'flex min-h-10 items-center gap-2.5 rounded-lg px-2 text-muted hover:bg-surface-muted data-[status=active]:bg-surface-muted data-[status=active]:font-semibold data-[status=active]:text-foreground';
 
@@ -137,6 +140,15 @@ export function AppShell({
     group: 'navigation',
     action: () => {
       if (may('salary.view')) void navigate({ to: '/salary' });
+    },
+  });
+
+  useShortcut({
+    keys: ASSISTANT_KEYS,
+    description: 'assistant.shortcuts.go',
+    group: 'navigation',
+    action: () => {
+      if (may('assistant.use')) void navigate({ to: '/assistant' });
     },
   });
 
@@ -264,6 +276,17 @@ export function AppShell({
                   {t('nav.mySalary')}
                 </Link>
               )
+            )}
+            {may('assistant.use') && (
+              <Link to="/assistant" aria-keyshortcuts={ASSISTANT_KEYS} className={NAV_LINK}>
+                <MessagesSquare aria-hidden="true" className="size-4" />
+                <span className="flex-1">{t('assistant.title')}</span>
+                <KbdGroup aria-hidden="true">
+                  {keyLabels(ASSISTANT_KEYS).map((label) => (
+                    <Kbd key={label}>{label}</Kbd>
+                  ))}
+                </KbdGroup>
+              </Link>
             )}
             {may('staff.manage') && (
               <Link to="/staff" className={NAV_LINK}>

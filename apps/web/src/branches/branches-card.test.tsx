@@ -42,6 +42,7 @@ const SETTINGS: SettingsView = {
   invoices: { invoicePrefix: null },
   printing: { billLanguage: 'en', footerNote: null },
   udhaar: { overCreditLimit: 'warn' },
+  assistant: { enabled: false },
   nextInvoice: { financialYear: '2026-27', sequence: 1 },
 };
 

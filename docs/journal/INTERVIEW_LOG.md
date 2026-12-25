@@ -2860,6 +2860,51 @@ Entry format:
 - **What I missed:** I ran the demo tests before the push, not the other test that uses the same demo shop. Shared test data has users: search for them before changing it.
 - **Say it like this:** "A test that ignores a rule passes until the data uses that rule. So I assert that the interesting case is in the data."
 
+### 2026-12-25 — The AI can't touch the database: it can only fill in forms `#ai` `#security` `#architecture` → ADRs 0015, 0056
+
+- **The problem:** letting an AI write SQL is easy to demo and hard to trust. One wrong join gives a confident wrong number, and one clever question could read another shop.
+- **What I built:** eleven lookups, such as `sales`, `udhaar` and `stock`. Claude picks one and fills in its form (dates, a name, how to split). Our code checks the form, checks the person's permissions, runs our own query in a read-only transaction, and sends back amounts already written as text.
+- **Why amounts as text:** a language model is bad at arithmetic. It is told to copy "₹12,340.50", never to add. The "up by 25%" is worked out by us too.
+- **Same sums as the dashboard:** I moved the dashboard's sums into shared functions first and let both use them. Two copies of "net sales" would disagree one day.
+- **Say it like this:** "The model chooses the question, my code gives the answer. So permissions and maths live in tested code, not in a prompt."
+
+### 2026-12-25 — Refuse without saying why `#ai` `#security`
+
+- **Case:** a cashier asks "how much does Rahul earn?" The lookup itself says no, whatever the prompt says, so talking the model round doesn't help.
+- **The small leak:** if a real name gave "not allowed" and an unknown name gave "not found", the cashier could learn who works there. Both get the same refusal.
+- **A second small leak:** the profit of one item gives away its cost price. So ranking items by profit also needs the right to see costs.
+
+### 2026-12-25 — Set the money aside before the call, not after `#ai` `#cost` `#concurrency` → ADR 0056
+
+- **The problem:** the whole app may spend $15 a month. If I check the total and then call Claude, ten questions at the same moment all pass the check.
+- **The fix:** before each call, one database statement adds the highest possible cost and refuses if that crosses the cap. After the call the unused part is given back. If the server dies in between, the money stays counted: too careful, never over.
+- **How to know the highest cost:** a token is at least one byte, so the size of the request in bytes is a safe ceiling. A question sets about $0.08 aside and should use around a cent.
+- **It's a pattern:** hotels and petrol pumps do the same with your card: hold a high amount, then charge the real one.
+
+### 2026-12-25 — Prompt caching decides where the text goes `#ai` `#cost`
+
+- **What it is:** Anthropic keeps the start of a request for five minutes and charges a twentieth for reading it again. It only works if the start is the same, byte for byte.
+- **So:** the instructions and the eleven lookups are the same for every shop and person and come first. Today's date and who is asking go into the question itself, at the end. One date at the top would have made every question pay the full price.
+
+### 2026-12-25 — A silent stream looks like a dead one `#frontend` `#networking`
+
+- **What it is:** the answer comes word by word over one open connection, one JSON value a line.
+- **Two parts, one gap:** the page gives up after 60 quiet seconds; the server said nothing while Claude was thinking. Each part passed its own tests. Now the server sends an empty line every 15 seconds.
+- **Hindi letters:** one letter takes three bytes and can be cut between two pieces. The decoder has to keep the half letter until the rest comes, or the reader sees "�".
+- **Asking again safely:** if the connection breaks, the page sends the same question with the same key, and gets the same answer. The question isn't paid for twice.
+
+### 2026-12-25 — Two people building one screen need one list `#typescript` `#process`
+
+- **What happened:** the page and the lookups were built at the same time from one design. The page expected `bills`, the lookup sent `by_bills`. Nothing failed: the page showed the raw code, because it was built to survive an unknown one.
+- **Fix:** one list in the shared package that both sides must use. A code without words is now a type error, and a test checks that each has words.
+- **Lesson:** a contract that says "a text" isn't a contract. Write the allowed values down where the compiler can see them.
+
+### 2026-12-25 — Drizzle drops the table's name when there is no join `#database` `#bug` `#gotcha`
+
+- **What happened:** a piece of SQL worked on the Purchases page and gave a wrong unpaid amount in a lookup. In the selected columns of a query without a join, Drizzle writes `"id"` instead of `"purchases"."id"`. Inside a subquery, `"id"` then means the inner table's id.
+- **Fix:** the shared piece now writes the table's name itself, so it means the same in every query.
+- **Found by:** a test with hand-worked numbers. The query ran without any error.
+
 ### 2026-12-25 — The first scan found 22 holes in a tool we never use `#devops` `#security` `#docker` → `docs/devops/security-scans.md`
 
 - **What it is:** a weekly GitHub Actions run that compares every package in our images with the public list of known holes (CVEs), plus `pnpm audit` and a check of the Terraform files.
@@ -2867,3 +2912,24 @@ Entry format:
 - **Gotcha:** Docker reuses a built layer until its text changes. `apk upgrade` would have run once and never again. A date in the Dockerfile (`PACKAGES_AS_OF`) is the switch: a new date runs it again.
 - **Not everything gets fixed:** Caddy's newest release still carries 8 old libraries, and three Terraform findings are choices for the ₹0 budget. Each has a written reason, and Caddy's have an expiry date, so they come back by themselves.
 - **Say it like this:** "A clean image is mostly a small image. The hole you can't have is in the package you didn't ship."
+
+### 2026-12-25 — The router let wrong addresses through `#frontend` `#bug` `#gotcha`
+
+- **What happened:** `/salary?month=garbage` showed "Something went wrong". Each page had a check that dropped a wrong month, so it looked safe.
+- **Cause:** TanStack Router puts the checked values on top of the raw ones from the address. A key that the check leaves out keeps its raw value. "Leave it out" and "say it is undefined" look the same in JavaScript and are not the same here.
+- **Fix:** every page's check names all its keys. A test goes through every page that reads its address: 13 of its 16 tests failed before the fix.
+- **How it was found:** building the assistant page, one test with a wrong chat id. Then I asked where else the same habit was. **Say it like this:** "When I find a bug, I look for its brothers before I fix it."
+
+### 2026-12-25 — Tests for old migrations must not know the new columns `#database` `#testing` `#gotcha`
+
+- **What happened:** two tests that upgrade an old database went red when I added a column. They make their shop with today's code, and Drizzle names every column it knows in an insert, also the ones left to their default.
+- **Fix:** the test shop is made with plain SQL that names only the columns it fills.
+- **The same thing in production:** new code must never start before its migration. That is why the deploy runs migrations first.
+
+### 2026-12-25 — A library's helpful default broke my money count `#ai` `#cost` `#bug` `#gotcha` → ADR 0056
+
+- **What happened:** nothing yet; a review found it before release. Anthropic's SDK asks again by itself, up to twice, also after a timeout. If the first try was received and billed, my code only counted the last one. The rule "the total is never too low" was false.
+- **Same place, two more:** its `timeout` only covers the wait until the answer starts, so a stuck answer could lock a person out for minutes. And a call that never left our server (no internet) kept its $0.08 aside all month: about 59 failed questions would have switched off a shop's assistant with nothing spent.
+- **Fix:** no automatic retries, one 60-second limit on the whole answer, and money back when the connection was never made. Each has a test against a small local server that behaves badly on purpose.
+- **Also found:** a made-up number was marked once, but counted as known when the next answer repeated it. Doubted numbers now stay doubted.
+- **Say it like this:** "Retries are safe only when the request is free or can be recognised as the same one. A paid call is neither."

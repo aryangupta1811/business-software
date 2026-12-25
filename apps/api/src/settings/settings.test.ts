@@ -154,6 +154,7 @@ describe('settings', () => {
         invoices: { invoicePrefix: null },
         printing: { billLanguage: 'en', footerNote: null },
         udhaar: { overCreditLimit: 'warn' },
+        assistant: { enabled: false },
         // No bill yet in this branch's counter: the first number is 1.
         nextInvoice: { financialYear: thisYear(), sequence: 1 },
       },

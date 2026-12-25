@@ -23,9 +23,9 @@ import { DocumentsCard, Figures, PurchasesCard, SalesTable } from './gst-tables'
 
 /** What the address holds, so a reload keeps the period. */
 export interface GstSearch {
-  month?: string;
-  span?: GstSpan;
-  gstin?: string;
+  month?: string | undefined;
+  span?: GstSpan | undefined;
+  gstin?: string | undefined;
 }
 
 /**

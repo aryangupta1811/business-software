@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Inject, Put } from '@nestjs/common';
 import {
   settingsAlertsSchema,
+  settingsAssistantSchema,
   settingsBusinessSchema,
   settingsFeaturesSchema,
   settingsInvoicesSchema,
@@ -9,6 +10,7 @@ import {
   settingsStockSchema,
   settingsUdhaarSchema,
   type SettingsAlertsInput,
+  type SettingsAssistantInput,
   type SettingsBusinessInput,
   type SettingsFeaturesInput,
   type SettingsInvoicesInput,
@@ -50,6 +52,15 @@ export class SettingsController {
     @Body(new ZodBodyPipe(settingsFeaturesSchema)) body: SettingsFeaturesInput,
   ): Promise<SettingsView> {
     return this.settings.saveFeatures(caller, body);
+  }
+
+  @Permission('settings.manage')
+  @Put('assistant')
+  saveAssistant(
+    @CurrentCaller() caller: Caller,
+    @Body(new ZodBodyPipe(settingsAssistantSchema)) body: SettingsAssistantInput,
+  ): Promise<SettingsView> {
+    return this.settings.saveAssistant(caller, body);
   }
 
   @Permission('settings.manage')

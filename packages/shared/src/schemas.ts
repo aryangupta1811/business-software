@@ -138,6 +138,12 @@ export const settingsInvoicesSchema = z.strictObject({
 });
 export type SettingsInvoicesInput = z.infer<typeof settingsInvoicesSchema>;
 
+/** `09` #17: off until the owner turns it on. */
+export const settingsAssistantSchema = z.strictObject({
+  enabled: z.boolean({ error: 'invalid' }),
+});
+export type SettingsAssistantInput = z.infer<typeof settingsAssistantSchema>;
+
 /** What `GET /api/settings` answers, and every save returns. */
 export interface SettingsView {
   business: SettingsBusinessInput;
@@ -148,6 +154,7 @@ export interface SettingsView {
   invoices: SettingsInvoicesInput;
   printing: SettingsPrintingInput;
   udhaar: SettingsUdhaarInput;
+  assistant: SettingsAssistantInput;
   /** The next bill number in the caller's branch: this year's counter plus one (1 if none yet). */
   nextInvoice: { financialYear: string; sequence: number };
 }

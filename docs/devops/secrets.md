@@ -42,7 +42,8 @@ Email has **no secret at all** (ADR 0040): on the server, SES is signed by the i
 ## The Claude API key (Phase 3)
 
 - Created by the owner in the Claude Console, with a **spend limit** set there. Even if the key leaked, it couldn't cost more than that limit. The app also enforces its own monthly cap per business (ADR 0015).
-- Lives in `.env` locally and in SSM on AWS. Only the `api` process reads it, as `ANTHROPIC_API_KEY`. Never a `VITE_` variable, never in the image, never logged.
+- Lives in `.env` locally and in SSM on AWS (`…/assistant/anthropic-api-key`, a `SecureString`). Only the `api` process reads it, as `ANTHROPIC_API_KEY`; the worker isn't given it. Never a `VITE_` variable, never in the image, never logged (the SDK's own logging is off).
+- Without it the app runs as before, and the assistant's page says it isn't set up on this server (ADR 0056).
 - Use a separate key for local development and for the demo server, so one can be revoked without breaking the other.
 
 ## If a secret leaks

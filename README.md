@@ -41,7 +41,9 @@ The feature list is ordinary. Getting it **exactly right** is the hard part, so 
 | Dashboards | The owner: sales, profit, collections, udhaar, low stock, salaries due, and branches side by side. Staff: their own day, plus what the owner switches on |
 | Audit log | Every change, with who, why and before → after, written in the action's own transaction |
 
-Planned and already specified: supplier ledgers, Excel import, batches and expiry, and an AI assistant that answers questions about the shop's own data. See [`docs/requirements/ideas-backlog.md`](docs/requirements/ideas-backlog.md).
+**Built, not live yet: an AI assistant.** A shop asks in English or Hindi and gets an answer from its own records. Claude never sees the database: it can only ask for one of eleven read-only lookups, each checked against that person's permissions, inside a monthly spending cap. It goes live once it passes a set of about 50 questions with known answers.
+
+Planned and already specified: supplier ledgers, Excel import, batches and expiry. See [`docs/requirements/ideas-backlog.md`](docs/requirements/ideas-backlog.md).
 
 ## Architecture
 

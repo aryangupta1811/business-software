@@ -1,6 +1,6 @@
 # Progress
 
-**Now (from 2026-12-25): v2.** The list, the order and how it runs: `docs/plans/2026-12-25-v2-roadmap.md`. Done: P1.16 (bill cancellation, returns and credit notes), P2.1 (suppliers and purchase entries), P1.17 (GST summary for the accountant), P2.4 (salary and advances), P2.10 (staff home page, branches side by side), P1.15 PR 2 (PDFs of bills, credit notes and udhaar statements), P2.5 (salary slips) and P2.11 (demo data with purchases, returns, attendance and salaries). The Phase 2 journal is written (`docs/journal/phase-2.md`).
+**Now (from 2026-12-25): v2.** The list, the order and how it runs: `docs/plans/2026-12-25-v2-roadmap.md`. Done: P1.16 (bill cancellation, returns and credit notes), P2.1 (suppliers and purchase entries), P1.17 (GST summary for the accountant), P2.4 (salary and advances), P2.10 (staff home page, branches side by side), P1.15 PR 2 (PDFs of bills, credit notes and udhaar statements), P2.5 (salary slips) P2.11 (demo data with purchases, returns, attendance and salaries), and the AI assistant's lookups, chat and guardrails (P3.2, P3.3, P3.5). The Phase 2 journal is written (`docs/journal/phase-2.md`).
 
 **Before that:** the **fast track** (`docs/plans/2026-11-17-fast-track.md`), now with the owner's **portfolio cut** (2026-11-22, section 9 of that plan): finish **2026-11-29**, same checks, up to four tasks in parallel. **The fast track ended on 2026-11-29 and everything in it is closed** (session 36: #86, #89, #91, the live run, the Phase 1 journal, the backlog list). Deferred features wait in `docs/requirements/ideas-backlog.md` ("Deferred from v1") and can be brought back at any time. **Since then (session 37):** the README rewritten for the portfolio (#94: live demo, the five correctness problems, feature table, Mermaid architecture, stack with ADR links, badges). **Session 38 (2026-12-03):** v1 run locally for the owner's own review (demo shop reseeded); the owner will send the changes they want after reviewing it. No code changed. **Session 39 (2026-12-23 to 24):** the owner's v1 review and a pre-release audit, eight PRs merged (#97 to #104): Hinglish removed, quantity controls on bill lines, the counter can't crash on a bill the GST engine refuses, invoice label clashes refused, login limits per computer, counted goods shown as a bare number.
 
@@ -321,10 +321,10 @@ Step 4 — The rest of Phase 1 (deferred 2026-11-10; none of it blocks a first d
 
 - [ ] **Module 09 finalized 2026-11-24 (sitting 3); left: the owner's API key.** Finalize Module 09; choose the model and monthly cap (update ADR 0015); owner creates a Claude Console API key with a spend limit. The key follows `docs/devops/secrets.md`: server-only (`ANTHROPIC_API_KEY` read by `api`), `.env` locally and SSM on AWS, never `VITE_`, never in the image or logs; separate keys for local and demo
 - [ ] **P3.1 Demo data v3:** enough history for every example question
-- [ ] **P3.2 AI tools layer:** read-only, permission-checked query functions with unit tests
-- [ ] **P3.3 Chat:** Claude API tool calling, streaming answers, English/Hindi/Hinglish
+- [x] **P3.2 AI tools layer:** (done 2026-12-25, ADR 0056) eleven read-only, permission-checked lookups that share the dashboard's own sums, with tests
+- [x] **P3.3 Chat:** (done 2026-12-25, migration `0030`) Claude API tool calling, streaming answers, English and Hindi. Tried with a stand-in for Claude; real answers wait for the owner's API key
 - [ ] **P3.4 Eval set:** questions with known answers from demo data; accuracy report
-- [ ] **P3.5 Guardrails:** monthly cost cap, permission refusals, ambiguity handling
+- [x] **P3.5 Guardrails:** (done 2026-12-25) $5 a month per business and $15 for the app, money set aside before each call, refusals inside the lookups, numbers that no lookup returned are marked, off until the owner turns it on
 - [ ] *(Deferred to the backlog, portfolio cut 2026-11-22: `ideas-backlog.md`)* **DevOps stage 11 (stretch):** local Kubernetes with kind and Helm; optional Argo CD
 - [ ] **Portfolio polish:** README with architecture diagram and CI badge, demo login, runbooks, "how it's deployed and what it costs"
 - [ ] Phase 3 journal

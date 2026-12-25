@@ -244,6 +244,14 @@ describe('what the demo shop refuses', () => {
       ),
     ],
     [
+      'switching the assistant',
+      send(
+        'PUT',
+        () => '/settings/assistant',
+        () => ({ enabled: true }),
+      ),
+    ],
+    [
       'archiving a branch',
       async (shop) => {
         const made = await newBranch(shop, 'S2');

@@ -1,3 +1,9 @@
+export {
+  readAssistantSpend,
+  reserveAssistantSpend,
+  settleAssistantSpend,
+  type AssistantSpend,
+} from './assistant-spend.js';
 // Query operators, re-exported so the apps use the same Drizzle as the schema.
 export {
   and,
@@ -37,6 +43,8 @@ export {
   billLines,
   billPayments,
   bills,
+  assistantCalls,
+  assistantQuestions,
   branches,
   businesses,
   categories,

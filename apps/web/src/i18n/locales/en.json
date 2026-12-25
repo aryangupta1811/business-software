@@ -508,6 +508,19 @@
         "step4": "Press a test print below. The receipt should come out without a dialog."
       },
       "guideNote": "With this switched on, every print goes to the default printer, an A4 invoice included. A counter that prints A4 invoices should use another Chrome shortcut, without --kiosk-printing, so Chrome asks which printer."
+    },
+    "assistant": {
+      "title": "Assistant",
+      "lead": "Ask about sales, stock, udhaar and staff in your own words, and get an answer from your shop's records.",
+      "enabled": "Turn on the assistant",
+      "enabledHint": "You can ask right away. Staff can ask only if you also switch it on for them under Staff.",
+      "notice": {
+        "title": "Before you turn it on",
+        "data": "Your questions, and the shop data needed to answer them, go to Anthropic, the company that makes Claude.",
+        "readOnly": "It only answers. It can't change anything in your shop.",
+        "access": "Each person gets answers only from what they may already see in the app.",
+        "cost": "It spends at most ${{dollars}} a month for your shop, then pauses until the 1st."
+      }
     }
   },
   "features": {
@@ -1635,7 +1648,8 @@
       "stock": "Stock",
       "attendance": "Attendance",
       "salary": "Salary",
-      "dashboard": "Home page"
+      "dashboard": "Home page",
+      "assistant": "Assistant"
     },
     "person": {
       "title": "Person",
@@ -1779,6 +1793,12 @@
         "udhaar": {
           "label": "See udhaar totals",
           "hint": "What customers owe, what is late and what was collected, on their home page."
+        }
+      },
+      "assistant": {
+        "use": {
+          "label": "Ask the assistant",
+          "hint": "Ask questions in plain words. It answers only with what they may already see."
         }
       }
     },
@@ -2884,6 +2904,182 @@
       "blocked": "GST you can't claim back",
       "none": "No supplier bills entered in this period.",
       "note": "Your CA matches this with GSTR-2B before claiming it back."
+    }
+  },
+  "assistant": {
+    "title": "Assistant",
+    "conversation": "Conversation",
+    "askAgain": "Ask again",
+    "tryAgain": "Try again",
+    "sources": "Looked at: {{names}}",
+    "notAvailable": "Not available to you",
+    "budget": "{{percent}}% of this month's assistant budget is used. At 100% it pauses until the 1st.",
+    "shortcuts": {
+      "go": "Go to the assistant",
+      "new": "Start a new chat with the assistant"
+    },
+    "start": {
+      "title": "Ask about your shop",
+      "lead": "Ask in your own words. It answers from the shop's records, only with what you may see here, and it can't change anything.",
+      "examples": "Questions to start with"
+    },
+    "examples": {
+      "salesToday": "How are today's sales compared with yesterday?",
+      "topItem": "Which item sold the most this month?",
+      "topCustomer": "Who was our top customer this month, and what did they buy most?",
+      "whoOwes": "Who owes us the most udhaar?",
+      "lowStock": "What will run out of stock this week?",
+      "onLeave": "Who took the most leave this month?",
+      "notSold": "What hasn't sold for 90 days?",
+      "myDaysOff": "How many days off have I taken this month?",
+      "mySalary": "What was my salary last month?",
+      "myAdvance": "How much of my advance is left to pay back?",
+      "diwali": "When is Diwali this year?"
+    },
+    "box": {
+      "label": "Your question",
+      "placeholder": "Ask about sales, stock, udhaar or staff",
+      "send": "Ask",
+      "hint": "Enter sends. Shift+Enter starts a new line.",
+      "wait": "You can send the next question when this answer is finished.",
+      "length": "{{used}} of {{most}} letters"
+    },
+    "chats": {
+      "title": "Past chats",
+      "new": "New chat",
+      "empty": "Your questions will be kept here.",
+      "note": "Only you can see your chats. They stay here for {{days}} days."
+    },
+    "working": {
+      "thinking": "Working on it…",
+      "reconnecting": "The connection broke. Trying again…"
+    },
+    "tools": {
+      "sales": {
+        "name": "Sales",
+        "looking": "Looking at sales…"
+      },
+      "top_items": {
+        "name": "Top items",
+        "looking": "Looking at which items sell…"
+      },
+      "profit": {
+        "name": "Profit",
+        "looking": "Looking at profit…"
+      },
+      "customers": {
+        "name": "Customers",
+        "looking": "Looking at customers…"
+      },
+      "udhaar": {
+        "name": "Udhaar",
+        "looking": "Looking at udhaar…"
+      },
+      "attendance": {
+        "name": "Attendance",
+        "looking": "Looking at attendance…"
+      },
+      "salaries": {
+        "name": "Salaries",
+        "looking": "Looking at salaries…"
+      },
+      "stock": {
+        "name": "Stock",
+        "looking": "Looking at stock…"
+      },
+      "purchases": {
+        "name": "Purchases",
+        "looking": "Looking at purchases…"
+      },
+      "activity": {
+        "name": "Shop records",
+        "looking": "Looking at who changed what…"
+      },
+      "festival_dates": {
+        "name": "Festival dates",
+        "looking": "Looking up festival dates…"
+      }
+    },
+    "scope": {
+      "range": "{{from}} to {{to}}",
+      "since": "from {{date}}",
+      "upTo": "up to {{date}}",
+      "compared": "compared with {{period}}",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "branch": "branch: {{name}}",
+      "by": {
+        "day": "day by day",
+        "weekday": "by day of the week",
+        "hour": "by hour",
+        "branch": "by branch",
+        "payment_mode": "by payment mode",
+        "person": "by person",
+        "quantity": "by quantity",
+        "sales": "by sales",
+        "profit": "by profit",
+        "margin": "by margin",
+        "by_bills": "by number of bills",
+        "not_come": "customers who haven't come",
+        "new_and_repeat": "new and repeat customers",
+        "owing": "who owes",
+        "overdue": "overdue",
+        "collected": "collected",
+        "item": "one item",
+        "low": "running low",
+        "running_out": "running out soon",
+        "not_sold": "not sold",
+        "supplier": "by supplier",
+        "cancelled_bills": "cancelled bills",
+        "returns": "goods returned",
+        "price_changes": "changed prices",
+        "stock_write_offs": "stock written off",
+        "by_sales": "by sales",
+        "leave": "most days off first",
+        "late": "most late days first",
+        "overtime": "most overtime first",
+        "pay": "highest pay first",
+        "due": "most still to pay first",
+        "advance": "largest advance first",
+        "bill": "bill by bill",
+        "diwali": "Diwali",
+        "holi": "Holi",
+        "eid_al_fitr": "Eid",
+        "dussehra": "Dussehra"
+      }
+    },
+    "check": {
+      "numbers": "Check these numbers: {{numbers}}",
+      "why": "They aren't in the shop's records that this answer was read from, so they may be wrong."
+    },
+    "outcome": {
+      "refused": "The assistant can't answer some or all of this for you.",
+      "limit": "This needed more lookups than one question may use. Ask for less at once, such as one month or one item.",
+      "failed": "The assistant couldn't finish this answer."
+    },
+    "problems": {
+      "network": "The connection broke before the answer was finished. Check the internet, then try again.",
+      "busy": "Your last question is still being answered. Wait a few seconds, then try again.",
+      "too_many_questions_one": "Too many questions from this computer. Try again in {{count}} minute.",
+      "too_many_questions_other": "Too many questions from this computer. Try again in {{count}} minutes.",
+      "not_found": "This chat isn't here any more. Start a new one.",
+      "failed": "Couldn't get an answer. Try again."
+    },
+    "block": {
+      "off": {
+        "title": "The assistant is off",
+        "owner": "Read what it does with your shop's data, then turn it on in Settings.",
+        "staff": "Ask the owner to turn it on in Settings.",
+        "link": "Open Settings"
+      },
+      "not_set_up": {
+        "title": "The assistant isn't set up yet",
+        "body": "This server has no key for it yet, so it can't answer. Everything else works as usual."
+      },
+      "month_used_up": {
+        "title": "This month's questions are used up",
+        "body": "The assistant has spent its limit for the month. It answers again from {{date}}."
+      }
     }
   }
 }

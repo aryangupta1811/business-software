@@ -8,8 +8,9 @@ import { CustomersPage } from '../../udhaar/customers-page';
 export const Route = createFileRoute('/_app/customers/')({
   component: Customers,
   staticData: { titleKey: 'nav.customers', permission: 'customers.view' },
-  validateSearch: (search: Record<string, unknown>): { tab?: 'reminders' } =>
-    search.tab === 'reminders' ? { tab: 'reminders' } : {},
+  validateSearch: (search: Record<string, unknown>): { tab?: 'reminders' | undefined } => ({
+    tab: search.tab === 'reminders' ? 'reminders' : undefined,
+  }),
 });
 
 function Customers() {

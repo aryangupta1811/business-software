@@ -31,22 +31,27 @@ import {
 } from './common.js';
 import type { Lookup } from './lookup.js';
 
-const input = z.strictObject({
-  period: periodInput('The days to add up'),
-  by: z
-    .enum(['sales', 'quantity', 'profit', 'margin'])
-    .describe(
-      'What to rank by: sales (money, the usual meaning of "sold most"), quantity, profit (money), or margin (profit as a part of the sale)',
-    ),
-  order: z
-    .enum(['best', 'worst'])
-    .optional()
-    .describe('best (default) or worst first, among items that sold'),
-  item: nameInput('Only this item: how much of it was sold').optional(),
-  category: nameInput('Only items of this category').optional(),
-  customer: nameInput('Only what this named customer bought').optional(),
-  branch: branchInput.optional(),
-});
+const input = z
+  .strictObject({
+    period: periodInput('The days to add up'),
+    by: z
+      .enum(['sales', 'quantity', 'profit', 'margin'])
+      .describe(
+        'What to rank by: sales (money, the usual meaning of "sold most"), quantity, profit (money), or margin (profit as a part of the sale)',
+      ),
+    order: z
+      .enum(['best', 'worst'])
+      .optional()
+      .describe('best (default) or worst first, among items that sold'),
+    item: nameInput('Only this item: how much of it was sold').optional(),
+    category: nameInput('Only items of this category').optional(),
+    customer: nameInput('Only what this named customer bought').optional(),
+    branch: branchInput.optional(),
+  })
+  .refine(({ item, category }) => item === undefined || category === undefined, {
+    path: ['category'],
+    error: 'Leave out when item is given',
+  });
 
 export function topItemsLookup(database: Database): Lookup<z.infer<typeof input>> {
   return {

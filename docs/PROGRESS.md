@@ -327,4 +327,4 @@ Step 4 — The rest of Phase 1 (deferred 2026-11-10; none of it blocks a first d
 - [x] **P3.5 Guardrails:** (done 2026-12-25) $5 a month per business and $15 for the app, money set aside before each call, refusals inside the lookups, numbers that no lookup returned are marked, off until the owner turns it on
 - [ ] *(Deferred to the backlog, portfolio cut 2026-11-22: `ideas-backlog.md`)* **DevOps stage 11 (stretch):** local Kubernetes with kind and Helm; optional Argo CD
 - [ ] **Portfolio polish:** README with architecture diagram and CI badge, demo login, runbooks, "how it's deployed and what it costs"
-- [ ] Phase 3 journal
+- [x] Phase 3 journal (`docs/journal/phase-3.md`; add the eval's result after the paid run)

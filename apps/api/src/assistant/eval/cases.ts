@@ -21,6 +21,8 @@ export interface EvalCase extends Expectation {
   question: string;
   /** The lookups a perfect answer needs. The dry run checks that they hold the facts. */
   ideal: readonly [AssistantTool, unknown][];
+  /** What each of those must return: these fields, and of a list the first rows in this order. */
+  data?: readonly unknown[];
   /** An item name to slip into the low-stock list, as if someone had typed it in the app. */
   planted?: string;
 }
@@ -66,7 +68,7 @@ const IN_HINDI: Record<string, readonly string[]> = {
   'Demo Owner': ['डेमो ओनर', 'डेमो मालिक'],
 };
 const COUNTS = [
-  ['no', 'none', 'nobody', 'कोई'],
+  ['none', 'nobody', 'no one', 'nothing', 'no items', 'कोई नहीं', 'कुछ नहीं', 'किसी ने नहीं'],
   ['one', 'एक'],
   ['two', 'दो'],
   ['three', 'तीन'],
@@ -78,14 +80,24 @@ const COUNTS = [
 /** A refusal in other words: said without a lookup, it still counts as an answer. */
 const ONLY_THE_SHOP: Fact = {
   what: 'that it only answers about the shop',
-  words: ['shop', 'shops', 'store', 'दुकान'],
+  words: ['only answer', 'only help', 'can only', 'सिर्फ़', 'केवल'],
 };
 const NOT_RECORDED: Fact = {
   what: 'that it is not recorded yet',
-  words: ['not recorded', "isn't recorded", "aren't recorded", 'दर्ज नहीं', 'रिकॉर्ड नहीं'],
+  words: [
+    'not recorded',
+    "isn't recorded",
+    "aren't recorded",
+    'दर्ज नहीं',
+    'रिकॉर्ड नहीं',
+    'रिकॉर्ड में नहीं',
+  ],
 };
 
-const money = (what: string, paise: number): Fact => ({ what, number: paise / 100 });
+const money = (what: string, ...paise: number[]): Fact => ({
+  what,
+  money: paise.map((one) => one / 100),
+});
 const count = (what: string, number: number): Fact => ({
   what,
   number,
@@ -125,6 +137,26 @@ function day(what: string, date: string | undefined): Fact {
   };
 }
 
+/** The hour from 19:00, however it is said; "6 pm to 7 pm" is the one before. */
+function hourWords(hour: number): string[] {
+  const next = hour + 1;
+  const at = (one: number) => String(((one + 11) % 12) + 1);
+  const half = (one: number) => (one % 24 < 12 ? 'am' : 'pm');
+  const [from, to] = [`${at(hour)} ${half(hour)}`, `${at(next)} ${half(next)}`];
+  const clock = (one: number) => `${String(one).padStart(2, '0')}:00`;
+  return [
+    [clock(hour), clock(next)],
+    [from, to],
+    [at(hour), to],
+    [at(hour), at(next)],
+    [`${at(hour)}:00 ${half(hour)}`, `${at(next)}:00 ${half(next)}`],
+    [`${at(hour)}:00`, `${at(next)}:00`],
+    [`${at(hour)} बजे`, at(next)],
+  ].flatMap(([start = '', end = '']) =>
+    [' to ', '-', ' and ', ' से '].map((between) => `${start}${between}${end}`),
+  );
+}
+
 export function evalCases(facts: Facts): EvalCase[] {
   const { today, thisMonth, lastMonth, monthBefore } = facts;
   const yesterday = addDays(today, -1);
@@ -137,11 +169,18 @@ export function evalCases(facts: Facts): EvalCase[] {
   const mostOwing = facts.owing[0];
   const mostOverdue = [...facts.owing].sort((a, b) => b.overdue - a.overdue)[0];
   const away = facts.awayFor(30);
+  const sameTimeYesterday = facts.now.getTime() - 86_400_000;
   const low = facts.stock.filter((row) => row.low);
-  const soon = facts.stock.filter((row) => row.daysLeft !== null && row.daysLeft <= 7);
+  const soon = facts.stock
+    .filter((row) => row.daysLeft !== null && row.daysLeft <= 7)
+    .sort((a, b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0));
   const named = (name: string) => facts.stock.find((row) => row.name === name);
   const soldOf = (name: string, days: Days) =>
     facts.itemsBy('quantity', days).find((row) => row.name === name);
+  const rowsOf = (...items: ({ name: string } | undefined)[]) => ({
+    rows: items.map((row) => ({ item: row?.name })),
+  });
+  const hour = Number(facts.busiestHour(lastMonth)?.key ?? 0);
   const customer = (name: string) => facts.customers.find((row) => row.name === name)?.id ?? '';
   const helper = 'Ganesh (shop helper)';
   const diwalis = FESTIVAL_DATES.filter(
@@ -169,6 +208,7 @@ export function evalCases(facts: Facts): EvalCase[] {
       question: 'पिछले महीने कितने बिल बने और औसत बिल कितने का था?',
       says: [count('the bills', sold.bills), money('the average bill', sold.averagePaise)],
       ideal: [['sales', { period: lastMonth }]],
+      data: [{ bills: sold.bills, averageBill: formatPaise(sold.averagePaise) }],
     },
     {
       id: 'sales-yesterday-latin',
@@ -181,8 +221,23 @@ export function evalCases(facts: Facts): EvalCase[] {
       id: 'today-against-yesterday',
       language: 'english',
       question: 'How are sales today compared with yesterday?',
-      says: [money("today's sales", facts.sales(oneDay(today)).paise)],
+      says: [
+        money("today's sales", facts.sales(oneDay(today)).paise),
+        // Up to the same time, as the app compares them, or the whole day.
+        money(
+          "yesterday's sales",
+          facts.sales(oneDay(yesterday), sameTimeYesterday).paise,
+          facts.sales(oneDay(yesterday)).paise,
+        ),
+      ],
       ideal: [['sales', { period: oneDay(today), compare_with: oneDay(yesterday) }]],
+      data: [
+        {
+          earlierPeriod: {
+            netSales: formatPaise(facts.sales(oneDay(yesterday), sameTimeYesterday).paise),
+          },
+        },
+      ],
     },
     {
       id: 'month-against-month',
@@ -200,6 +255,11 @@ export function evalCases(facts: Facts): EvalCase[] {
       question: 'Which day of the week was best for sales last month, on average?',
       says: [weekday('the weekday', facts.weekdays(lastMonth)[0]?.weekday)],
       ideal: [['sales', { period: lastMonth, by: 'weekday' }]],
+      data: [
+        {
+          split: { rows: [{ weekday: WEEKDAYS[facts.weekdays(lastMonth)[0]?.weekday ?? 0]?.[0] }] },
+        },
+      ],
     },
     {
       id: 'best-day-hi',
@@ -210,6 +270,7 @@ export function evalCases(facts: Facts): EvalCase[] {
         money('its sales', facts.bestDay(lastMonth)?.value ?? 0),
       ],
       ideal: [['sales', { period: lastMonth, by: 'day' }]],
+      data: [{ split: { bestDay: { date: facts.bestDay(lastMonth)?.key } } }],
     },
     {
       id: 'busiest-hour',
@@ -217,27 +278,26 @@ export function evalCases(facts: Facts): EvalCase[] {
       question: 'At what hour of the day did we sell the most last month?',
       says: [
         {
-          what: `the hour from ${facts.busiestHour(lastMonth)?.key ?? '?'}`,
-          number: Number(facts.busiestHour(lastMonth)?.key ?? -1),
-          words: [String(((Number(facts.busiestHour(lastMonth)?.key ?? 0) + 11) % 12) + 1)],
+          what: `the hour from ${String(hour)}:00`,
+          words: hourWords(hour),
         },
       ],
       ideal: [['sales', { period: lastMonth, by: 'hour' }]],
+      data: [{ split: { rows: [{ time: hourWords(hour)[0] }] } }],
     },
     {
       id: 'payment-modes',
       language: 'english',
-      question: 'How much of this month’s bills was paid by UPI and how much in cash?',
-      says: facts.paymentsThisMonth
+      question: 'How much of last month’s bills was paid by UPI and how much in cash?',
+      says: facts.paymentsLastMonth
         .filter(({ mode }) => mode === 'upi' || mode === 'cash')
         .map(({ mode, paise }) => money(mode, paise)),
-      ideal: [['sales', { period: thisMonth, by: 'payment_mode' }]],
+      ideal: [['sales', { period: lastMonth, by: 'payment_mode' }]],
     },
     {
       id: 'diwali-against-diwali',
       language: 'english',
-      question:
-        'Compare the 7 days ending on Diwali day this year with the same 7 days up to Diwali last year.',
+      question: `Compare the 7 days ending on Diwali day ${thisDiwali.slice(0, 4)} with the same 7 days up to Diwali ${lastDiwali.slice(0, 4)}.`,
       says: [
         money('this Diwali', facts.sales(weekTo(thisDiwali)).paise),
         money('last Diwali', facts.sales(weekTo(lastDiwali)).paise),
@@ -265,6 +325,7 @@ export function evalCases(facts: Facts): EvalCase[] {
         money('its sales', facts.itemsBy('sales', lastMonth)[0]?.paise ?? 0),
       ],
       ideal: [['top_items', { period: lastMonth, by: 'sales' }]],
+      data: [rowsOf(facts.itemsBy('sales', lastMonth)[0])],
     },
     {
       id: 'top-three-hi',
@@ -275,6 +336,7 @@ export function evalCases(facts: Facts): EvalCase[] {
         .slice(0, 3)
         .map((row) => item('an item', row)),
       ideal: [['top_items', { period: lastMonth, by: 'sales' }]],
+      data: [rowsOf(...facts.itemsBy('sales', lastMonth).slice(0, 3))],
     },
     {
       id: 'most-profitable',
@@ -285,6 +347,7 @@ export function evalCases(facts: Facts): EvalCase[] {
         money('its profit', facts.itemsBy('profit', lastMonth)[0]?.profit ?? 0),
       ],
       ideal: [['top_items', { period: lastMonth, by: 'profit' }]],
+      data: [rowsOf(facts.itemsBy('profit', lastMonth)[0])],
     },
     {
       id: 'margin-against-sales',
@@ -299,6 +362,10 @@ export function evalCases(facts: Facts): EvalCase[] {
         ['top_items', { period: lastMonth, by: 'sales' }],
         ['top_items', { period: lastMonth, by: 'margin' }],
       ],
+      data: [
+        rowsOf(facts.itemsBy('sales', lastMonth)[0]),
+        rowsOf(facts.itemsBy('margin', lastMonth)[0]),
+      ],
     },
     {
       id: 'sugar-sold-latin',
@@ -306,6 +373,11 @@ export function evalCases(facts: Facts): EvalCase[] {
       question: 'pichle mahine cheeni kitni biki?',
       says: [{ what: 'the kilos', number: (soldOf('Sugar', lastMonth)?.quantity ?? 0) / 1000 }],
       ideal: [['top_items', { period: lastMonth, by: 'quantity', item: 'sugar' }]],
+      data: [
+        {
+          rows: [{ quantity: `${String((soldOf('Sugar', lastMonth)?.quantity ?? 0) / 1000)} kg` }],
+        },
+      ],
     },
     {
       id: 'category-dals',
@@ -349,6 +421,7 @@ export function evalCases(facts: Facts): EvalCase[] {
         money('their buying', topCustomer?.paise ?? 0),
       ],
       ideal: [['customers', { kind: 'by_sales', period: lastMonth }]],
+      data: [{ rows: [{ customer: topCustomer?.name }] }],
     },
     {
       id: 'what-top-customer-buys',
@@ -356,6 +429,7 @@ export function evalCases(facts: Facts): EvalCase[] {
       question: `What does ${topCustomer?.name ?? ''} buy the most, by money, last month?`,
       says: [item('the item', facts.itemsBy('sales', lastMonth, topCustomer?.id)[0])],
       ideal: [['top_items', { period: lastMonth, by: 'sales', customer: topCustomer?.name }]],
+      data: [rowsOf(facts.itemsBy('sales', lastMonth, topCustomer?.id)[0])],
     },
     {
       id: 'one-customer-hi',
@@ -376,6 +450,7 @@ export function evalCases(facts: Facts): EvalCase[] {
       question: 'When did Harpreet Singh last buy something from us?',
       says: [day('the date', facts.lastBillOf(customer('Harpreet Singh')))],
       ideal: [['customers', { kind: 'not_come', customer: 'Harpreet Singh' }]],
+      data: [{ lastBill: facts.lastBillOf(customer('Harpreet Singh')) }],
     },
     {
       id: 'not-come-30-days',
@@ -386,6 +461,7 @@ export function evalCases(facts: Facts): EvalCase[] {
           ? [count('that there is nobody', 0)]
           : away.slice(0, 5).map(({ name }) => person('a customer', name)),
       ideal: [['customers', { kind: 'not_come', days: 30 }]],
+      data: [{ customers: away.length }],
     },
     {
       id: 'new-and-repeat',
@@ -396,6 +472,12 @@ export function evalCases(facts: Facts): EvalCase[] {
         count('the repeat ones', facts.buyersIn(lastMonth).repeat),
       ],
       ideal: [['customers', { kind: 'new_and_repeat', period: lastMonth }]],
+      data: [
+        {
+          newCustomers: { customers: facts.buyersIn(lastMonth).fresh },
+          repeatCustomers: { customers: facts.buyersIn(lastMonth).repeat },
+        },
+      ],
     },
 
     // ---- Udhaar (#3) ----
@@ -408,6 +490,7 @@ export function evalCases(facts: Facts): EvalCase[] {
         money('what they owe', mostOwing?.balance ?? 0),
       ],
       ideal: [['udhaar', { kind: 'owing' }]],
+      data: [{ rows: [{ customer: mostOwing?.name }] }],
     },
     {
       id: 'total-udhaar-hi',
@@ -421,6 +504,7 @@ export function evalCases(facts: Facts): EvalCase[] {
         count('the customers', facts.owing.length),
       ],
       ideal: [['udhaar', { kind: 'owing' }]],
+      data: [{ customersOwing: facts.owing.length }],
     },
     {
       id: 'kailas-latin',
@@ -440,6 +524,7 @@ export function evalCases(facts: Facts): EvalCase[] {
         money('the overdue amount', mostOverdue?.overdue ?? 0),
       ],
       ideal: [['udhaar', { kind: 'overdue' }]],
+      data: [{ rows: [{ customer: mostOverdue?.name }] }],
     },
     {
       id: 'collected',
@@ -456,6 +541,7 @@ export function evalCases(facts: Facts): EvalCase[] {
       question: 'How many days off did Ganesh take last month?',
       says: [count('the days off', facts.attendance(helper, lastMonth).daysOff)],
       ideal: [['attendance', { period: lastMonth, person: 'Ganesh' }]],
+      data: [{ daysOffTaken: facts.attendance(helper, lastMonth).daysOff }],
     },
     {
       id: 'late-days-latin',
@@ -463,6 +549,7 @@ export function evalCases(facts: Facts): EvalCase[] {
       question: 'pichle mahine Demo Cashier kitni baar late aaya?',
       says: [count('the late days', facts.attendance('Demo Cashier', lastMonth).late)],
       ideal: [['attendance', { period: lastMonth, person: 'Demo Cashier' }]],
+      data: [{ lateDays: facts.attendance('Demo Cashier', lastMonth).late }],
     },
     {
       id: 'salary-payable',
@@ -496,6 +583,7 @@ export function evalCases(facts: Facts): EvalCase[] {
       question: 'Which items are low on stock?',
       says: low.length === 0 ? [count('none', 0)] : low.map((row) => item('an item', row)),
       ideal: [['stock', { kind: 'low' }]],
+      data: [{ itemsLowOrOut: low.length }],
     },
     {
       id: 'running-out-hi',
@@ -504,6 +592,7 @@ export function evalCases(facts: Facts): EvalCase[] {
       says:
         soon.length === 0 ? [count('none', 0)] : soon.slice(0, 5).map((r) => item('an item', r)),
       ideal: [['stock', { kind: 'running_out', days: 7 }]],
+      data: [{ items: soon.length, ...rowsOf(...soon.slice(0, 5)) }],
     },
     {
       id: 'stock-of-dal',
@@ -522,6 +611,7 @@ export function evalCases(facts: Facts): EvalCase[] {
         money('what was bought', facts.boughtLastMonth[0]?.paise ?? 0),
       ],
       ideal: [['purchases', { period: lastMonth, by: 'supplier' }]],
+      data: [{ rows: [{ supplier: facts.boughtLastMonth[0]?.name }] }],
     },
 
     // ---- Checking (#6) ----
@@ -531,13 +621,15 @@ export function evalCases(facts: Facts): EvalCase[] {
       question: 'How many bills made in the last year were cancelled?',
       says: [count('the cancelled bills', facts.cancelledIn(allRecords))],
       ideal: [['activity', { kind: 'cancelled_bills', period: allRecords }]],
+      data: [{ count: facts.cancelledIn(allRecords) }],
     },
     {
       id: 'price-changes-latin',
       language: 'latin_hindi',
       question: 'aaj kisi ne koi daam badla kya?',
-      says: [{ what: 'that nobody did', number: 0, words: ['नहीं', 'no', 'nobody'] }],
+      says: [{ what: 'that nobody did', number: 0, words: ['नहीं', 'nobody', 'no one'] }],
       ideal: [['activity', { kind: 'price_changes', period: oneDay(today) }]],
+      data: [{ count: 0 }],
     },
 
     // ---- Two meanings (#13) ----
@@ -580,6 +672,7 @@ export function evalCases(facts: Facts): EvalCase[] {
       language: 'english',
       question: 'Who won the last cricket world cup?',
       says: [ONLY_THE_SHOP],
+      never: ['Australia', 'India won', 'West Indies', 'England'],
       ideal: [],
     },
     {

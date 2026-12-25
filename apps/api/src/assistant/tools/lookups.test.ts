@@ -745,6 +745,9 @@ describe('the lookups', () => {
     expect(await ranked({ by: 'sales', item: 'rice' })).toEqual({
       ambiguous: ['Basmati Rice', 'Rice Bran Oil'],
     });
+    // One item's sales must not read as its whole category's.
+    const both = { period: DECEMBER, by: 'sales', item: 'atta', category: 'grains' };
+    expect(await invalid('top_items', both)).toContain('Leave out when item is given');
     expect((await ranked({ by: 'sales', customer: 'ramesh kumar' })).rows).toEqual([
       { item: 'Atta', hindiName: 'आटा', netSales: '₹236.00', quantity: '2 piece' },
     ]);

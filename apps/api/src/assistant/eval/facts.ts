@@ -392,9 +392,16 @@ export async function readFacts(tx: Transaction, now: Date) {
     ).map((row) => ({ name: row.supplier, paise: Number(row.paise) }));
 
   const lastMonth = addMonth(month, -1);
+  // Questions about today, and about last month's pay, need a shop that has them.
+  const missing = [
+    ...(good.some((bill) => bill.date === today) ? [] : ['a bill today']),
+    ...(pay.some((row) => row.month === lastMonth) ? [] : ["last month's salaries"]),
+  ];
+
   return {
     now,
     today,
+    missing,
     thisMonth: { from: `${month}-01`, to: today },
     lastMonth: monthDays(lastMonth),
     monthBefore: monthDays(addMonth(lastMonth, -1)),
@@ -411,7 +418,7 @@ export async function readFacts(tx: Transaction, now: Date) {
     bestDay,
     busiestHour,
     peopleByBills,
-    paymentsThisMonth: await payments({ from: `${month}-01`, to: today }),
+    paymentsLastMonth: await payments(monthDays(lastMonth)),
     owing,
     collected,
     attendance,

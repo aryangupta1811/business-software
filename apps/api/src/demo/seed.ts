@@ -1143,7 +1143,11 @@ class Seeding {
 
   private pickCustomer(): Shop['customers'][number] | null {
     if (!this.random.chance(0.35)) return null;
-    return this.random.weighted(this.shop.customers, (customer) => customer.demo.weight);
+    const today = businessDate(this.clock.now());
+    const coming = this.shop.customers.filter(
+      ({ demo }) => today <= addDays(this.lastDay, -(demo.goneForDays ?? -1)),
+    );
+    return this.random.weighted(coming, (customer) => customer.demo.weight);
   }
 
   /** `count` different items, each in a quantity a shopper would ask for. */

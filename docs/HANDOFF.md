@@ -30,7 +30,7 @@ Overwritten at the end of every session. Older handoffs are in git history: `git
 
 **Fixed: a wrong value in a page's address** (`/salary?month=garbage`) broke Salary, the attendance month and GST, and could blank a tab on Items and Customers.
 
-**Done: P3.1 older months in the demo shop, and P3.4's 50 questions** (no migration; the PR this file came with). The demo starts two weeks before last year's Diwali: 445 days, about 4,200 bills, about 9 minutes to build. `pnpm eval:assistant` checks for free that the lookups hold the right facts, against sums worked out separately: 50 of 50. Two lookups learned to answer about one item or one customer.
+**Done: P3.1 older months in the demo shop, and P3.4's 50 questions** (no migration; the PR this file came with). The demo starts two weeks before last year's Diwali: 445 days, about 4,200 bills, about 9 minutes to build (time it on the server at the next deploy, `demo-data.md`). `pnpm eval:assistant` checks for free that the lookups hold the right facts, against sums worked out separately: 50 of 50. Two lookups learned to answer about one item or one customer.
 
 **Next step:** the paid eval run. The owner puts a Claude API key with a spend limit in `.env` (`ANTHROPIC_API_KEY`) and OKs about $1; then `pnpm seed:demo --force` and `pnpm eval:assistant --ask --report report.md` (`docs/devops/assistant-eval.md`). Pass: 90% right and no invented number. Then DevOps stages 9–10 on AWS (the owner's sign-in and an OK).
 

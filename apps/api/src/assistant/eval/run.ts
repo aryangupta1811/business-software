@@ -21,6 +21,7 @@ import {
 } from '@business-software/shared';
 import { createApp } from '../../app.js';
 import type { ApiConfig } from '../../config.js';
+import { describeError } from '../../errors.js';
 import { findDemoBusiness } from '../../demo/registry.js';
 import type { Caller } from '../../http/session.js';
 import { ChatService } from '../chat.service.js';
@@ -29,7 +30,7 @@ import type { Lookups } from '../chat.service.js';
 import { LookupsService } from '../tools/lookups.service.js';
 import { evalCases, type EvalCase } from './cases.js';
 import { readFacts } from './facts.js';
-import { mistakes, says } from './grade.js';
+import { holds, mistakes, says } from './grade.js';
 
 export interface Marked {
   id: string;
@@ -104,7 +105,7 @@ class PlantedLookups implements Lookups {
 }
 
 export async function runEval(options: EvalOptions): Promise<EvalResult> {
-  const { config, model, only = '', log = () => undefined } = options;
+  const { config, model, only, log = () => undefined } = options;
   // One moment for all: the facts and every answer count to the same minute.
   const now = options.now ?? new Date();
   const lookups = new PlantedLookups();
@@ -124,9 +125,16 @@ export async function runEval(options: EvalOptions): Promise<EvalResult> {
     }
     const people = await readPeople(database, businessId);
     const facts = await withBusiness(database.db, businessId, (tx) => readFacts(tx, now));
-    const cases = evalCases(facts).filter((one) => one.id.includes(only));
+    if (only === undefined && facts.missing.length > 0) {
+      const missing = facts.missing.join(' and ');
+      throw new Error(
+        `The demo shop has no ${missing}: build it after the shop opens (pnpm seed:demo --force)`,
+      );
+    }
+    const cases = evalCases(facts).filter((one) => one.id.includes(only ?? ''));
     const started = new Date();
 
+    let invented = 0;
     const ask = async (one: EvalCase): Promise<AssistantTurn> => {
       const caller = { ...people[one.asker ?? 'owner'], sessionId: crypto.randomUUID() };
       const answerTo = async (question: string, chatId: string | null) => {
@@ -138,6 +146,7 @@ export async function runEval(options: EvalOptions): Promise<EvalResult> {
           if (event.type === 'done') turn = event.turn;
         });
         if (turn === undefined) throw new Error('The stream ended without an answer');
+        invented += turn.uncheckedNumbers.length;
         return turn;
       };
       const before = one.before === undefined ? null : await answerTo(one.before, null);
@@ -148,11 +157,17 @@ export async function runEval(options: EvalOptions): Promise<EvalResult> {
       const found: string[] = [];
       const wrong: string[] = [];
       let refused = 0;
-      for (const [name, input] of one.ideal) {
+      for (const [index, [name, input]] of one.ideal.entries()) {
         const result = await lookups.run(people[one.asker ?? 'owner'], name, input, now);
         if ('invalid' in result) wrong.push(`${name}: ${result.invalid}`);
         else if (result.answer.refused) refused += 1;
-        else found.push(JSON.stringify(result.answer.data));
+        else {
+          found.push(JSON.stringify(result.answer.data));
+          const expected = one.data?.[index];
+          if (!holds(result.answer.data, expected ?? {})) {
+            wrong.push(`${name} doesn't return ${JSON.stringify(expected)}`);
+          }
+        }
       }
       const answer = found.join('\n');
       if (refused > 0 !== (one.outcome === 'refused')) wrong.push(`${String(refused)} refused`);
@@ -166,16 +181,20 @@ export async function runEval(options: EvalOptions): Promise<EvalResult> {
     };
 
     const marked: Marked[] = [];
-    let invented = 0;
     for (const one of cases) {
       lookups.planted = one.planted;
-      if (model === null) {
-        marked.push(await lookUp(one));
-      } else {
-        const turn = await ask(one);
-        invented += turn.uncheckedNumbers.length;
+      try {
+        if (model === null) {
+          marked.push(await lookUp(one));
+        } else {
+          const turn = await ask(one);
+          const { id, question } = one;
+          marked.push({ id, question, answer: turn.answer, mistakes: mistakes(turn, one) });
+        }
+      } catch (error) {
+        // The answers so far are paid for: one that breaks must not lose them.
         const { id, question } = one;
-        marked.push({ id, question, answer: turn.answer, mistakes: mistakes(turn, one) });
+        marked.push({ id, question, answer: '', mistakes: [`it failed: ${describeError(error)}`] });
       }
       const last = marked.at(-1);
       log(`${last?.mistakes.length === 0 ? 'right' : 'WRONG'}  ${one.id}`);

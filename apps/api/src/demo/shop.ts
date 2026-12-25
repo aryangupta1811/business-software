@@ -564,6 +564,8 @@ export interface DemoCustomer {
   udhaar: 'none' | 'pays_regularly' | 'overdue';
   /** Share of bills that are this customer's, relative to the others. */
   weight: number;
+  /** Stopped coming this many days before the history ends. */
+  goneForDays?: number;
   /** The old notebook's balance on day one, in paise. */
   opening?: number;
 }
@@ -665,6 +667,7 @@ export const CUSTOMERS: readonly DemoCustomer[] = [
     dueDays: 30,
     udhaar: 'none',
     weight: 2,
+    goneForDays: 38,
   },
 ];
 

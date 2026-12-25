@@ -29,7 +29,13 @@ RUN pnpm --filter @business-software/api build \
 # Debian builds it for ARM64 (the server) and x86. "headless-shell" is Chromium without its window.
 # The Lohit fonts draw a name typed in another Indian script; English and Hindi use the app's own.
 FROM node:24-slim AS worker
-RUN apt-get update \
+# The app runs with node alone. npm and corepack only bring their own holes (the stage 10 scan).
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+      /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
+# A new date installs the newest Chromium; an unchanged one reuses the built layer.
+ARG PACKAGES_AS_OF=2026-12-25
+RUN echo "Packages as of $PACKAGES_AS_OF" \
+ && apt-get update \
  && apt-get install -y --no-install-recommends chromium-headless-shell \
       fonts-lohit-beng-bengali fonts-lohit-gujr fonts-lohit-guru fonts-lohit-knda \
       fonts-lohit-mlym fonts-lohit-orya fonts-lohit-taml fonts-lohit-telu \
@@ -41,6 +47,9 @@ USER node
 CMD ["node", "dist/worker.js"]
 
 FROM node:24-slim AS app
+# The app runs with node alone. npm and corepack only bring their own holes (the stage 10 scan).
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+      /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /out ./

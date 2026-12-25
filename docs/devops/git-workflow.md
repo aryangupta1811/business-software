@@ -48,6 +48,8 @@ GitHub Actions runs five checks on a clean Linux machine (ADR 0024). All five ar
 | `smoke` | The real images don't start, a header is wrong, the worker can't make a PDF, or a container doesn't stop cleanly | `pnpm app:up`, then `scripts/ci/smoke.sh` in Git Bash |
 | `pr-title` | The title isn't a Conventional Commit (below) | `PR_TITLE='ci: add x' scripts/ci/check-pr-title.sh` |
 
+A sixth workflow, `security`, runs every Monday and on PRs that change packages, Dockerfiles or Terraform. It isn't required (`docs/devops/security-scans.md`).
+
 When a check fails: on the PR, click **Details** next to it, open the red step and read its last lines. The smoke job prints every container's logs on failure or timeout. Fix it, commit and push; CI runs again by itself. For a bad title, just rename the PR. GitHub's *Revert* button makes a title like `Revert "…"`, which fails: rename it (`fix: revert the stock rounding change`). Dependabot's titles may be longer than 72 characters; the check allows that for Dependabot only.
 
 **When `secrets` is red:** it scans the history of every branch, so the finding may come from another branch or an old commit, and it fails every PR until handled.

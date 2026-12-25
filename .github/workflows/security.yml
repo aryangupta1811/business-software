@@ -1,0 +1,87 @@
+# Known holes in what we ship (DevOps stage 10): npm packages, the three images and the
+# Terraform files. Every Monday, because a hole is found in old code more often than it is
+# written into new code, and on a pull request that changes what is shipped. Not a required check:
+# a hole published overnight in someone else's package must not stop an unrelated fix.
+name: security
+
+on:
+  schedule:
+    - cron: '30 2 * * 1' # Monday, 08:00 in India
+  pull_request:
+    paths:
+      - .github/workflows/security.yml
+      - .trivyignore
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - apps/*/Dockerfile
+      - docker-bake.hcl
+      - infra/terraform/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pinned by digest like the actions: a scanner reads everything, so it must be the one we chose.
+  TRIVY: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # Development tools too: they run on the laptop and in CI.
+      - run: pnpm audit --audit-level high
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The same build and the same cache as CI, so this scans what would be shipped.
+      - uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        env:
+          ARCH: amd64
+        with:
+          source: .
+          files: docker-bake.hcl
+          load: true
+      # Only holes that have a fix: the others can't be acted on. The files go in as an archive, so
+      # the scanner doesn't get the Docker socket, which would give it the whole machine.
+      - name: Scan the images
+        run: |
+          failed=0
+          mkdir -p cache scan
+          for image in business-software-app business-software-worker business-software-web; do
+            docker save "$image:local" -o "scan/$image.tar"
+            docker run --rm -v "$PWD/cache:/root/.cache" -v "$PWD/scan:/scan:ro" \
+              -v "$PWD/.trivyignore:/.trivyignore:ro" "$TRIVY" image --quiet \
+              --input "/scan/$image.tar" --scanners vuln --severity HIGH,CRITICAL \
+              --ignore-unfixed --ignorefile /.trivyignore --exit-code 1 || failed=1
+            rm "scan/$image.tar"
+          done
+          exit "$failed"
+
+  infrastructure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Terraform and Dockerfiles: open ports, missing encryption, containers that run as root.
+      - name: Check the infrastructure files
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro" "$TRIVY" config --quiet
+          --severity HIGH,CRITICAL --ignorefile /repo/.trivyignore --exit-code 1 /repo

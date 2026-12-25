@@ -1,0 +1,18 @@
+# Findings we looked at and accept (stage 10), each with its reason. `exp` brings one back by itself.
+
+# Terraform. S3 encrypts both buckets with its own key (free); a key of our own costs $1 a month.
+AWS-0132
+# The server fetches updates and images and calls Let's Encrypt, AWS and Anthropic: all outbound.
+AWS-0104
+# One server reachable from the internet, on purpose. Private subnets need a NAT gateway (~$33 a month).
+AWS-0164
+
+# Inside Caddy 2.11.9, the newest release on 2026-12-25: its Go libraries can only be updated by the
+# next Caddy. All HIGH, none critical. Look again when they expire.
+CVE-2026-116591 exp:2027-02-01
+CVE-2026-78661 exp:2027-02-01
+CVE-2026-97044 exp:2027-02-01
+CVE-2026-97048 exp:2027-02-01
+CVE-2026-97049 exp:2027-02-01
+CVE-2026-97050 exp:2027-02-01
+CVE-2026-97053 exp:2027-02-01

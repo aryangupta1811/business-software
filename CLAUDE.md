@@ -34,6 +34,7 @@ Read files when a task needs them. Don't load everything at once.
 | `docs/devops/demo-data.md` | The demo shop: what the seed makes, the command, the weekly reset, what visitors may not do | Demo data or the demo login |
 | `docs/devops/backup-restore.md` | Nightly backups to S3, the restore drill, getting data back | Any backup, restore or database-recovery work |
 | `docs/devops/secrets.md` | Where secrets live and the five ways they leak (git, images, browser, CI, logs) | Anything touching a password, key or token |
+| `docs/devops/security-scans.md` | The weekly scan of packages, images and Terraform: what to do when it is red | A red `security` run, or a Dockerfile change |
 | `docs/journal/` | Build journal per phase, for interviews | End of each phase |
 | `docs/journal/INTERVIEW_LOG.md` | Running interview-prep record of every decision, concept, bug and gotcha | Add to it during every session |
 

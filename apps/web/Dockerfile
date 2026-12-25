@@ -27,6 +27,10 @@ RUN pnpm --filter @business-software/web build
 # Caddy is one static Go binary, so Alpine's musl doesn't matter here (unlike Node and
 # PostgreSQL, ADRs 0019 and 0020).
 FROM caddy:2.11-alpine
+# Security fixes Alpine published after Caddy's image was built. A new date fetches newer ones; an
+# unchanged one reuses the built layer.
+ARG PACKAGES_AS_OF=2026-12-25
+RUN echo "Packages as of $PACKAGES_AS_OF" && apk upgrade --no-cache
 # Not root: a user that owns only Caddy's own state folders.
 RUN addgroup -S web && adduser -S -G web web && chown -R web:web /data /config
 COPY apps/web/Caddyfile /etc/caddy/Caddyfile

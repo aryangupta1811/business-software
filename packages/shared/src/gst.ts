@@ -139,7 +139,7 @@ export class BillError extends RangeError {
 }
 
 /** Rounding rule "half up": numerator ÷ denominator to the nearest whole, .5 going up. Both ≥ 0. */
-function divideHalfUp(numerator: bigint, denominator: bigint): bigint {
+export function divideHalfUp(numerator: bigint, denominator: bigint): bigint {
   return (2n * numerator + denominator) / (2n * denominator);
 }
 

@@ -149,6 +149,26 @@ export {
   type CancelBlock,
 } from './cancellations.js';
 export {
+  creditNoteBlock,
+  creditNoteDeadline,
+  creditNoteDraftSchema,
+  creditNoteNumber,
+  priceCreditNote,
+  REFUND_MODES,
+  refundSplit,
+  REST_MODES,
+  RETURN_REASONS,
+  type CreditableLine,
+  type CreditAmounts,
+  type CreditedLine,
+  type CreditNoteBlock,
+  type CreditNoteDraft,
+  type PricedCreditNote,
+  type RefundMode,
+  type RestMode,
+  type ReturnReason,
+} from './credit-notes.js';
+export {
   BILL_DOCUMENTS,
   BUYER_DETAILS_TAXABLE_PAISE,
   INVOICE_NUMBER_MAX_LENGTH,

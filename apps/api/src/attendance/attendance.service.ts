@@ -33,7 +33,6 @@ import {
   summaryLine,
   type AttendanceMarkInput,
   type AttendancePerson,
-  type DayState,
   type MonthQuery,
   type MonthView,
   type RegisterPerson,
@@ -49,10 +48,12 @@ import type { Caller } from '../http/session.js';
 import { inBusiness } from '../items/conflicts.js';
 import { liveHolidays } from './holidays.service.js';
 import {
+  attendanceDays,
   breaksOf,
   finalizedDays,
   MARK,
   markedDay,
+  paidDay,
   PERSON,
   registerPerson,
   staffPerson,
@@ -69,18 +70,6 @@ interface RegisterDay {
   holidays: readonly ShopHoliday[];
   /** Their month, if it is finalized: the register then shows the day as it was paid. */
   finalized: FinalizedDays | undefined;
-}
-
-/** A day of a finalized month as it was paid; null when it wasn't on the register. */
-function paidDay(finalized: FinalizedDays, date: string): DayState | null {
-  const day = finalized.days.find((candidate) => candidate.date === date);
-  if (day === undefined) return null;
-  return {
-    status: day.status,
-    late: day.late,
-    overtimeMinutes: day.overtimeMinutes,
-    marked: day.marked,
-  };
 }
 
 /** The first and last day of the month a date is in. */
@@ -298,51 +287,18 @@ export class AttendanceService {
       if (!own && caller.role !== 'owner' && person.homeBranchId !== caller.branchId) {
         throw new ForbiddenException({ code: 'other_branch' });
       }
-      const base = { userId: person.id, name: person.name ?? '', month: query.month };
       const dates = monthDates(query.month);
-      const finalized = (await finalizedDays(tx, [person.id], query.month)).get(person.id);
-      if (finalized !== undefined) {
-        const days = dates.map((date) => ({ date, state: paidDay(finalized, date) }));
-        return {
-          ...base,
-          paidLeavesPerMonth: finalized.paidLeavesPerMonth,
-          days,
-          counts: monthCounts(days.map((day) => day.state)),
-          locked: true,
-        };
-      }
-      const breaks = await breaksOf(tx, [person.id]);
-      const onRegister = registerPerson(person, breaks.get(person.id) ?? []);
       const [first, last] = [dates[0] ?? '', dates.at(-1) ?? ''];
-      const marks = await tx
-        .select(MARK)
-        .from(attendanceMarks)
-        .where(
-          and(
-            eq(attendanceMarks.userId, person.id),
-            sql`${attendanceMarks.date} between ${first} and ${last}`,
-          ),
-        );
-      const holidays = await liveHolidays(tx, first, last);
-      const days = dates.map((date) => ({
-        date,
-        // The register covers today and the days before it (`05` #32).
-        state:
-          date > today
-            ? null
-            : dayStatus(
-                onRegister,
-                date,
-                holidays,
-                markedDay(marks.find((mark) => mark.date === date)),
-              ),
-      }));
+      const finalized = (await finalizedDays(tx, [person.id], query.month)).get(person.id);
+      const days = (await attendanceDays(tx, [person], first, last, today)).get(person.id) ?? [];
       return {
-        ...base,
-        paidLeavesPerMonth: person.paidLeavesPerMonth,
+        userId: person.id,
+        name: person.name ?? '',
+        month: query.month,
+        paidLeavesPerMonth: finalized?.paidLeavesPerMonth ?? person.paidLeavesPerMonth,
         days,
         counts: monthCounts(days.map((day) => day.state)),
-        locked: false,
+        locked: finalized !== undefined,
       };
     });
   }

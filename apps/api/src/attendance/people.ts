@@ -8,17 +8,23 @@ import {
   eq,
   inArray,
   salaryMonths,
+  sql,
   staffBreaks,
   users,
   type Transaction,
 } from '@business-software/db';
 import {
+  addDays,
   businessDate,
+  dayStatus,
   type AttendanceStatus,
+  type DayState,
   type MarkedDay,
+  type MonthDay,
   type RegisterPerson,
   type SalaryDay,
 } from '@business-software/shared';
+import { liveHolidays } from './holidays.service.js';
 
 export const PERSON = {
   id: users.id,
@@ -136,4 +142,68 @@ export async function finalizedDays(
     .from(salaryMonths)
     .where(and(eq(salaryMonths.month, `${month}-01`), inArray(salaryMonths.userId, ids)));
   return new Map(rows.map(({ userId, ...saved }) => [userId, saved]));
+}
+
+/** A day of a finalized month as it was paid; null when it wasn't on the register. */
+export function paidDay(finalized: Pick<FinalizedDays, 'days'>, date: string): DayState | null {
+  const day = finalized.days.find((candidate) => candidate.date === date);
+  if (day === undefined) return null;
+  return {
+    status: day.status,
+    late: day.late,
+    overtimeMinutes: day.overtimeMinutes,
+    marked: day.marked,
+  };
+}
+
+/**
+ * Each person's days from `from` to `to`: as they were paid where the month is finalized, else as
+ * the register has them. It covers today and the days before it (`05` #32); a later day is null.
+ */
+export async function attendanceDays(
+  tx: Transaction,
+  people: readonly PersonRow[],
+  from: string,
+  to: string,
+  today: string,
+): Promise<Map<string, MonthDay[]>> {
+  if (people.length === 0) return new Map();
+  const ids = people.map((person) => person.id);
+  const breaks = await breaksOf(tx, ids);
+  const holidays = await liveHolidays(tx, from, to);
+  const marks = await tx
+    .select(MARK)
+    .from(attendanceMarks)
+    .where(
+      and(
+        inArray(attendanceMarks.userId, ids),
+        sql`${attendanceMarks.date} between ${from} and ${to}`,
+      ),
+    );
+  const paid = await tx
+    .select({ userId: salaryMonths.userId, month: salaryMonths.month, days: salaryMonths.days })
+    .from(salaryMonths)
+    .where(
+      and(
+        inArray(salaryMonths.userId, ids),
+        sql`${salaryMonths.month} between ${`${from.slice(0, 7)}-01`} and ${to}`,
+      ),
+    );
+  const markOf = new Map(marks.map((mark) => [`${mark.userId} ${mark.date}`, mark]));
+  const paidOf = new Map(paid.map((row) => [`${row.userId} ${row.month.slice(0, 7)}`, row]));
+  const dates: string[] = [];
+  for (let date = from; date <= to; date = addDays(date, 1)) dates.push(date);
+  return new Map(
+    people.map((person) => {
+      const onRegister = registerPerson(person, breaks.get(person.id) ?? []);
+      const days = dates.map((date): MonthDay => {
+        const finalized = paidOf.get(`${person.id} ${date.slice(0, 7)}`);
+        if (finalized !== undefined) return { date, state: paidDay(finalized, date) };
+        if (date > today) return { date, state: null };
+        const mark = markedDay(markOf.get(`${person.id} ${date}`));
+        return { date, state: dayStatus(onRegister, date, holidays, mark) };
+      });
+      return [person.id, days];
+    }),
+  );
 }

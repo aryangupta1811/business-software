@@ -21,6 +21,7 @@ export {
   type LookupScope,
   type QuestionOutcome,
 } from './assistant.js';
+export { FESTIVAL_DATES, FESTIVALS, type Festival, type FestivalDate } from './festivals.js';
 export {
   BRANCH_CODE_PATTERN,
   branchesQuerySchema,

@@ -88,6 +88,22 @@ export function averageAfter(
 }
 
 /**
+ * The average cost a list of movements leaves, oldest first, from nothing. Cancelling a purchase
+ * uses it with that purchase left out, because a rounded average can't be un-mixed.
+ */
+export function averageOf(
+  movements: readonly { quantity: number; unitCost: Paise | null }[],
+): Paise | null {
+  let quantity = 0;
+  let average: Paise | null = null;
+  for (const movement of movements) {
+    average = averageAfter(quantity, average, movement.quantity, movement.unitCost);
+    quantity += movement.quantity;
+  }
+  return average;
+}
+
+/**
  * What a movement may do when it takes stock below zero. `refuse` is for write-offs (owner
  * answer 2A); `warn` and `block` are the business's setting for sales (#12, P1.14). A movement
  * that adds stock, or ends at zero or above, is always fine.

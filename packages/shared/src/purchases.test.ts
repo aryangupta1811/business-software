@@ -1,0 +1,206 @@
+import { describe, expect, it } from 'vitest';
+import {
+  pricePurchase,
+  purchaseTaxKind,
+  type PurchaseInput,
+  type PurchaseLineInput,
+} from './purchases.js';
+import { averageAfter, averageOf } from './stock.js';
+
+/** Ten pieces at ₹110 before GST, 18%, unless overridden. */
+function line(overrides: Partial<PurchaseLineInput> = {}): PurchaseLineInput {
+  return {
+    quantityThousandths: 10_000,
+    unitCostPaise: 11_000,
+    rateBasisPoints: 1800,
+    stockQuantity: 10_000,
+    ...overrides,
+  };
+}
+
+/** A regular business buying in its own state, unless overridden. */
+function purchase(overrides: Partial<PurchaseInput> = {}): PurchaseInput {
+  return {
+    scheme: 'regular',
+    tax: 'cgst-sgst',
+    pricesIncludeTax: false,
+    lines: [line()],
+    otherCharges: null,
+    billTotalPaise: 129_800,
+    ...overrides,
+  };
+}
+
+describe('pricePurchase', () => {
+  const free = line({ stockQuantity: 11_000 });
+
+  it('spreads the cost over free goods, without GST for a regular business (the design example)', () => {
+    const priced = pricePurchase(purchase({ lines: [free] }));
+    expect(priced.lines).toEqual([
+      {
+        discountPaise: 0,
+        taxablePaise: 110_000,
+        cgstPaise: 9_900,
+        sgstPaise: 9_900,
+        igstPaise: 0,
+        totalPaise: 129_800,
+        costPerStockUnitPaise: 10_000,
+      },
+    ]);
+    expect(priced).toMatchObject({ calculatedPaise: 129_800, roundOffPaise: 0, matches: true });
+  });
+
+  it('puts GST into the cost when it cannot be claimed back (`04` #13)', () => {
+    for (const scheme of ['composition', 'unregistered'] as const) {
+      const priced = pricePurchase(purchase({ scheme, lines: [free] }));
+      expect(priced.lines[0]?.costPerStockUnitPaise).toBe(11_800);
+      expect(priced.lines[0]?.cgstPaise).toBe(9_900);
+    }
+  });
+
+  it('takes GST out of prices that include it, and uses IGST from another state', () => {
+    const priced = pricePurchase(
+      purchase({ tax: 'igst', pricesIncludeTax: true, lines: [line({ unitCostPaise: 11_800 })] }),
+    );
+    expect(priced.lines[0]).toMatchObject({
+      taxablePaise: 100_000,
+      igstPaise: 18_000,
+      cgstPaise: 0,
+      totalPaise: 118_000,
+      costPerStockUnitPaise: 10_000,
+    });
+  });
+
+  it('charges no GST when the supplier has no GSTIN', () => {
+    const priced = pricePurchase(purchase({ tax: 'none' }));
+    expect(priced.calculatedPaise).toBe(110_000);
+    expect(priced.lines[0]).toMatchObject({ cgstPaise: 0, sgstPaise: 0, igstPaise: 0 });
+  });
+
+  it('takes the line discount off before GST and the cost', () => {
+    const percent = line({ discount: { kind: 'percent', basisPoints: 1000 } });
+    const amount = line({ discount: { kind: 'amount', paise: 11_000 } });
+    for (const discounted of [percent, amount]) {
+      expect(pricePurchase(purchase({ lines: [discounted] })).lines[0]).toMatchObject({
+        discountPaise: 11_000,
+        taxablePaise: 99_000,
+        cgstPaise: 8_910,
+        costPerStockUnitPaise: 9_900,
+      });
+    }
+    expect(() =>
+      pricePurchase(purchase({ lines: [line({ discount: { kind: 'amount', paise: 110_001 } })] })),
+    ).toThrow(RangeError);
+  });
+
+  it('keeps other charges, with their own GST, out of the item cost (`04` #5)', () => {
+    const priced = pricePurchase(
+      purchase({
+        lines: [free],
+        otherCharges: { amountPaise: 5_000, rateBasisPoints: 1800 },
+        billTotalPaise: 135_700,
+      }),
+    );
+    expect(priced.otherCharges).toEqual({
+      taxablePaise: 5_000,
+      cgstPaise: 450,
+      sgstPaise: 450,
+      igstPaise: 0,
+      totalPaise: 5_900,
+    });
+    expect(priced.calculatedPaise).toBe(135_700);
+    expect(priced.taxablePaise).toBe(115_000);
+    expect(priced.lines[0]?.costPerStockUnitPaise).toBe(10_000);
+  });
+
+  it('accepts a bill total within ₹1 and stores the difference as round-off (`04` #6)', () => {
+    const check = (billTotalPaise: number) => {
+      const { matches, roundOffPaise } = pricePurchase(purchase({ billTotalPaise }));
+      return { matches, roundOffPaise };
+    };
+    expect(check(129_900)).toEqual({ matches: true, roundOffPaise: 100 });
+    expect(check(129_700)).toEqual({ matches: true, roundOffPaise: -100 });
+    expect(check(129_901).matches).toBe(false);
+    expect(check(129_699).matches).toBe(false);
+  });
+
+  it('costs a pack per stock unit, and refuses a line that adds no stock', () => {
+    // Two boxes of 12 at ₹120 a box: ₹10 a piece.
+    const box = line({ quantityThousandths: 2_000, unitCostPaise: 12_000, stockQuantity: 24_000 });
+    expect(pricePurchase(purchase({ lines: [box] })).lines[0]?.costPerStockUnitPaise).toBe(1_000);
+    expect(() => pricePurchase(purchase({ lines: [line({ stockQuantity: 0 })] }))).toThrow(
+      RangeError,
+    );
+    expect(() => pricePurchase(purchase({ lines: [] }))).toThrow(RangeError);
+  });
+
+  it('adds up for any mix of lines', () => {
+    let seed = 7;
+    const next = (max: number) => {
+      seed = (seed * 48_271) % 2_147_483_647;
+      return seed % max;
+    };
+    for (let run = 0; run < 2000; run += 1) {
+      const pricesIncludeTax = next(2) === 1;
+      const priced = pricePurchase(
+        purchase({
+          tax: (['cgst-sgst', 'igst', 'none'] as const)[next(3)] ?? 'none',
+          pricesIncludeTax,
+          lines: Array.from({ length: 1 + next(5) }, () => {
+            const quantityThousandths = 1 + next(50_000);
+            return line({
+              quantityThousandths,
+              unitCostPaise: next(100_000),
+              rateBasisPoints: [0, 500, 1200, 1800, 2800][next(5)] ?? 0,
+              stockQuantity: quantityThousandths + next(5_000),
+              discount: { kind: 'percent', basisPoints: next(10_001) },
+            });
+          }),
+          otherCharges: next(2) === 1 ? { amountPaise: next(50_000), rateBasisPoints: 1800 } : null,
+        }),
+      );
+      const parts = [...priced.lines, ...(priced.otherCharges ? [priced.otherCharges] : [])];
+      const sum = (key: 'taxablePaise' | 'cgstPaise' | 'sgstPaise' | 'igstPaise' | 'totalPaise') =>
+        parts.reduce((all, part) => all + part[key], 0);
+      for (const part of parts) {
+        expect(part.cgstPaise).toBe(part.sgstPaise);
+        expect(part.totalPaise).toBe(
+          part.taxablePaise + part.cgstPaise + part.sgstPaise + part.igstPaise,
+        );
+        expect(part.taxablePaise).toBeGreaterThanOrEqual(0);
+      }
+      expect(priced.taxablePaise).toBe(sum('taxablePaise'));
+      expect(priced.cgstPaise).toBe(sum('cgstPaise'));
+      expect(priced.igstPaise).toBe(sum('igstPaise'));
+      expect(priced.calculatedPaise).toBe(sum('totalPaise'));
+    }
+  });
+});
+
+describe('purchaseTaxKind', () => {
+  it('compares the states, and is none without a GSTIN', () => {
+    const kind = (supplierGstin: string | null, supplierStateCode: string) =>
+      purchaseTaxKind({ supplierGstin, supplierStateCode, branchStateCode: '09' });
+    expect(kind('09AAACH7409R1ZZ', '09')).toBe('cgst-sgst');
+    expect(kind('27AAACH7409R1ZZ', '27')).toBe('igst');
+    expect(kind(null, '27')).toBe('none');
+  });
+});
+
+describe('averageOf', () => {
+  const opening = { quantity: 1_000, unitCost: 9_999 };
+  const mistake = { quantity: 1_000_000, unitCost: 100_000 };
+  const sale = { quantity: -500, unitCost: 99_910 };
+  const later = { quantity: 2_000, unitCost: 12_345 };
+
+  it('is what the movements gave one by one', () => {
+    expect(averageOf([])).toBeNull();
+    expect(averageOf([opening, sale])).toBe(9_999);
+    const both = averageAfter(1_000, 9_999, 1_000_000, 100_000);
+    expect(averageOf([opening, mistake])).toBe(both);
+  });
+
+  it('forgets a mistaken purchase exactly, whatever came after it', () => {
+    expect(averageOf([opening, sale, later])).toBe(averageAfter(500, 9_999, 2_000, 12_345));
+  });
+});

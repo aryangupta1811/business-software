@@ -4,7 +4,7 @@ How a change gets from my laptop to `main`. DevOps stage 1. The reasons for each
 
 ## Every task, step by step
 
-One session = one task = one branch = one pull request. During the fast track (2026-11-17 to 2026-11-29, `docs/plans/2026-11-17-fast-track.md`, section 4), a day's session runs up to four tasks at once, each in its own git worktree, branch and pull request. Claude merges them one at a time; after each merge, the next branch rebases onto `main`, regenerates generated files (Drizzle migration and snapshot, `routeTree.gen.ts`) and runs `pnpm check` again.
+One feature = one branch = one pull request, even when it takes several sessions (see How many pull requests, below). During the fast track (2026-11-17 to 2026-11-29, `docs/plans/2026-11-17-fast-track.md`, section 4), a day's session runs up to four tasks at once, each in its own git worktree, branch and pull request. Claude merges them one at a time; after each merge, the next branch rebases onto `main`, regenerates generated files (Drizzle migration and snapshot, `routeTree.gen.ts`) and runs `pnpm check` again.
 
 ```bash
 git switch main && git pull           # start from the latest main
@@ -24,6 +24,17 @@ On GitHub: wait for the five CI checks to pass (see CI below), read the diff onc
 git switch main && git pull
 git branch -D feat/p1.7-items         # -D, not -d: after a squash merge, git can't tell the branch was merged
 ```
+
+## How many pull requests
+
+The owner's rules since 2026-12-25. Before them there were 107 merged PRs in about eight weeks, and 39 of those changed only docs.
+
+1. **One PR per complete feature:** database, API and screens together. Split it only when it's too big to review, and then into slices that each work on their own (cancelling a bill, then returns), not into layers.
+2. **Docs, plans and session notes go inside the feature's PR.** No PR just for a handoff. A session that ends mid-feature commits its handoff on the feature branch and pushes it; `/start-session` reads it from there.
+3. **Small fixes from the same session share one PR.**
+4. **Risky changes still get their own PR,** so each can be reviewed and reverted alone: a migration that changes existing data, GST maths, login and permissions checks, and AWS.
+
+A docs-only PR is still right when there is no feature branch to carry it. Past history stays as it is.
 
 ## CI: what runs on a pull request
 

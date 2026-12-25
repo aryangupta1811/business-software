@@ -205,6 +205,12 @@ describe('saveProblem', () => {
         api(409, 'prices_changed', { lines: [{ line: 1, unitPricePaise: 5 }], grandTotalPaise: 9 }),
       ),
     ).toEqual({ kind: 'prices_changed', lines: [{ line: 1, unitPricePaise: 5 }] });
+    expect(
+      saveProblem(api(403, 'approval_required', { lineBasisPoints: 400, billBasisPoints: 300 })),
+    ).toEqual({
+      kind: 'approval_required',
+      shares: { lineBasisPoints: 400, billBasisPoints: 300 },
+    });
     for (const code of [
       'approval_required',
       'approval_invalid',

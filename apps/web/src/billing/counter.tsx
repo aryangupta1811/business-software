@@ -560,6 +560,10 @@ export function Counter({
     saveApproval(given);
     setApproval(given);
     setAsking(false);
+    // The refusal this OK answers is over; a lost answer's message (and its lock) stays.
+    if (problem?.kind === 'approval_required' || problem?.kind === 'approval_invalid') {
+      setProblem(null);
+    }
     focusSearch();
   }
 
@@ -732,6 +736,10 @@ export function Counter({
           await onReload();
           break;
         case 'approval_required':
+          // The owner lowered this login's limit after the counter opened (the API client reads
+          // the session again). The paid bill stays; the owner's OK, then Enter, saves it.
+          if (found.shares !== undefined) setAsking(true);
+          break;
         case 'approval_invalid':
           clearApproval(bill.billKey);
           setApproval(null);
@@ -757,6 +765,8 @@ export function Counter({
       setSaving(false);
     }
   }
+
+  const refusedShares = problem?.kind === 'approval_required' ? (problem.shares ?? null) : null;
 
   const wholesale = context.features.includes('wholesale_price');
   const selectedLine = bill.lines[selected];
@@ -1123,7 +1133,8 @@ export function Counter({
       <ApprovalDialog
         open={asking}
         billKey={bill.billKey}
-        shares={needed}
+        // The server's own shares until the session with the new limit is here.
+        shares={needed ?? refusedShares}
         onApproved={approved}
         onClose={() => {
           setAsking(false);

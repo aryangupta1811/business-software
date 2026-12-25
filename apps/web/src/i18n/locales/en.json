@@ -1480,8 +1480,8 @@
       "title": "Archive {{name}}?",
       "body": "Its computers are forgotten and anyone logged in there is logged out. Its stock and history stay, and you can bring it back later.",
       "confirm": "Archive branch",
-      "inUse_one": "{{count}} staff login has this as its home branch. Move them to another branch first.",
-      "inUse_other": "{{count}} staff logins have this as their home branch. Move them to another branch first.",
+      "inUse_one": "{{count}} staff member has this as their home branch. Move them to another branch first.",
+      "inUse_other": "{{count}} staff members have this as their home branch. Move them to another branch first.",
       "headOffice": "The head office can’t be archived."
     },
     "picker": {

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { OFF_REGISTER_TONE, STATUS_TONE } from '../attendance/labels';
 // ?raw: the file's text, through Vite, so the web app needs no Node types.
 import styles from '../styles.css?raw';
 import { contrastRatio, readTokens } from './contrast';
@@ -61,11 +62,21 @@ const RULES: [foreground: string, backgrounds: string[], minimum: number][] = [
   ['accent', ['background', 'surface', 'surface-muted'], 4.5],
   ['on-primary', ['primary', 'danger-strong'], 4.5],
   ['success', ['surface', 'success-soft'], 4.5],
-  ['warning', ['surface', 'warning-soft'], 4.5],
-  ['danger', ['surface', 'danger-soft'], 4.5],
+  // surface-muted: a warning or an error on the selected bill line.
+  ['warning', ['surface', 'surface-muted', 'warning-soft'], 4.5],
+  ['danger', ['surface', 'surface-muted', 'danger-soft'], 4.5],
   ['input-border', ['surface'], 3],
   ['accent', ['sidebar'], 3],
 ];
+
+/** `colour` at `opacity` over `page`, as the browser paints it. */
+function blend(colour: string, page: string, opacity: number): string {
+  const mixed = [1, 3, 5].map((start) => {
+    const [top, under] = [colour, page].map((hex) => parseInt(hex.slice(start, start + 2), 16));
+    return Math.round((top ?? 0) * opacity + (under ?? 0) * (1 - opacity));
+  });
+  return `#${mixed.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+}
 
 describe.each(['light', 'dark'] as const)('%s mode', (mode) => {
   const colours = tokens[mode];
@@ -80,6 +91,19 @@ describe.each(['light', 'dark'] as const)('%s mode', (mode) => {
       expect(ratio, `${fg} ${a} on ${bg} ${b} is ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(
         min,
       );
+    },
+  );
+
+  // A faded class (`opacity-60`) mixes the text into the page, so the tokens alone don't show it.
+  test.each(Object.entries({ ...STATUS_TONE, off_register: OFF_REGISTER_TONE }))(
+    'a %s day in the attendance month is at least 4.5:1',
+    (_, tone) => {
+      const page = colours.background ?? '';
+      const text = colours[/text-([\w-]+)/.exec(tone)?.[1] ?? ''] ?? '';
+      const fill = colours[/bg-([\w-]+)/.exec(tone)?.[1] ?? 'background'] ?? '';
+      const opacity = Number(/opacity-(\d+)/.exec(tone)?.[1] ?? 100) / 100;
+      const ratio = contrastRatio(blend(text, page, opacity), blend(fill, page, opacity));
+      expect(ratio, `${tone} is ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
     },
   );
 });

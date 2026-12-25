@@ -1,6 +1,6 @@
 // Settings → Branches (P1.6 design §8, Module 00 #54–#60).
 import type { SettingsView } from '@business-software/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { changeLanguage } from '../i18n';
@@ -184,19 +184,27 @@ test("archiving asks for the owner's password, then moves the branch behind Show
   expect(await screen.findByRole('button', { name: `Archive ${STALL.name}` })).toBeInTheDocument();
 });
 
-test('a branch that staff still call home says so, in the dialog, and stays', async () => {
-  const withStaff = [HEAD_OFFICE, { ...SECOND_BRANCH, staff: 2 }];
-  openBranches(withStaff);
-  const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: `Archive ${STALL.name}` }));
-  await screen.findByRole('dialog', { name: `Archive ${STALL.name}?` });
-  await user.type(ownerBox(), `${OWNER_PASSWORD}{Enter}`);
-  const dialog = within(screen.getByRole('dialog'));
-  expect(await dialog.findByRole('alert')).toHaveTextContent(
-    '2 staff logins have this as their home branch. Move them to another branch first.',
-  );
-  expect(screen.getByRole('dialog', { name: `Archive ${STALL.name}?` })).toBeInTheDocument();
-});
+// The count is people, with or without a login (`05` #33), so the words must not say "logins".
+test.each([
+  ['en', 2, '2 staff members have this as their home branch. Move them to another branch first.'],
+  ['en', 1, '1 staff member has this as their home branch. Move them to another branch first.'],
+  ['hi', 2, '2 स्टाफ़ सदस्यों की यह होम ब्रांच है। पहले उन्हें दूसरी ब्रांच में भेजें।'],
+  ['hi', 1, '1 स्टाफ़ सदस्य की यह होम ब्रांच है। पहले उसे दूसरी ब्रांच में भेजें।'],
+] as const)(
+  'a branch that staff still call home says so, in the dialog, and stays (%s, %i)',
+  async (language, staff, message) => {
+    openBranches([HEAD_OFFICE, { ...SECOND_BRANCH, staff }]);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: `Archive ${STALL.name}` }));
+    await screen.findByRole('dialog', { name: `Archive ${STALL.name}?` });
+    await user.type(ownerBox(), OWNER_PASSWORD);
+    await act(() => changeLanguage(language));
+    await user.keyboard('{Enter}');
+    const dialog = within(screen.getByRole('dialog'));
+    expect(await dialog.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  },
+);
 
 test('a wrong owner password in the archive dialog archives nothing', async () => {
   openBranches();

@@ -815,6 +815,103 @@ describe('saving the bill at the counter', () => {
     await screen.findByText('Paid. Ready to save.');
   });
 
+  describe('when the owner lowered the discount limit while the counter was open', () => {
+    const REFUSED = {
+      status: 403,
+      body: { code: 'approval_required', lineBasisPoints: 400, billBasisPoints: 400 },
+    };
+    const cashier = (limit: number): ActiveSession => ({
+      ...STAFF_SESSION,
+      discountLimitBasisPoints: limit,
+    });
+
+    /** A salt at 4% off, within the 5% this screen knows, paid in cash up to "ready to save". */
+    async function paidWithDiscount(
+      user: ReturnType<typeof userEvent.setup>,
+      routes: Parameters<typeof fakeApi>[1],
+    ) {
+      const api = counter(cashier(500), routes);
+      await user.type(await search(), '8901234567890{Enter}');
+      await user.keyboard('{F6}');
+      await user.type(await screen.findByRole('textbox', { name: 'Percent off' }), '4{Enter}');
+      expect(screen.queryByText("Needs the owner's OK")).not.toBeInTheDocument();
+      await user.keyboard('{F10}');
+      await screen.findByRole('textbox', { name: 'Cash received' });
+      await user.keyboard('{Enter}');
+      await screen.findByText('Paid. Ready to save.');
+      return api;
+    }
+
+    test('the refused save asks the owner, and the same paid bill then saves once', async () => {
+      const user = userEvent.setup();
+      const approvalId = '00000000-0000-4000-8000-0000000000c1';
+      let limit = 500;
+      let tries = 0;
+      const api = await paidWithDiscount(user, {
+        'GET /api/session': () => ({ body: cashier(limit) }),
+        'POST /api/bills': (body) => {
+          limit = 200;
+          return (body as { approvalId?: string }).approvalId === approvalId
+            ? { status: 201, body: SAVED }
+            : REFUSED;
+        },
+        'POST /api/billing/approvals': () => {
+          tries += 1;
+          return tries === 1
+            ? { status: 401, body: { code: 'wrong_password' } }
+            : {
+                status: 201,
+                body: { approvalId, expiresAt: new Date(Date.now() + 30 * 60_000).toISOString() },
+              };
+        },
+      });
+      await user.keyboard('{Enter}');
+
+      const password = await screen.findByLabelText("Owner's password");
+      expect(screen.getByText(/up to 4% off a line and 4% off the whole bill/)).toBeInTheDocument();
+      // The session was read again, so the counter knows the new limit.
+      expect(await screen.findByText("Needs the owner's OK")).toBeInTheDocument();
+      expect(screen.getByText('Paid. Ready to save.')).toBeInTheDocument();
+      expect(rows()).toHaveLength(1);
+
+      await user.type(password, 'not it{Enter}');
+      expect(await screen.findByText("That isn't the owner's password")).toBeInTheDocument();
+      await user.type(screen.getByLabelText("Owner's password"), 'correct horse battery{Enter}');
+      await waitFor(() => {
+        expect(screen.queryByText("Needs the owner's OK")).not.toBeInTheDocument();
+      });
+      expect(screen.queryByText(/above what this login may give/)).not.toBeInTheDocument();
+      // The OK alone saves nothing: the cashier presses Enter on the bill, as before.
+      expect(api.sent('POST', '/api/bills')).toHaveLength(1);
+
+      await user.keyboard('{Enter}');
+      await screen.findByText('Bill saved, ABC/26-27/42');
+      const sent = api.sent('POST', '/api/bills').map((request) => request.body);
+      expect(sent).toHaveLength(2);
+      expect(sent[1]).toEqual({ ...(sent[0] as object), approvalId });
+    });
+
+    test('the box opens even if the session can’t be read again; Cancel keeps the paid bill', async () => {
+      const user = userEvent.setup();
+      let refused = false;
+      const api = await paidWithDiscount(user, {
+        'GET /api/session': () => (refused ? { fail: true } : { body: cashier(500) }),
+        'POST /api/bills': () => {
+          refused = true;
+          return REFUSED;
+        },
+      });
+      await user.keyboard('{Enter}');
+      await screen.findByLabelText("Owner's password");
+      expect(screen.getByText(/up to 4% off a line and 4% off the whole bill/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByLabelText("Owner's password")).not.toBeInTheDocument();
+      expect(screen.getByText('Paid. Ready to save.')).toBeInTheDocument();
+      expect(rows()[0]).toHaveTextContent('−₹1.12');
+      expect(api.sent('POST', '/api/bills')).toHaveLength(1);
+    });
+  });
+
   test.each([
     ['approval_required', 403, {}, /above what this login may give/],
     ['approval_invalid', 409, {}, /The owner's OK has run out or was already used/],
@@ -1002,6 +1099,50 @@ describe('udhaar at the counter (P1.18 design §5)', () => {
     expect(api.sent('POST', '/api/bills')[0]?.body).toMatchObject({
       billKey: approval.billKey,
       creditApprovalId: '00000000-0000-4000-8000-0000000000d7',
+    });
+  });
+
+  test('a discount limit lowered meanwhile keeps the udhaar and the OK already given for it', async () => {
+    const user = userEvent.setup();
+    const expiresAt = new Date(Date.now() + 30 * 60_000).toISOString();
+    const api = await atPayment(
+      user,
+      { ...CASHIER_WITH_UDHAAR, discountLimitBasisPoints: 500 },
+      {
+        ...standing(0, 1_000),
+        'POST /api/billing/approvals': (body) => ({
+          status: 201,
+          body: { approvalId: `${(body as { kind: string }).kind}-ok`, expiresAt },
+        }),
+        'POST /api/bills': (body) =>
+          'approvalId' in (body as object)
+            ? { status: 201, body: SAVED }
+            : {
+                status: 403,
+                body: { code: 'approval_required', lineBasisPoints: 400, billBasisPoints: 400 },
+              },
+      },
+    );
+    await user.keyboard('{Escape}{F6}');
+    await user.type(await screen.findByRole('textbox', { name: 'Percent off' }), '4{Enter}');
+    await user.keyboard('{F10}');
+    await screen.findByRole('textbox', { name: 'Cash received' });
+    await user.keyboard('{Alt>}5{/Alt}{Enter}');
+    await user.type(await screen.findByLabelText("Owner's password"), 'made-up-password{Enter}');
+    await screen.findByText('Paid. Ready to save.');
+    await user.keyboard('{Enter}');
+    await screen.findByText(/up to 4% off a line and 4% off the whole bill/);
+    await user.type(screen.getByLabelText("Owner's password"), 'made-up-password{Enter}');
+    await waitFor(() => {
+      expect(screen.queryByLabelText("Owner's password")).not.toBeInTheDocument();
+    });
+    await user.keyboard('{Enter}');
+    await screen.findByText('Bill saved, ABC/26-27/42');
+    expect(api.sent('POST', '/api/bills')).toHaveLength(2);
+    expect(api.sent('POST', '/api/bills')[1]?.body).toMatchObject({
+      payments: [{ mode: 'udhaar' }],
+      approvalId: 'discount-ok',
+      creditApprovalId: 'credit_limit-ok',
     });
   });
 

@@ -31,7 +31,8 @@ export function setCsrfToken(token: string | null): void {
 }
 
 // Told when an answer says the session is locked or gone (#21, #29), or that this login no
-// longer holds a permission (P1.5: the owner took it away), so the screen can follow.
+// longer holds a permission or its old discount limit (P1.5: the owner changed it), so the
+// screen can follow.
 const authListeners = new Set<(code: string) => void>();
 
 export function onAuthError(listener: (code: string) => void): () => void {
@@ -76,9 +77,11 @@ export async function apiRequest<T>(method: string, path: string, body?: unknown
   if (!response.ok) {
     const code = typeof answer?.code === 'string' ? answer.code : 'server';
     const lostAuth = response.status === 401 && AUTH_CODES.has(code);
-    // A 403 `forbidden` means what this login may do changed since the screen was drawn.
-    const lostPermission = response.status === 403 && code === 'forbidden';
-    if (lostAuth || lostPermission) {
+    // A 403 `forbidden` means what this login may do changed since the screen was drawn; so does
+    // `approval_required` when the screen saw no need to ask: its discount limit was lowered.
+    const accessChanged =
+      response.status === 403 && (code === 'forbidden' || code === 'approval_required');
+    if (lostAuth || accessChanged) {
       for (const listener of authListeners) listener(code);
     }
     if (response.status === 403 && code === 'demo_refused') {

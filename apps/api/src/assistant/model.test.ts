@@ -77,9 +77,13 @@ describe('ClaudeModel', () => {
         });
       });
     });
+    return listening();
+  }
+
+  async function listening(timeoutMs?: number): Promise<ClaudeModel> {
     await new Promise<void>((resolve) => server?.listen(0, '127.0.0.1', resolve));
-    const { port } = server.address() as AddressInfo;
-    return new ClaudeModel(KEY, `http://127.0.0.1:${String(port)}`);
+    const { port } = server?.address() as AddressInfo;
+    return new ClaudeModel(KEY, `http://127.0.0.1:${String(port)}`, timeoutMs);
   }
 
   afterEach(() => {
@@ -113,6 +117,44 @@ describe('ClaudeModel', () => {
     expect(broken).toMatchObject({ mayBeBilled: true });
     // Neither says the key.
     for (const error of [refused, broken]) expect(describeError(error)).not.toContain(KEY);
+  });
+
+  it('asks once: a second try after a timeout could be billed without being counted', async () => {
+    seen = [];
+    server = createServer((request, response) => {
+      seen.push({ url: request.url, headers: request.headers, body: null });
+      response.writeHead(529, { 'retry-after': '0' }).end();
+    });
+    const failed = await listening().then((model) =>
+      model.respond(REQUEST, () => undefined).catch((error: unknown) => error),
+    );
+    expect(failed).toMatchObject({ mayBeBilled: false });
+    expect(seen).toHaveLength(1);
+  });
+
+  it('gives up on an answer that stops coming, which may be billed', async () => {
+    server = createServer((_request, response) => {
+      response.writeHead(200, { 'content-type': 'text/event-stream' });
+      response.write(START);
+      // Still talking, never finishing: only a limit on the whole answer ends this.
+      const ping = setInterval(() => response.write(event('ping', {})), 20);
+      response.on('close', () => {
+        clearInterval(ping);
+      });
+    });
+    const failed = await listening(200).then((model) =>
+      model.respond(REQUEST, () => undefined).catch((error: unknown) => error),
+    );
+    expect(failed).toBeInstanceOf(ModelError);
+    expect(failed).toMatchObject({ mayBeBilled: true });
+  });
+
+  it('knows a request that never left this server, which costs nothing', async () => {
+    server = createServer();
+    const model = await listening();
+    await new Promise((resolve) => server?.close(resolve));
+    const failed = await model.respond(REQUEST, () => undefined).catch((error: unknown) => error);
+    expect(failed).toMatchObject({ mayBeBilled: false });
   });
 
   it('needs a key', () => {

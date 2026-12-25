@@ -343,6 +343,21 @@ describe('the assistant', () => {
     expect((await answered(owner)).uncheckedNumbers).toEqual(['99,999']);
   });
 
+  it('goes on doubting a number it made up, when a later answer repeats it', async () => {
+    const owner = await shop();
+    script = [looks({ name: 'sales' }), says('₹12,345 now, ₹99,999 next month.')];
+    const first = await answered(owner);
+    script = [says('As I said: ₹12,345 and ₹99,999.')];
+    const second = await answered(owner, { question: 'Say it again', chatId: first.chatId });
+    expect(second.uncheckedNumbers).toEqual(['99,999']);
+  });
+
+  it('does not take a number from a lookup that was asked for wrongly', async () => {
+    const owner = await shop();
+    script = [looks({ name: 'no_such_lookup', input: { amount: 77_777 } }), says('₹77,777.')];
+    expect((await answered(owner)).uncheckedNumbers).toEqual(['77,777']);
+  });
+
   it('says a refusal without a reason, and writes it in the entry log without the question', async () => {
     const owner = await shop();
     script = [looks({ name: 'profit' }), says("That isn't available to you.")];

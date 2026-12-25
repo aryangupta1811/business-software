@@ -214,6 +214,12 @@ export function uncheckedNumbers(answer: string, sources: readonly string[]): st
     .map(([, written]) => written);
 }
 
+/** An earlier answer's numbers as a source for the next one, without those that were doubted. */
+export function checkedNumbers(turn: Pick<AssistantTurn, 'answer' | 'uncheckedNumbers'>): string {
+  const doubted = numbersIn(turn.uncheckedNumbers.join(' '));
+  return [...numbersIn(turn.answer).keys()].filter((value) => !doubted.has(value)).join(' ');
+}
+
 /** "₹1,234" said for ₹1,234.50 is fine: the known number it rounds to or cuts off, if any. */
 function rounded(value: string, known: ReadonlySet<string>): string {
   if (value.includes('.')) return value;

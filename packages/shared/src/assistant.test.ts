@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assistantQuestionSchema, uncheckedNumbers } from './assistant.js';
+import { assistantQuestionSchema, checkedNumbers, uncheckedNumbers } from './assistant.js';
 
 const KEY = '0190f0f0-0000-7000-8000-000000000001';
 
@@ -36,6 +36,12 @@ describe('uncheckedNumbers', () => {
       '1,24,000',
       '15.5',
     ]);
+  });
+
+  it('takes an earlier answer as a source, but not its doubted numbers', () => {
+    const turn = { answer: '₹१,२३४.५० from 340 bills, ₹99,999 soon', uncheckedNumbers: ['99,999'] };
+    const answer = '₹1,234.50, 340 bills, ₹99,999';
+    expect(uncheckedNumbers(answer, [checkedNumbers(turn)])).toEqual(['99,999']);
   });
 
   it('leaves small counts alone', () => {

@@ -23,6 +23,13 @@ describe('renderSalarySlip', () => {
     expect(words).toContain('Raju Singh');
   });
 
+  it('names the branch only where it differs from the shop', () => {
+    const doc = sampleSalarySlip();
+    const at = (branchName: string) => printed({ ...doc, seller: { ...doc.seller, branchName } });
+    expect(at('Station Road')).toContain('Raju Singh Station Road Details');
+    expect(at(doc.seller.businessName)).toContain('Raju Singh Details');
+  });
+
   it('adds up line by line to what there is to pay', () => {
     const words = printed(sampleSalarySlip());
     expect(words).toContain('Basic 30 of 30 days 12,000.00');

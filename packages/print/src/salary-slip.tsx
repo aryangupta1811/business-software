@@ -145,7 +145,7 @@ export function renderSalarySlip(doc: SalarySlipPaper): string {
       <section className="buyer">
         <h3>{words.employee}</h3>
         <p className="buyer-name">{doc.personName}</p>
-        <p>{seller.branchName}</p>
+        {seller.branchName !== seller.businessName && <p>{seller.branchName}</p>}
       </section>
       <Pay lines={linesOf(doc, labels)} labels={labels} />
       <div className="bottom">

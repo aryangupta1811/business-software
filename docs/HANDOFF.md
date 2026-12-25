@@ -18,14 +18,16 @@ Overwritten at the end of every session. Older handoffs are in git history: `git
 
 **Done: P1.15 PR 2 PDFs** (ADR 0055, migration `0028`; the PR this file came with). Bills, credit notes and udhaar statements download as A4 PDFs in the bill language. The API stores the request, the worker draws it with headless Chromium in its own image, and the same paper is made once.
 
-**Next step:** P2.5 salary slips, which use the same PDF maker: a name in `DOCUMENT_KINDS`, a drawing function in `packages/print/src/document.ts`, a route, and a migration for the `kind` check. Then the rest of the roadmap.
+**Done: P2.5 Salary slips** (migration `0029`). A finalized month downloads as an A4 slip in the bill language, for the owner, a manager with "See salaries" at that branch, and the person themselves. Drawn and checked in English and Hindi.
+
+**Next step:** demo data (purchases, returns, salary months), then journals and README. DevOps stages 9–10 and the AI assistant wait for the owner.
 
 **Watch out for:**
 - **`pnpm` doesn't work in the main checkout.** OneDrive blocks the links in `node_modules` ("Access is denied"). Work in a git worktree outside OneDrive and install there. The lasting fix is moving the repo out of OneDrive (owner's OK first).
 - **After a squash merge**, a branch built on the merged one shows many false conflicts. If `git rev-parse <old tip>^{tree}` equals `origin/main^{tree}`, use `git merge -s ours origin/main`.
 - Build `packages/shared` before `pnpm db:generate`: drizzle-kit reads its `dist`. Then read the SQL.
 - Run the db and api test suites one after the other; both start PostgreSQL containers.
-- **AWS is on hold** (owner). Deploys waiting for approval are out of date. When it resumes: sign in, cancel the superseded runs, state the cost, start RDS then EC2, take a backup, then one deploy of the newest commit. Migrations `0023` (changes rows) to `0028` go with it.
+- **AWS is on hold** (owner). Deploys waiting for approval are out of date. When it resumes: sign in, cancel the superseded runs, state the cost, start RDS then EC2, take a backup, then one deploy of the newest commit. Migrations `0023` (changes rows) to `0029` go with it.
 - **First deploy with PDFs:** make the new package `business-software-worker` public by hand on GitHub, check that the server has about 770 MB more disk free, then measure the worker's memory there.
 - `pnpm dev` starts the worker too, so `.env` needs `QUEUE_DATABASE_URL`, or downloads never get ready.
 - The local practice database has several "BROWSER-CHECK" shops from testing. Harmless; nothing is hard-deleted.

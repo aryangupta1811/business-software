@@ -2904,3 +2904,11 @@ Entry format:
 - **What happened:** a piece of SQL worked on the Purchases page and gave a wrong unpaid amount in a lookup. In the selected columns of a query without a join, Drizzle writes `"id"` instead of `"purchases"."id"`. Inside a subquery, `"id"` then means the inner table's id.
 - **Fix:** the shared piece now writes the table's name itself, so it means the same in every query.
 - **Found by:** a test with hand-worked numbers. The query ran without any error.
+
+### 2026-12-25 — The first scan found 22 holes in a tool we never use `#devops` `#security` `#docker` → `docs/devops/security-scans.md`
+
+- **What it is:** a weekly GitHub Actions run that compares every package in our images with the public list of known holes (CVEs), plus `pnpm audit` and a check of the Terraform files.
+- **What it found:** our own packages were clean. The app image had 22 HIGH findings, all inside npm, which comes with the Node image. We start the app with `node`, so npm had no job there. I deleted it from the image instead of updating it.
+- **Gotcha:** Docker reuses a built layer until its text changes. `apk upgrade` would have run once and never again. A date in the Dockerfile (`PACKAGES_AS_OF`) is the switch: a new date runs it again.
+- **Not everything gets fixed:** Caddy's newest release still carries 8 old libraries, and three Terraform findings are choices for the ₹0 budget. Each has a written reason, and Caddy's have an expiry date, so they come back by themselves.
+- **Say it like this:** "A clean image is mostly a small image. The hole you can't have is in the package you didn't ship."

@@ -85,10 +85,10 @@ export function fixedPackSize(unit: string, stockUnit: string): string | null {
   return typeof size === 'number' ? formatQuantity(size) : null;
 }
 
-export function emptyItemForm(context: ItemsContext, barcode?: string): ItemForm {
+export function emptyItemForm(context: ItemsContext, barcode?: string, name = ''): ItemForm {
   return {
     kind: 'goods',
-    name: '',
+    name,
     hindiName: '',
     code: '',
     categoryId: '',

@@ -40,6 +40,10 @@ const APPEND_ONLY = [
   'credit_notes',
   'credit_note_lines',
   'credit_note_refunds',
+  'purchases',
+  'purchase_lines',
+  'purchase_payments',
+  'purchase_cancellations',
   'salary_rates',
   'udhaar_entries',
 ];

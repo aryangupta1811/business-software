@@ -189,7 +189,7 @@ function yesOrNo(value: unknown, what: string): boolean {
  * How much a discount takes off `amount`; an amount discount can't be more than `amount`.
  * `line` (from 1) for an item discount, null for the bill discount.
  */
-function discountOff(
+export function discountOff(
   discount: Discount | undefined,
   amount: bigint,
   what: string,
@@ -229,7 +229,7 @@ interface LineTax {
  * With a tax-inclusive price the customer pays exactly `net`: the taxes are taken out of it
  * (net × rate ÷ (100% + rate)) and any odd paisa stays in the taxable value.
  */
-function taxOn(net: bigint, rate: bigint, includesTax: boolean, tax: Bill['tax']): LineTax {
+export function taxOn(net: bigint, rate: bigint, includesTax: boolean, tax: Bill['tax']): LineTax {
   if (tax === 'none') return { taxable: net, cgst: 0n, sgst: 0n, igst: 0n };
   const base = includesTax ? BASIS_POINTS + rate : BASIS_POINTS;
   if (tax === 'igst') {

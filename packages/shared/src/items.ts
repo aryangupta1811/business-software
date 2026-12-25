@@ -390,8 +390,10 @@ export interface ItemsContext {
   canViewStock: boolean;
   /** `stock.adjust`: opening stock and adjustments can be made (Module 01 #11). */
   canAdjustStock: boolean;
-  /** The caller's branch: where opening stock and adjustments land. */
+  /** The caller's branch: where opening stock, adjustments and purchases land. */
   branchId: string;
+  /** Its state: a purchase from another state carries IGST (`04` #12). */
+  branchStateCode: string;
   /** A regular GST business: every item needs a GST rate and an HSN code (G5). */
   needsGst: boolean;
   /** Switched-on features: `multiple_units` shows packs, `wholesale_price` the wholesale price. */

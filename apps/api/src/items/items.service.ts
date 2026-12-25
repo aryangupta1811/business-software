@@ -140,12 +140,18 @@ export class ItemsService {
         .from(branches)
         .where(isNull(branches.archivedAt))
         .orderBy(sql`${branches.name} collate item_name`, asc(branches.id));
+      const [branch] = await tx
+        .select({ stateCode: branches.stateCode })
+        .from(branches)
+        .where(eq(branches.id, caller.branchId));
+      if (branch === undefined) throw new Error("The caller's branch is missing");
       return {
         canViewCost: seesCost(caller),
         canManage: caller.permissions.includes('items.manage'),
         canViewStock: seesStock(caller),
         canAdjustStock: caller.permissions.includes('stock.adjust'),
         branchId: caller.branchId,
+        branchStateCode: branch.stateCode,
         needsGst: business?.gstStatus === 'regular',
         features: (business?.features ?? []) as Feature[],
         branches: branchRows,
@@ -552,10 +558,12 @@ export class ItemsService {
   /**
    * The next in-store code: one more than the highest ever made, removed ones included, so a
    * label printed long ago never scans as a different item. The lock on the business row
-   * makes two counters asking at once take turns (two different codes).
+   * makes two counters asking at once take turns (two different codes). It is the weaker lock
+   * an UPDATE takes: every insert holds a key share on this row, and a full FOR UPDATE would
+   * wait for those while they wait for this item.
    */
   private async nextInStoreCode(tx: Transaction): Promise<string> {
-    await tx.select({ id: businesses.id }).from(businesses).for('update');
+    await tx.select({ id: businesses.id }).from(businesses).for('no key update');
     const [highest] = await tx
       .select({ code: sql<string | null>`max(${itemBarcodes.code})` })
       .from(itemBarcodes)

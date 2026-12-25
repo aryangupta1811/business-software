@@ -10,6 +10,7 @@ import {
   Package,
   Receipt,
   Settings,
+  Truck,
   Users,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -33,6 +34,7 @@ const HOME_KEYS = 'Alt+H';
 const BILLING_KEYS = 'Alt+B';
 const BILLS_KEYS = 'Alt+V';
 const ITEMS_KEYS = 'Alt+I';
+const PURCHASES_KEYS = 'Alt+S';
 const ATTENDANCE_KEYS = 'Alt+T';
 const CUSTOMERS_KEYS = 'Alt+C';
 const NAV_LINK =
@@ -94,6 +96,16 @@ export function AppShell({
     group: 'navigation',
     action: () => {
       if (may('items.view')) void navigate({ to: '/items' });
+    },
+  });
+
+  // Alt+P prints, so purchases are Alt+S (supplier bills).
+  useShortcut({
+    keys: PURCHASES_KEYS,
+    description: 'purchases.shortcuts.go',
+    group: 'navigation',
+    action: () => {
+      if (may('purchases.enter')) void navigate({ to: '/purchases' });
     },
   });
 
@@ -175,6 +187,17 @@ export function AppShell({
                 <span className="flex-1">{t('nav.items')}</span>
                 <KbdGroup aria-hidden="true">
                   {keyLabels(ITEMS_KEYS).map((label) => (
+                    <Kbd key={label}>{label}</Kbd>
+                  ))}
+                </KbdGroup>
+              </Link>
+            )}
+            {may('purchases.enter') && (
+              <Link to="/purchases" aria-keyshortcuts={PURCHASES_KEYS} className={NAV_LINK}>
+                <Truck aria-hidden="true" className="size-4" />
+                <span className="flex-1">{t('purchases.title')}</span>
+                <KbdGroup aria-hidden="true">
+                  {keyLabels(PURCHASES_KEYS).map((label) => (
                     <Kbd key={label}>{label}</Kbd>
                   ))}
                 </KbdGroup>

@@ -342,7 +342,7 @@ export function discountShares(input: BillInput): DiscountLimits {
 export const MAX_BILL_PAISE = 10_000_000_000_000;
 const MAX_LINES = 500;
 
-const discountSchema = z.discriminatedUnion(
+export const discountSchema = z.discriminatedUnion(
   'kind',
   [
     z.strictObject({

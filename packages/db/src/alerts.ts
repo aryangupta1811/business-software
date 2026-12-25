@@ -106,9 +106,10 @@ export async function syncStockAlerts(tx: Transaction, scope: SyncScope): Promis
           .where(eq(alerts.id, requireOpen(current).id));
         break;
       case 'clear':
+        // Not now(), the transaction's start: a sale may have raised this alert after that.
         await tx
           .update(alerts)
-          .set({ clearedAt: sql`now()`, updatedAt: sql`now()` })
+          .set({ clearedAt: sql`clock_timestamp()`, updatedAt: sql`clock_timestamp()` })
           .where(eq(alerts.id, requireOpen(current).id));
         break;
     }

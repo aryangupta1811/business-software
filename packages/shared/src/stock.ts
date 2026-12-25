@@ -6,13 +6,15 @@ import { branchScope, optionalText, uuid } from './fields.js';
 import type { Paise } from './money.js';
 import type { BuiltInUnit } from './units.js';
 
-/** What a stock movement can be. Purchases, transfers and counts add theirs later. */
+/** What a stock movement can be. Transfers and counts add theirs later. */
 export const STOCK_MOVEMENT_KINDS = [
   'opening',
   'adjustment',
   'sale',
   'sale_cancelled',
   'sale_return',
+  'purchase',
+  'purchase_cancelled',
 ] as const;
 export type StockMovementKind = (typeof STOCK_MOVEMENT_KINDS)[number];
 
@@ -87,6 +89,55 @@ export function averageAfter(
   if (oldQuantity <= 0 || oldAverage === null) return unitCost;
   const total = BigInt(oldQuantity) * BigInt(oldAverage) + BigInt(quantity) * BigInt(unitCost);
   return Number(divideHalfUp(total, BigInt(oldQuantity + quantity)));
+}
+
+/** One row of an item's stock history at a branch, as `averageWithout` reads it. */
+export interface CostMovement {
+  kind: StockMovementKind;
+  quantity: number;
+  unitCost: Paise | null;
+  /** The bill a sale, its cancellation or its return belongs to. */
+  billId: string | null;
+  purchaseId: string | null;
+}
+
+/**
+ * The average cost an item would have if some purchases had never been entered: its movements at
+ * one branch, oldest first, played again without them. Cancelling a purchase uses it, because a
+ * rounded average can't be un-mixed, and so do goods that come back to an item with a cancelled
+ * purchase, because their bill may carry the mistaken cost.
+ *
+ * Opening stock and other purchases keep the cost they came in at. Stock found in a count, and
+ * goods a bill gave back, were written down at the average of that day, which the purchase left
+ * out may have spoiled; so theirs is worked out again: the average now, or at the bill's sale.
+ */
+export function averageWithout(
+  movements: readonly CostMovement[],
+  leftOut: ReadonlySet<string>,
+): Paise | null {
+  let quantity = 0;
+  let average: Paise | null = null;
+  /** Left-out purchases not cancelled yet at this point: a cost guessed meanwhile isn't trusted. */
+  const standing = new Set<string>();
+  const soldAt = new Map<string, Paise | null>();
+  for (const movement of movements) {
+    const { kind, billId, purchaseId } = movement;
+    if (purchaseId !== null && leftOut.has(purchaseId)) {
+      if (kind === 'purchase_cancelled') standing.delete(purchaseId);
+      else standing.add(purchaseId);
+      continue;
+    }
+    let unitCost = movement.unitCost;
+    if (kind === 'adjustment' || kind === 'sale') {
+      unitCost = average ?? (standing.size > 0 ? null : unitCost);
+      if (billId !== null) soldAt.set(billId, unitCost);
+    } else if (billId !== null) {
+      unitCost = soldAt.get(billId) ?? null;
+    }
+    average = averageAfter(quantity, average, movement.quantity, unitCost);
+    quantity += movement.quantity;
+  }
+  return average;
 }
 
 /**

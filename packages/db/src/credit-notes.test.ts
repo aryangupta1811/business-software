@@ -770,7 +770,13 @@ describe('migration 0025 on a database that already has bills', () => {
           const { rows } = await admin.query<Record<string, unknown>>(
             `select * from ${table} order by id`,
           );
-          answers.push(rows.map(({ credit_note_id: added, ...row }) => [added ?? null, row]));
+          answers.push(
+            rows.map(({ credit_note_id: note, purchase_id: purchase, ...row }) => [
+              note ?? null,
+              purchase ?? null,
+              row,
+            ]),
+          );
         }
         return answers;
       };

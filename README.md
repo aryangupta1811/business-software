@@ -21,7 +21,7 @@ The feature list is ordinary. Getting it **exactly right** is the hard part, so 
 - **Tenant isolation in the database, not just the code.** Forced PostgreSQL Row-Level Security on every table. A guard test reads the catalogue and fails CI if any table misses its policy, grants too much or has a foreign key that could cross businesses.
 - **Zero data loss.** The app's database user has no `DELETE` permission; bills and the audit log are append-only; RDS point-in-time restore, plus nightly dumps to an S3 bucket that refuses overwrites, with a restore drill.
 
-## What's built (v1)
+## What's built
 
 | Area | What a shop can do |
 | --- | --- |
@@ -29,6 +29,8 @@ The feature list is ordinary. Getting it **exactly right** is the hard part, so 
 | Logins & staff | Owner by email, staff by username on a remembered counter computer; per-person permission switches; auto-lock |
 | Items & stock | Items with packs, barcodes and in-store EAN-13 codes; opening stock, adjustments with a reason, low-stock levels per branch |
 | Billing | Scan-first counter screen with keyboard shortcuts; held bills; discounts with the owner's OK; cash / UPI / card / split / udhaar; printed receipts and A4 tax invoices |
+| Returns | A bill cancelled on its own day; goods taken back in part or whole on a GST credit note, with the refund going to udhaar first |
+| Suppliers & purchases | A supplier's bill typed in from the keyboard: free goods, discounts, GST, part payment; stock and average cost follow, also when it is cancelled |
 | Udhaar | Customer ledgers, credit limits, ageing buckets, who is late, WhatsApp click-to-chat reminders |
 | Branches | Several branches, each with its own stock and invoice series |
 | Staff attendance | Daily register, month view, shop holidays, salary rates |
@@ -36,7 +38,7 @@ The feature list is ordinary. Getting it **exactly right** is the hard part, so 
 | Owner dashboard | Today's sales, collections, udhaar, stock alerts and trends |
 | Audit log | Every change, with who, why and before → after, written in the action's own transaction |
 
-Planned and already specified: salary payouts, returns, purchases and supplier ledgers, Excel import, batches and expiry, and an AI assistant that answers questions about the shop's own data. See [`docs/requirements/ideas-backlog.md`](docs/requirements/ideas-backlog.md).
+Planned and already specified: salary payouts, supplier ledgers, Excel import, batches and expiry, and an AI assistant that answers questions about the shop's own data. See [`docs/requirements/ideas-backlog.md`](docs/requirements/ideas-backlog.md).
 
 ## Architecture
 
@@ -74,7 +76,7 @@ flowchart LR
 
 - **Modular monolith, not microservices:** a bill touches five tables and must be one transaction, not a saga.
 - **One image, three commands:** `migrate` (the only role allowed to change the schema) runs first, then `api` and `worker`; if migrations fail, nothing new starts.
-- **Shipping:** every PR runs lint, types and about 3,000 tests against a real PostgreSQL, a secret scan of the whole history, a migration-order check and a smoke test of the real images. A merge to `main` builds ARM64 images, then a deploy waits for approval, signs in to AWS through OIDC with no stored key, backs up the database, deploys one commit and rolls back on a failed health check.
+- **Shipping:** every PR runs lint, types and about 3,600 tests against a real PostgreSQL, a secret scan of the whole history, a migration-order check and a smoke test of the real images. A merge to `main` builds ARM64 images, then a deploy waits for approval, signs in to AWS through OIDC with no stored key, backs up the database, deploys one commit and rolls back on a failed health check.
 
 More diagrams (startup order, the save-a-bill sequence, the four layers of access): [`docs/architecture.md`](docs/architecture.md).
 
@@ -97,7 +99,7 @@ Every choice has a written decision record with the options rejected: [50 ADRs](
 
 | | |
 | --- | --- |
-| Automated tests | 3,007 (shared, print, web, db, api) |
+| Automated tests | 3,603 (shared, print, web, db, api) |
 | Architecture Decision Records | 50 |
 | Interface languages | 2 (English, Hindi) |
 | Bill save target | under 1 second |

@@ -150,6 +150,12 @@ function Title({ ctx }: { ctx: Context }): ReactNode {
         <p className="declaration">{COMPOSITION_DECLARATION}</p>
       )}
       <h2 className="title">{labels.documents[bill.document]}</h2>
+      {bill.cancellation !== null && (
+        <p className="cancelled">
+          <strong>{labels.cancelled}</strong>{' '}
+          <span>{formatDate(bill.cancellation.businessDate)}</span>
+        </p>
+      )}
       {ctx.reprintedAt !== null && (
         <p className="reprint">
           <strong>{labels.reprint}</strong> <span>{formatDateTime(ctx.reprintedAt).date}</span>

@@ -5,6 +5,8 @@ import type { BillDocument, BillLanguage } from '@business-software/shared';
 export interface Labels {
   documents: Record<BillDocument, string>;
   reprint: string;
+  /** On a cancelled bill, over the day it was cancelled (`02` #13). */
+  cancelled: string;
   billNo: string;
   date: string;
   time: string;
@@ -42,6 +44,7 @@ export interface Labels {
 const en: Labels = {
   documents: { tax_invoice: 'Tax Invoice', bill_of_supply: 'Bill of Supply', bill: 'Bill' },
   reprint: 'Reprint',
+  cancelled: 'CANCELLED',
   billNo: 'Bill no.',
   date: 'Date',
   time: 'Time',
@@ -99,6 +102,7 @@ const en: Labels = {
 const hi: Labels = {
   documents: { tax_invoice: 'टैक्स इनवॉइस', bill_of_supply: 'बिल ऑफ सप्लाई', bill: 'बिल' },
   reprint: 'दोबारा छपा',
+  cancelled: 'रद्द किया गया',
   billNo: 'बिल नं.',
   date: 'तारीख',
   time: 'समय',

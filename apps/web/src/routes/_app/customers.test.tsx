@@ -508,6 +508,31 @@ describe("a customer's page", () => {
     expect(screen.queryByRole('button', { name: 'Reverse' })).not.toBeInTheDocument();
   });
 
+  test('a cancelled bill is a line of its own that takes its udhaar off', async () => {
+    fakeApi(OWNER_SESSION, {
+      [route]: {
+        body: {
+          ...LEDGER,
+          entries: [
+            entry({
+              id: 'cancel',
+              kind: 'bill_cancelled',
+              amountPaise: -124_000,
+              billId: BILL.billId,
+              billNumber: BILL.billNumber,
+            }),
+            entry({ id: 'plain', kind: 'bill_cancelled', amountPaise: -5_000 }),
+            BILL,
+          ],
+        },
+      },
+    });
+    renderAt(`/customers/${SUNITA}`);
+    const line = (await screen.findByText('Bill ABC/26-27/7 cancelled')).closest('tr');
+    expect(line).toHaveTextContent('₹1,240.00');
+    expect(screen.getByText('Bill cancelled')).toBeInTheDocument();
+  });
+
   test('the owner enters the old notebook once; the button goes once there is one', async () => {
     const user = userEvent.setup();
     const api = fakeApi(OWNER_SESSION, {

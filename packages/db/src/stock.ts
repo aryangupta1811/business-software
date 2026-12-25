@@ -3,6 +3,7 @@
 // caused them, its entry log row included.
 import {
   averageAfter,
+  averageWithout,
   belowZeroOutcome,
   movementValue,
   stockQuantityProblem,
@@ -14,7 +15,7 @@ import {
 } from '@business-software/shared';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { syncStockAlerts } from './alerts.js';
-import { items, itemStock, stockMovements } from './schema.js';
+import { creditNotes, items, itemStock, stockMovements } from './schema.js';
 import type { Transaction } from './tenancy.js';
 
 export interface StockLine {
@@ -23,10 +24,11 @@ export interface StockLine {
   /** Signed thousandths of the item's stock unit. */
   quantity: number;
   /**
-   * Paise per stock unit for stock coming in (opening stock, later purchases). Left out or
-   * null: the branch's average cost, else the item's purchase price; for a `sale_cancelled` and a
+   * Paise per stock unit for stock coming in (opening stock, purchases). Left out or null: the
+   * branch's average cost, else the item's purchase price; for a `sale_cancelled` and a
    * `sale_return` it is the cost the goods left at, and none means it was never known. Stock
-   * going out always leaves at the average (Module 01 #4).
+   * going out leaves at the average (Module 01 #4), except a `purchase_cancelled`, which takes
+   * out exactly what the purchase brought in.
    */
   unitCost?: Paise | null;
   /** Adjustments only (Module 01 #11). */
@@ -53,6 +55,8 @@ export interface MoveStockInput {
    * one writes off what came back damaged.
    */
   creditNoteId?: string;
+  /** The supplier's bill of a `purchase` or `purchase_cancelled`: every line of the call is its. */
+  purchaseId?: string;
   lines: readonly StockLine[];
 }
 
@@ -110,6 +114,42 @@ function isSoldGoodsBack(line: StockLine): boolean {
   return line.kind === 'sale_cancelled' || line.kind === 'sale_return';
 }
 
+/**
+ * The average cost of `itemId` at the branch as if this purchase, and every one cancelled before
+ * it, had never been entered (`04` #11). Read under the item's stock row lock, one item at a
+ * time: a popular item has many movements.
+ */
+async function averageWithoutPurchase(
+  tx: Transaction,
+  { branchId, itemId, purchaseId }: { branchId: string; itemId: string; purchaseId: string },
+): Promise<Paise | null> {
+  const movements = await tx
+    .select({
+      kind: sql<StockMovementKind>`${stockMovements.kind}`,
+      quantity: stockMovements.quantity,
+      unitCost: stockMovements.unitCost,
+      billId: sql<string | null>`coalesce(${stockMovements.billId}, ${creditNotes.billId})`,
+      purchaseId: stockMovements.purchaseId,
+    })
+    .from(stockMovements)
+    .leftJoin(
+      creditNotes,
+      and(
+        eq(creditNotes.businessId, stockMovements.businessId),
+        eq(creditNotes.id, stockMovements.creditNoteId),
+      ),
+    )
+    .where(and(eq(stockMovements.branchId, branchId), eq(stockMovements.itemId, itemId)))
+    .orderBy(asc(stockMovements.id));
+  const leftOut = new Set([purchaseId]);
+  for (const movement of movements) {
+    if (movement.kind === 'purchase_cancelled' && movement.purchaseId !== null) {
+      leftOut.add(movement.purchaseId);
+    }
+  }
+  return averageWithout(movements, leftOut);
+}
+
 interface Balance {
   quantity: number;
   averageCost: Paise | null;
@@ -160,10 +200,10 @@ export async function moveStock(tx: Transaction, input: MoveStockInput): Promise
     const item = facts.get(line.itemId);
     if (item === undefined) throw new StockRuleError('not_found', line.itemId);
     const comesBack = isSoldGoodsBack(line);
-    if (comesBack || input.creditNoteId !== undefined) {
+    if (comesBack || line.kind === 'purchase_cancelled' || input.creditNoteId !== undefined) {
       // What a bill took goes back however the item has been edited since: archived, counted in
       // another unit, made a service. Refusing would leave a bill nobody can cancel or return. The
-      // same holds for writing off what came back damaged.
+      // same holds for writing off what came back damaged, and for cancelling a purchase.
       const rightWay = comesBack ? line.quantity > 0 : line.quantity < 0;
       if (!Number.isSafeInteger(line.quantity) || !rightWay) {
         throw new StockRuleError('invalid', line.itemId);
@@ -198,6 +238,15 @@ export async function moveStock(tx: Transaction, input: MoveStockInput): Promise
     .for('update');
   const balances = new Map<string, Balance>(stockRows.map((row) => [row.itemId, { ...row }]));
 
+  // Only a cancelled purchase changes the average while taking stock out.
+  const undone = new Map<string, Paise | null>();
+  for (const { itemId, kind } of input.lines) {
+    if (kind !== 'purchase_cancelled' || undone.has(itemId)) continue;
+    const { branchId, purchaseId } = input;
+    if (purchaseId === undefined) throw new Error('A cancelled purchase needs its purchase');
+    undone.set(itemId, await averageWithoutPurchase(tx, { branchId, itemId, purchaseId }));
+  }
+
   // Every line's rules are checked before any movement is written, so a refusal leaves no
   // movement behind even for a caller that catches it (only empty stock rows, which hold).
   const planned: (Omit<MovedLine, 'movementId'> & { line: StockLine })[] = [];
@@ -213,20 +262,19 @@ export async function moveStock(tx: Transaction, input: MoveStockInput): Promise
     if (outcome === 'refuse') throw new StockRuleError('below_zero', line.itemId);
 
     const known = balance.averageCost ?? item.purchasePrice;
-    const unitCost = isSoldGoodsBack(line)
-      ? (line.unitCost ?? null)
-      : line.quantity > 0
-        ? (line.unitCost ?? known)
-        : known;
+    const unitCost =
+      isSoldGoodsBack(line) || line.kind === 'purchase_cancelled'
+        ? (line.unitCost ?? null)
+        : line.quantity > 0
+          ? (line.unitCost ?? known)
+          : known;
     if (line.kind === 'opening' && unitCost === null) {
       throw new StockRuleError('cost_required', line.itemId);
     }
-    const averageCost = averageAfter(
-      balance.quantity,
-      balance.averageCost,
-      line.quantity,
-      unitCost,
-    );
+    const averageCost =
+      line.kind === 'purchase_cancelled'
+        ? entry(undone, line.itemId)
+        : averageAfter(balance.quantity, balance.averageCost, line.quantity, unitCost);
     planned.push({
       line,
       itemId: line.itemId,
@@ -261,6 +309,7 @@ export async function moveStock(tx: Transaction, input: MoveStockInput): Promise
         requestKey: input.requestKey ?? null,
         billId: input.billId ?? null,
         creditNoteId: line.kind === 'sale_return' ? (input.creditNoteId ?? null) : null,
+        purchaseId: input.purchaseId ?? null,
       })
       .returning({ id: stockMovements.id });
     if (row === undefined) throw new Error('No movement row returned');

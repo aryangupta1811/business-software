@@ -6,13 +6,15 @@ import { branchScope, optionalText, uuid } from './fields.js';
 import type { Paise } from './money.js';
 import type { BuiltInUnit } from './units.js';
 
-/** What a stock movement can be. Purchases, transfers and counts add theirs later. */
+/** What a stock movement can be. Transfers and counts add theirs later. */
 export const STOCK_MOVEMENT_KINDS = [
   'opening',
   'adjustment',
   'sale',
   'sale_cancelled',
   'sale_return',
+  'purchase',
+  'purchase_cancelled',
 ] as const;
 export type StockMovementKind = (typeof STOCK_MOVEMENT_KINDS)[number];
 
@@ -89,17 +91,47 @@ export function averageAfter(
   return Number(divideHalfUp(total, BigInt(oldQuantity + quantity)));
 }
 
+/** One row of an item's stock history at a branch, as `averageWithout` reads it. */
+export interface CostMovement {
+  kind: StockMovementKind;
+  quantity: number;
+  unitCost: Paise | null;
+  /** The bill a sale, its cancellation or its return belongs to. */
+  billId: string | null;
+  purchaseId: string | null;
+}
+
 /**
- * The average cost a list of movements leaves, oldest first, from nothing. Cancelling a purchase
- * uses it with that purchase left out, because a rounded average can't be un-mixed.
+ * The average cost an item would have if some purchases had never been entered: its movements at
+ * one branch, oldest first, played again without them. Cancelling a purchase uses it, because a
+ * rounded average can't be un-mixed.
+ *
+ * Opening stock and other purchases keep the cost they came in at. Stock found in a count, and
+ * goods a bill gave back, were written down at the average of that day, which the purchase left
+ * out may have spoiled; so theirs is worked out again: the average now, or at the bill's sale.
  */
-export function averageOf(
-  movements: readonly { quantity: number; unitCost: Paise | null }[],
+export function averageWithout(
+  movements: readonly CostMovement[],
+  leftOut: ReadonlySet<string>,
 ): Paise | null {
   let quantity = 0;
   let average: Paise | null = null;
+  let spoiled = false;
+  const soldAt = new Map<string, Paise | null>();
   for (const movement of movements) {
-    average = averageAfter(quantity, average, movement.quantity, movement.unitCost);
+    const { kind, billId, purchaseId } = movement;
+    if (purchaseId !== null && leftOut.has(purchaseId)) {
+      spoiled = true;
+      continue;
+    }
+    let unitCost = movement.unitCost;
+    if (kind === 'adjustment' || kind === 'sale') {
+      unitCost = average ?? (spoiled ? null : unitCost);
+      if (billId !== null) soldAt.set(billId, unitCost);
+    } else if (billId !== null) {
+      unitCost = soldAt.get(billId) ?? null;
+    }
+    average = averageAfter(quantity, average, movement.quantity, unitCost);
     quantity += movement.quantity;
   }
   return average;

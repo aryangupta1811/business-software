@@ -19,11 +19,13 @@ import {
   FOOTER_NOTE_MAX_LENGTH,
   ITEM_KINDS,
   MAX_DUE_DAYS,
+  MAX_PURCHASE_ROUND_OFF_PAISE,
   MONEY_PAYMENT_MODES,
   NEGATIVE_STOCK_SETTINGS,
   OVER_CREDIT_LIMIT_SETTINGS,
   PAYMENT_MODES,
   PRICE_LISTS,
+  PURCHASE_PAYMENT_MODES,
   RECEIPT_SIZES,
   REFUND_MODES,
   RETURN_REASONS,
@@ -1482,6 +1484,284 @@ export const creditNoteRefunds = pgTable(
   ],
 );
 
+// ---- Suppliers and purchase entries (P2.1, `04` #1-#15; ADR 0052) ----
+// Archived, never deleted. Saving or cancelling a supplier's bill locks their row first, which is
+// what keeps one bill from being entered twice at the same moment (`04` #7).
+export const suppliers = pgTable(
+  'suppliers',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    name: text('name').notNull(),
+    /** 10 digits (normalizePhone). */
+    phone: text('phone'),
+    /** Without one they can't charge GST. */
+    gstin: text('gstin'),
+    /** With the branch's it decides CGST + SGST or IGST. */
+    stateCode: text('state_code').notNull(),
+    /** `04` #1: days from a bill to its due date. */
+    creditDays: integer('credit_days').notNull().default(DEFAULT_DUE_DAYS),
+    archivedAt: archivedAt(),
+    /** +1 on every save: a save made from an older copy answers 409 stale. */
+    version: integer('version').notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('suppliers_business_id_id_unique').on(t.businessId, t.id),
+    // The same supplier twice would let the same bill in twice.
+    uniqueIndex('suppliers_live_gstin_unique')
+      .on(t.businessId, t.gstin)
+      .where(sql`${t.gstin} is not null and ${t.archivedAt} is null`),
+    check('suppliers_name_check', sql`char_length(${t.name}) between 1 and 100`),
+    check('suppliers_phone_check', sql`${t.phone} ~ '^[1-9][0-9]{9}$'`),
+    check(
+      'suppliers_gstin_check',
+      sql`${t.gstin} ~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$' and ${t.stateCode} = left(${t.gstin}, 2)`,
+    ),
+    check(
+      'suppliers_state_code_check',
+      sql`${t.stateCode} in (${literals(INDIAN_STATES.map((s) => s.code))})`,
+    ),
+    check(
+      'suppliers_credit_days_check',
+      sql`${t.creditDays} between 0 and ${sql.raw(String(MAX_DUE_DAYS))}`,
+    ),
+    check('suppliers_version_check', sql`${t.version} >= 1`),
+  ],
+);
+
+// One supplier bill, as they printed it: append-only like the shop's own bills (the migration
+// revokes UPDATE; DELETE was never granted). A mistake is cancelled, never edited (`04` #11).
+export const purchases = pgTable(
+  'purchases',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    branchId: uuid('branch_id').notNull(),
+    supplierId: uuid('supplier_id').notNull(),
+    /** Idempotency (ADR 0007 rule 7): a retry must be the same request to get this entry back. */
+    requestKey: uuid('request_key').notNull(),
+    requestHash: text('request_hash').notNull(),
+    /** Copies at saving: the CA's register never changes with the supplier (`04` #12). */
+    supplierName: text('supplier_name').notNull(),
+    supplierGstin: text('supplier_gstin'),
+    supplierStateCode: text('supplier_state_code').notNull(),
+    billNumber: text('bill_number').notNull(),
+    billDate: date('bill_date', { mode: 'string' }).notNull(),
+    /** The bill date's: suppliers start their numbers again every April (`04` #7). */
+    financialYear: text('financial_year').notNull(),
+    /** The IST day the stock came in (`06` #7). */
+    businessDate: date('business_date', { mode: 'string' }).notNull(),
+    /** The shop's own GST status that day: only a regular one's costs leave GST out (`04` #13). */
+    gstStatus: text('gst_status').notNull(),
+    tax: text('tax').notNull(),
+    pricesIncludeTax: boolean('prices_include_tax').notNull(),
+    /** Freight and similar (`04` #5), with its own GST; all six are null without any. */
+    chargesRateBasisPoints: integer('charges_rate_basis_points'),
+    chargesTaxablePaise: money('charges_taxable_paise'),
+    chargesCgstPaise: money('charges_cgst_paise'),
+    chargesSgstPaise: money('charges_sgst_paise'),
+    chargesIgstPaise: money('charges_igst_paise'),
+    chargesTotalPaise: money('charges_total_paise'),
+    /** The lines and the other charges together. */
+    taxablePaise: money('taxable_paise').notNull(),
+    cgstPaise: money('cgst_paise').notNull(),
+    sgstPaise: money('sgst_paise').notNull(),
+    igstPaise: money('igst_paise').notNull(),
+    totalPaise: money('total_paise').notNull(),
+    /** The printed total minus the calculated one (`04` #6). */
+    roundOffPaise: money('round_off_paise').notNull(),
+    billTotalPaise: money('bill_total_paise').notNull(),
+    /** Fixed at saving (`04` #8); null when it was paid in full. */
+    dueDate: date('due_date', { mode: 'string' }),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('purchases_business_id_id_unique').on(t.businessId, t.id),
+    unique('purchases_request_key_unique').on(t.businessId, t.requestKey),
+    foreignKey({
+      name: 'purchases_branch_fk',
+      columns: [t.businessId, t.branchId],
+      foreignColumns: [branches.businessId, branches.id],
+    }),
+    foreignKey({
+      name: 'purchases_supplier_fk',
+      columns: [t.businessId, t.supplierId],
+      foreignColumns: [suppliers.businessId, suppliers.id],
+    }),
+    foreignKey({
+      name: 'purchases_created_by_fk',
+      columns: [t.businessId, t.createdBy],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    // "Was this bill entered already?", and one supplier's bills. Not unique: a cancelled bill
+    // may be entered again, and that is written in another table (ADR 0052).
+    index('purchases_bill_number_idx').on(
+      t.businessId,
+      t.supplierId,
+      t.financialYear,
+      sql`lower(${t.billNumber})`,
+    ),
+    index('purchases_branch_idx').on(t.businessId, t.branchId, t.id),
+    check('purchases_bill_number_check', sql`char_length(${t.billNumber}) between 1 and 30`),
+    check('purchases_year_check', sql`${t.financialYear} ~ '^[0-9]{4}-[0-9]{2}$'`),
+    check('purchases_dates_check', sql`${t.billDate} <= ${t.businessDate}`),
+    check('purchases_gst_status_check', sql`${t.gstStatus} in (${literals(GST_STATUSES)})`),
+    check('purchases_tax_check', sql`${t.tax} in ('cgst-sgst', 'igst', 'none')`),
+    // A supplier without a GSTIN can't charge GST.
+    check('purchases_supplier_tax_check', sql`(${t.supplierGstin} is null) = (${t.tax} = 'none')`),
+    check(
+      'purchases_charges_check',
+      sql`num_nulls(${t.chargesRateBasisPoints}, ${t.chargesTaxablePaise}, ${t.chargesCgstPaise}, ${t.chargesSgstPaise}, ${t.chargesIgstPaise}, ${t.chargesTotalPaise}) in (0, 6)
+        and ${t.chargesTotalPaise} = ${t.chargesTaxablePaise} + ${t.chargesCgstPaise} + ${t.chargesSgstPaise} + ${t.chargesIgstPaise}`,
+    ),
+    check(
+      'purchases_amounts_check',
+      sql`${t.taxablePaise} >= 0 and ${t.cgstPaise} >= 0 and ${t.sgstPaise} >= 0 and ${t.igstPaise} >= 0 and ${t.billTotalPaise} >= 0`,
+    ),
+    check(
+      'purchases_total_check',
+      sql`${t.totalPaise} = ${t.taxablePaise} + ${t.cgstPaise} + ${t.sgstPaise} + ${t.igstPaise}`,
+    ),
+    check(
+      'purchases_bill_total_check',
+      sql`${t.billTotalPaise} = ${t.totalPaise} + ${t.roundOffPaise} and abs(${t.roundOffPaise}) <= ${sql.raw(String(MAX_PURCHASE_ROUND_OFF_PAISE))}`,
+    ),
+  ],
+);
+
+export const purchaseLines = pgTable(
+  'purchase_lines',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    purchaseId: uuid('purchase_id').notNull(),
+    lineNo: smallint('line_no').notNull(),
+    itemId: uuid('item_id').notNull(),
+    packId: uuid('pack_id'),
+    /** Copies at saving. */
+    itemName: text('item_name').notNull(),
+    itemHindiName: text('item_hindi_name'),
+    /** A built-in unit's code or the owner's own unit's name: what one of the quantity is. */
+    unit: text('unit').notNull(),
+    hsn: text('hsn').notNull(),
+    /** Of the pack, or of the stock unit: what was paid for, and what came free with it. */
+    quantityThousandths: bigint('quantity_thousandths', { mode: 'number' }).notNull(),
+    freeThousandths: bigint('free_thousandths', { mode: 'number' }).notNull(),
+    unitCostPaise: money('unit_cost_paise').notNull(),
+    discountPaise: money('discount_paise').notNull(),
+    rateBasisPoints: integer('rate_basis_points').notNull(),
+    taxablePaise: money('taxable_paise').notNull(),
+    cgstPaise: money('cgst_paise').notNull(),
+    sgstPaise: money('sgst_paise').notNull(),
+    igstPaise: money('igst_paise').notNull(),
+    totalPaise: money('total_paise').notNull(),
+    /** Thousandths of the stock unit that came in, free goods too. */
+    stockQuantity: bigint('stock_quantity', { mode: 'number' }).notNull(),
+    /** Paise per stock unit, spread over the free goods (`04` #4): the item's new purchase price. */
+    costPerStockUnitPaise: money('cost_per_stock_unit_paise').notNull(),
+    /** The item's purchase price before this line; cancelling puts it back (`04` #9). */
+    previousPurchasePrice: money('previous_purchase_price'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('purchase_lines_business_id_id_unique').on(t.businessId, t.id),
+    unique('purchase_lines_line_unique').on(t.businessId, t.purchaseId, t.lineNo),
+    foreignKey({
+      name: 'purchase_lines_purchase_fk',
+      columns: [t.businessId, t.purchaseId],
+      foreignColumns: [purchases.businessId, purchases.id],
+    }),
+    foreignKey({
+      name: 'purchase_lines_item_fk',
+      columns: [t.businessId, t.itemId],
+      foreignColumns: [items.businessId, items.id],
+    }),
+    index('purchase_lines_item_idx').on(t.businessId, t.itemId),
+    check('purchase_lines_line_no_check', sql`${t.lineNo} >= 1`),
+    check(
+      'purchase_lines_quantity_check',
+      sql`${t.quantityThousandths} > 0 and ${t.freeThousandths} >= 0 and ${t.stockQuantity} > 0`,
+    ),
+    check('purchase_lines_rate_check', sql`${t.rateBasisPoints} between 0 and 10000`),
+    check(
+      'purchase_lines_amounts_check',
+      sql`${t.unitCostPaise} >= 0 and ${t.discountPaise} >= 0 and ${t.taxablePaise} >= 0 and ${t.cgstPaise} >= 0 and ${t.sgstPaise} >= 0 and ${t.igstPaise} >= 0 and ${t.costPerStockUnitPaise} >= 0`,
+    ),
+    check(
+      'purchase_lines_total_check',
+      sql`${t.totalPaise} = ${t.taxablePaise} + ${t.cgstPaise} + ${t.sgstPaise} + ${t.igstPaise}`,
+    ),
+  ],
+);
+
+// What was paid when the entry was saved (`04` #8). Later payments come with P2.2.
+export const purchasePayments = pgTable(
+  'purchase_payments',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    purchaseId: uuid('purchase_id').notNull(),
+    mode: text('mode').notNull(),
+    amountPaise: money('amount_paise').notNull(),
+    /** A UPI or bank reference, a cheque number. */
+    reference: text('reference'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('purchase_payments_business_id_id_unique').on(t.businessId, t.id),
+    unique('purchase_payments_mode_unique').on(t.businessId, t.purchaseId, t.mode),
+    foreignKey({
+      name: 'purchase_payments_purchase_fk',
+      columns: [t.businessId, t.purchaseId],
+      foreignColumns: [purchases.businessId, purchases.id],
+    }),
+    check('purchase_payments_mode_check', sql`${t.mode} in (${literals(PURCHASE_PAYMENT_MODES)})`),
+    check('purchase_payments_amount_check', sql`${t.amountPaise} > 0`),
+    check('purchase_payments_reference_check', sql`char_length(${t.reference}) between 1 and 40`),
+  ],
+);
+
+// A cancelled entry (`04` #11): the entry never changes, this row says it doesn't count.
+export const purchaseCancellations = pgTable(
+  'purchase_cancellations',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    purchaseId: uuid('purchase_id').notNull(),
+    /** The IST day the stock went back out (`06` #7). */
+    businessDate: date('business_date', { mode: 'string' }).notNull(),
+    /** Idempotency (ADR 0007 rule 7): a retried request finds its first cancellation. */
+    requestKey: uuid('request_key').notNull(),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('purchase_cancellations_business_id_id_unique').on(t.businessId, t.id),
+    unique('purchase_cancellations_purchase_unique').on(t.businessId, t.purchaseId),
+    unique('purchase_cancellations_request_key_unique').on(t.businessId, t.requestKey),
+    foreignKey({
+      name: 'purchase_cancellations_purchase_fk',
+      columns: [t.businessId, t.purchaseId],
+      foreignColumns: [purchases.businessId, purchases.id],
+    }),
+    foreignKey({
+      name: 'purchase_cancellations_created_by_fk',
+      columns: [t.businessId, t.createdBy],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    check('purchase_cancellations_reason_check', sql`char_length(${t.reason}) between 1 and 200`),
+  ],
+);
+
 // ---- Stock (P1.8, design `docs/plans/2026-11-20-p1.8-stock-ledger-design.md`; ADR 0007 rule 4) ----
 // Both tables are written only by moveStock (src/stock.ts), in the action's own transaction.
 
@@ -1521,7 +1801,7 @@ export const itemStock = pgTable(
 );
 
 // The ledger: append-only (the migration revokes UPDATE; DELETE was never granted). A mistake
-// is fixed by a new movement. Later tasks add a key per source document (bill, purchase…).
+// is fixed by a new movement. Each source document (bill, credit note, purchase) has its key.
 export const stockMovements = pgTable(
   'stock_movements',
   {
@@ -1548,6 +1828,8 @@ export const stockMovements = pgTable(
     billId: uuid('bill_id'),
     /** The credit note a `sale_return` belongs to (P1.16). */
     creditNoteId: uuid('credit_note_id'),
+    /** The supplier's bill the goods came in on, or went back out with when it was cancelled (P2.1). */
+    purchaseId: uuid('purchase_id'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -1575,6 +1857,11 @@ export const stockMovements = pgTable(
       foreignColumns: [creditNotes.businessId, creditNotes.id],
     }),
     foreignKey({
+      name: 'stock_movements_purchase_fk',
+      columns: [t.businessId, t.purchaseId],
+      foreignColumns: [purchases.businessId, purchases.id],
+    }),
+    foreignKey({
       name: 'stock_movements_actor_fk',
       columns: [t.businessId, t.actorId],
       foreignColumns: [users.businessId, users.id],
@@ -1596,6 +1883,13 @@ export const stockMovements = pgTable(
       'stock_movements_credit_note_check',
       sql`(${t.kind} = 'sale_return') = (${t.creditNoteId} is not null)
         and (${t.kind} <> 'sale_return' or ${t.quantity} > 0)`,
+    ),
+    // A purchase only brings stock in, and its cancellation only takes it out again.
+    check(
+      'stock_movements_purchase_check',
+      sql`(${t.kind} in ('purchase', 'purchase_cancelled')) = (${t.purchaseId} is not null)
+        and (${t.kind} <> 'purchase' or ${t.quantity} > 0)
+        and (${t.kind} <> 'purchase_cancelled' or ${t.quantity} < 0)`,
     ),
     check('stock_movements_unit_cost_check', sql`${t.unitCost} >= 0`),
     // Only adjustments carry a reason, and every adjustment has one (Module 01 #11).

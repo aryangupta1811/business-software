@@ -183,6 +183,13 @@
       "when": 1798182618901,
       "tag": "0025_credit_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798185544274,
+      "tag": "0026_suppliers_and_purchases",
+      "breakpoints": true
     }
   ]
 }

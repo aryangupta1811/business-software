@@ -140,12 +140,18 @@ export class ItemsService {
         .from(branches)
         .where(isNull(branches.archivedAt))
         .orderBy(sql`${branches.name} collate item_name`, asc(branches.id));
+      const [branch] = await tx
+        .select({ stateCode: branches.stateCode })
+        .from(branches)
+        .where(eq(branches.id, caller.branchId));
+      if (branch === undefined) throw new Error("The caller's branch is missing");
       return {
         canViewCost: seesCost(caller),
         canManage: caller.permissions.includes('items.manage'),
         canViewStock: seesStock(caller),
         canAdjustStock: caller.permissions.includes('stock.adjust'),
         branchId: caller.branchId,
+        branchStateCode: branch.stateCode,
         needsGst: business?.gstStatus === 'regular',
         features: (business?.features ?? []) as Feature[],
         branches: branchRows,

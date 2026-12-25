@@ -343,7 +343,7 @@ export {
   ADJUSTMENT_REASONS,
   adjustmentSchema,
   averageAfter,
-  averageOf,
+  averageWithout,
   belowZeroOutcome,
   businessDate,
   isLow,
@@ -357,6 +357,7 @@ export {
   stockQuerySchema,
   type AdjustmentInput,
   type AdjustmentReason,
+  type CostMovement,
   type BranchStockView,
   type ItemStockView,
   type MovementPage,
@@ -378,6 +379,7 @@ export {
 } from './purchases.js';
 export {
   cancelPurchaseSchema,
+  newPriceProblems,
   PURCHASE_PAYMENT_MODES,
   purchaseCancelBlock,
   purchaseDraftSchema,

@@ -5,10 +5,12 @@ import { z } from 'zod';
 import { discountSchema, MAX_BILL_PAISE } from './billing.js';
 import { branchScope, isValidGstin, optionalPhone, optionalText, text, uuid } from './fields.js';
 import type { Bill, TaxAmounts } from './gst.js';
+import { packPrice } from './items.js';
 import type { Paise } from './money.js';
 import { calendarDate } from './printing.js';
 import { isStateCode } from './states.js';
 import { DEFAULT_DUE_DAYS, MAX_DUE_DAYS } from './udhaar.js';
+import type { BuiltInUnit } from './units.js';
 
 const paise = () =>
   z
@@ -156,6 +158,35 @@ export const purchaseDraftSchema = z
   });
 export type PurchaseDraft = z.infer<typeof purchaseDraftSchema>;
 
+/**
+ * Why an item can't take the new prices of a purchase line, by field (`01` #3, #16); empty when it
+ * can. Its wholesale price and its packs' own prices stay, so they must still fit under the MRP.
+ */
+export function newPriceProblems(
+  item: {
+    priceIncludesTax: boolean;
+    wholesalePrice: Paise | null;
+    packs: readonly { size: number; sellingPrice: Paise | null; mrp: Paise | null }[];
+  },
+  { sellingPricePaise, mrpPaise }: { sellingPricePaise: Paise; mrpPaise: Paise | null },
+): { sellingPricePaise?: string; mrpPaise?: string } {
+  if (mrpPaise === 0) return { mrpPaise: 'too_small' };
+  if (mrpPaise !== null) {
+    if (!item.priceIncludesTax) return { mrpPaise: 'mrp_needs_inclusive_price' };
+    if (sellingPricePaise > mrpPaise) return { sellingPricePaise: 'above_mrp' };
+    if ((item.wholesalePrice ?? 0) > mrpPaise) return { mrpPaise: 'below_wholesale' };
+  }
+  for (const { size, sellingPrice, mrp } of item.packs) {
+    if (sellingPrice !== null && mrp === null && mrpPaise !== null) {
+      if (sellingPrice > packPrice(size, mrpPaise)) return { mrpPaise: 'below_pack_price' };
+    }
+    if (sellingPrice === null && mrp !== null && packPrice(size, sellingPricePaise) > mrp) {
+      return { sellingPricePaise: 'above_pack_mrp' };
+    }
+  }
+  return {};
+}
+
 /** `GET /api/purchases?q=&supplier=&from=&to=&branch=&after=`: dates are the supplier's bill dates. */
 export const purchaseListQuerySchema = z
   .strictObject({
@@ -234,7 +265,7 @@ export interface PurchaseCancellationView {
   cancelledBy: string | null;
   reason: string;
   /** Items the cancellation left below zero, under the "warn" setting (`01` #12). */
-  belowZero: { itemName: string; balanceThousandths: number }[];
+  belowZero: { itemName: string; unit: BuiltInUnit; balanceThousandths: number }[];
 }
 
 /** `POST /api/purchases` and `GET /api/purchases/:id`. */

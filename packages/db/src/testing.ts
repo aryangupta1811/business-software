@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'drizzle-orm';
 import { runMigrations } from './migrate.js';
-import { bills, branches, businesses, creditNotes, users } from './schema.js';
+import { bills, branches, businesses, creditNotes, purchases, users } from './schema.js';
 import type { Transaction } from './tenancy.js';
 
 const bootstrapFile = fileURLToPath(new URL('../bootstrap/create-roles.sql', import.meta.url));
@@ -145,6 +145,36 @@ export function testCreditNote(
     totalPaise: 0,
     roundOffPaise: 0,
     refundPaise: 0,
+    createdBy: shop.ownerId,
+  };
+}
+
+/** A valid `purchases` row worth nothing, for tests that only need one to point at. */
+export function testPurchase(
+  shop: { branchId: string; ownerId: string },
+  supplierId: string,
+): typeof purchases.$inferInsert {
+  return {
+    branchId: shop.branchId,
+    supplierId,
+    requestKey: crypto.randomUUID(),
+    requestHash: 'x',
+    supplierName: 'Supplier',
+    supplierStateCode: '27',
+    billNumber: '1',
+    billDate: '2026-11-20',
+    financialYear: '2026-27',
+    businessDate: '2026-11-20',
+    gstStatus: 'unregistered',
+    tax: 'none',
+    pricesIncludeTax: false,
+    taxablePaise: 0,
+    cgstPaise: 0,
+    sgstPaise: 0,
+    igstPaise: 0,
+    totalPaise: 0,
+    roundOffPaise: 0,
+    billTotalPaise: 0,
     createdBy: shop.ownerId,
   };
 }

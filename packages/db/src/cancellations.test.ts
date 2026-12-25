@@ -482,8 +482,14 @@ describe('migration 0024 on a database that already has bills', () => {
           const { rows } = await admin.query<Record<string, unknown>>(
             `select * from ${table} order by id`,
           );
-          // The one column a later migration (0025) added, empty for every old row.
-          answers.push(rows.map(({ credit_note_id: added, ...row }) => [added ?? null, row]));
+          // The columns later migrations (0025, 0026) added, empty for every old row.
+          answers.push(
+            rows.map(({ credit_note_id: note, purchase_id: purchase, ...row }) => [
+              note ?? null,
+              purchase ?? null,
+              row,
+            ]),
+          );
         }
         return answers;
       };

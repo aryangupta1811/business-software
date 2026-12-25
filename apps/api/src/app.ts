@@ -57,6 +57,12 @@ import { AttendanceController } from './attendance/attendance.controller.js';
 import { AttendanceService } from './attendance/attendance.service.js';
 import { HolidaysController } from './attendance/holidays.controller.js';
 import { HolidaysService } from './attendance/holidays.service.js';
+import { CancelPurchaseService } from './purchases/cancel-purchase.service.js';
+import { PurchasesController } from './purchases/purchases.controller.js';
+import { PurchasesReadService } from './purchases/purchases-read.service.js';
+import { PurchasesService } from './purchases/purchases.service.js';
+import { SuppliersController } from './purchases/suppliers.controller.js';
+import { SuppliersService } from './purchases/suppliers.service.js';
 import { SettingsController } from './settings/settings.controller.js';
 import { SettingsService } from './settings/settings.service.js';
 import { SignupController } from './signup/signup.controller.js';
@@ -85,6 +91,8 @@ export const API_CONTROLLERS = [
   BillsController,
   BillsReadController,
   CreditNotesController,
+  SuppliersController,
+  PurchasesController,
   CustomersController,
   StaffController,
   BranchesController,
@@ -145,6 +153,10 @@ class ApiModule {
         CancelBillService,
         CreditNotesService,
         BillsReadService,
+        SuppliersService,
+        PurchasesService,
+        PurchasesReadService,
+        CancelPurchaseService,
         CustomersService,
         StaffService,
         BranchesService,

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { purchaseCancelBlock, purchaseDraftSchema, supplierSchema } from './purchase-entries.js';
+import {
+  newPriceProblems,
+  purchaseCancelBlock,
+  purchaseDraftSchema,
+  supplierSchema,
+} from './purchase-entries.js';
 
 const id = (last: number) => `0190f0f0-0000-7000-8000-00000000000${String(last)}`;
 const line = {
@@ -82,5 +87,42 @@ describe('purchaseCancelBlock', () => {
     expect(purchaseCancelBlock({ cancelled: false, sameBranch: true })).toBeNull();
     expect(purchaseCancelBlock({ cancelled: true, sameBranch: false })).toBe('already_cancelled');
     expect(purchaseCancelBlock({ cancelled: false, sameBranch: false })).toBe('other_branch');
+  });
+});
+
+describe('newPriceProblems', () => {
+  const item = { priceIncludesTax: true, wholesalePrice: null, packs: [] };
+  const box = { size: 24_000, sellingPrice: null, mrp: null };
+  const to = (sellingPricePaise: number, mrpPaise: number | null) => ({
+    sellingPricePaise,
+    mrpPaise,
+  });
+
+  it('takes a price at or under the MRP, or no MRP at all', () => {
+    expect(newPriceProblems(item, to(1_000, 1_000))).toEqual({});
+    expect(newPriceProblems({ ...item, priceIncludesTax: false }, to(1_000, null))).toEqual({});
+    expect(newPriceProblems({ ...item, packs: [box] }, to(1_000, 1_000))).toEqual({});
+  });
+
+  it('keeps the item’s own rules about the MRP', () => {
+    expect(newPriceProblems(item, to(0, 0))).toEqual({ mrpPaise: 'too_small' });
+    expect(newPriceProblems(item, to(1_001, 1_000))).toEqual({ sellingPricePaise: 'above_mrp' });
+    expect(newPriceProblems({ ...item, priceIncludesTax: false }, to(900, 1_000))).toEqual({
+      mrpPaise: 'mrp_needs_inclusive_price',
+    });
+    expect(newPriceProblems({ ...item, wholesalePrice: 950 }, to(900, 940))).toEqual({
+      mrpPaise: 'below_wholesale',
+    });
+  });
+
+  it('refuses prices a pack with its own price or MRP would no longer fit', () => {
+    const priced = { ...item, packs: [{ ...box, sellingPrice: 24_000 }] };
+    expect(newPriceProblems(priced, to(900, 1_000))).toEqual({});
+    expect(newPriceProblems(priced, to(900, 999))).toEqual({ mrpPaise: 'below_pack_price' });
+    const printed = { ...item, packs: [{ ...box, mrp: 24_000 }] };
+    expect(newPriceProblems(printed, to(1_000, 2_000))).toEqual({});
+    expect(newPriceProblems(printed, to(1_001, 2_000))).toEqual({
+      sellingPricePaise: 'above_pack_mrp',
+    });
   });
 });

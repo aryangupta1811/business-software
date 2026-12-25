@@ -5,7 +5,12 @@ import {
   type PurchaseInput,
   type PurchaseLineInput,
 } from './purchases.js';
-import { averageAfter, averageOf } from './stock.js';
+import {
+  averageAfter,
+  averageWithout,
+  type CostMovement,
+  type StockMovementKind,
+} from './stock.js';
 
 /** Ten pieces at ₹110 before GST, 18%, unless overridden. */
 function line(overrides: Partial<PurchaseLineInput> = {}): PurchaseLineInput {
@@ -187,20 +192,96 @@ describe('purchaseTaxKind', () => {
   });
 });
 
-describe('averageOf', () => {
-  const opening = { quantity: 1_000, unitCost: 9_999 };
-  const mistake = { quantity: 1_000_000, unitCost: 100_000 };
-  const sale = { quantity: -500, unitCost: 99_910 };
-  const later = { quantity: 2_000, unitCost: 12_345 };
+describe('averageWithout', () => {
+  const MISTAKE = 'mistake';
+  const none: ReadonlySet<string> = new Set();
+  const mistaken: ReadonlySet<string> = new Set([MISTAKE]);
+  const move = (
+    kind: StockMovementKind,
+    quantity: number,
+    unitCost: number | null,
+    source: { billId?: string; purchaseId?: string } = {},
+  ): CostMovement => ({ kind, quantity, unitCost, billId: null, purchaseId: null, ...source });
+  const opening = move('opening', 10_000, 10_000);
+  const mistake = move('purchase', 10_000, 100_000, { purchaseId: MISTAKE });
 
-  it('is what the movements gave one by one', () => {
-    expect(averageOf([])).toBeNull();
-    expect(averageOf([opening, sale])).toBe(9_999);
-    const both = averageAfter(1_000, 9_999, 1_000_000, 100_000);
-    expect(averageOf([opening, mistake])).toBe(both);
+  it('is what the movements gave one by one when nothing is left out', () => {
+    expect(averageWithout([], none)).toBeNull();
+    expect(averageWithout([opening, mistake], none)).toBe(55_000);
   });
 
-  it('forgets a mistaken purchase exactly, whatever came after it', () => {
-    expect(averageOf([opening, sale, later])).toBe(averageAfter(500, 9_999, 2_000, 12_345));
+  it('forgets a purchase and its cancellation, keeping real purchases at their own cost', () => {
+    const undone = move('purchase_cancelled', -10_000, 100_000, { purchaseId: MISTAKE });
+    const real = move('purchase', 10_000, 12_000, { purchaseId: 'real' });
+    expect(averageWithout([opening, mistake, undone, real], mistaken)).toBe(11_000);
+  });
+
+  it('puts found stock in at the average it would have had, not the mistaken one', () => {
+    const found = move('adjustment', 5_000, 55_000);
+    expect(averageWithout([opening, mistake, found], mistaken)).toBe(10_000);
+  });
+
+  it.each(['sale_return', 'sale_cancelled'] as const)(
+    'brings a %s back at what the goods would have cost at the sale',
+    (kind) => {
+      const sold = move('sale', -5_000, 55_000, { billId: 'bill' });
+      const real = move('purchase', 5_000, 20_000, { purchaseId: 'real' });
+      const back = move(kind, 5_000, 55_000, { billId: 'bill' });
+      // 5 left at 100, 5 in at 200 = 150; then 5 back at 100.
+      expect(averageWithout([opening, mistake, sold, real, back], mistaken)).toBe(13_333);
+    },
+  );
+
+  it('trusts a recorded cost from before the mistake, and nothing guessed after it', () => {
+    const found = move('adjustment', 5_000, 6_000);
+    expect(averageWithout([found, mistake], mistaken)).toBe(6_000);
+    expect(averageWithout([mistake, move('adjustment', 5_000, 100_000)], mistaken)).toBeNull();
+  });
+
+  // The same shop twice, once with the mistake and once without it: cancelling must give the
+  // second shop's average exactly, whatever happened around the mistake.
+  it('equals a shop that never made the mistake, for random histories', () => {
+    let seed = 20_261_225;
+    const random = (below: number) => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return Math.floor((seed / 2_147_483_648) * below);
+    };
+    for (let round = 0; round < 3_000; round += 1) {
+      const steps = Array.from({ length: 1 + random(14) }, () => ({
+        what: random(5),
+        quantity: 1 + random(20_000),
+        cost: random(200_000),
+        bill: random(4),
+      }));
+      const at = random(steps.length + 1);
+      const run = (withMistake: boolean) => {
+        const movements: CostMovement[] = [opening];
+        let quantity = opening.quantity;
+        let average = opening.unitCost;
+        const sales: { billId: string; quantity: number; unitCost: number | null }[] = [];
+        const add = (movement: CostMovement) => {
+          movements.push(movement);
+          average = averageAfter(quantity, average, movement.quantity, movement.unitCost);
+          quantity += movement.quantity;
+        };
+        steps.forEach((step, index) => {
+          if (index === at && withMistake) add(mistake);
+          const billId = `bill ${String(index)}`;
+          const sale = sales[step.bill];
+          if (step.what === 0)
+            add(move('purchase', step.quantity, step.cost, { purchaseId: billId }));
+          else if (step.what === 1) add(move('adjustment', step.quantity, average));
+          else if (step.what === 2 && sale !== undefined) {
+            add(move('sale_return', sale.quantity, sale.unitCost, { billId: sale.billId }));
+          } else {
+            sales.push({ billId, quantity: step.quantity, unitCost: average });
+            add(move('sale', -step.quantity, average, { billId }));
+          }
+        });
+        if (at === steps.length && withMistake) add(mistake);
+        return { movements, average };
+      };
+      expect(averageWithout(run(true).movements, mistaken)).toBe(run(false).average);
+    }
   });
 });

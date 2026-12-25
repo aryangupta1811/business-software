@@ -74,6 +74,13 @@ export const ENTRY_ACTIONS = {
   // P1.16 PR 2 (`02` #15, #42): goods that came back; the reason is one of `RETURN_REASONS`.
   'credit_note.created': { reasonRequired: true },
   'credit_note.reprinted': { reasonRequired: false },
+  // P2.1 (`04` #1, #3, #11): suppliers, their bills, and a bill entered by mistake.
+  'supplier.created': { reasonRequired: false },
+  'supplier.updated': { reasonRequired: false },
+  'supplier.archived': { reasonRequired: false },
+  'supplier.restored': { reasonRequired: false },
+  'purchase.created': { reasonRequired: false },
+  'purchase.cancelled': { reasonRequired: true },
   // P1.18 (`03` #9, #11, #20, #21): the owner's OK past a credit limit, payments, the old notebook.
   'credit_limit.approved': { reasonRequired: false },
   'udhaar.payment_recorded': { reasonRequired: false },

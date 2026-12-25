@@ -45,7 +45,7 @@ GitHub Actions runs five checks on a clean Linux machine (ADR 0024). All five ar
 | `check` | Formatting, lint, a type error, a failing test, a broken build, a workflow mistake | `pnpm check && pnpm build` |
 | `secrets` | gitleaks finds something that looks like a key anywhere in the history | The full-history gitleaks command below |
 | `migrations` | A new migration is older than the newest one on `main`, or the PR removes, re-dates or edits a migration `main` already has | `node packages/db/scripts/check-migration-order.ts origin/main` |
-| `smoke` | The real images don't start, a header is wrong, or a container doesn't stop cleanly | `pnpm app:up`, then `scripts/ci/smoke.sh` in Git Bash |
+| `smoke` | The real images don't start, a header is wrong, the worker can't make a PDF, or a container doesn't stop cleanly | `pnpm app:up`, then `scripts/ci/smoke.sh` in Git Bash |
 | `pr-title` | The title isn't a Conventional Commit (below) | `PR_TITLE='ci: add x' scripts/ci/check-pr-title.sh` |
 
 When a check fails: on the PR, click **Details** next to it, open the red step and read its last lines. The smoke job prints every container's logs on failure or timeout. Fix it, commit and push; CI runs again by itself. For a bad title, just rename the PR. GitHub's *Revert* button makes a title like `Revert "…"`, which fails: rename it (`fix: revert the stock rounding change`). Dependabot's titles may be longer than 72 characters; the check allows that for Dependabot only.

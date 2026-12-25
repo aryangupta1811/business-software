@@ -23,7 +23,7 @@ interface StatementProps {
 export function StatementDialog({ open, ...props }: StatementProps & { open: boolean }) {
   const { t } = useTranslation();
   return (
-    <Dialog open={open} title={t('udhaar.statement.title')} onClose={props.onClose}>
+    <Dialog wide open={open} title={t('udhaar.statement.title')} onClose={props.onClose}>
       <StatementForm {...props} />
     </Dialog>
   );

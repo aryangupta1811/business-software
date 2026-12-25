@@ -77,6 +77,22 @@ expect 1 "main_commit: refuses a commit that isn't on main" in_repo main_commit 
 expect_output "main_commit: says why" "is not on origin/main"
 expect 1 "main_commit: refuses a name that isn't a commit" in_repo main_commit no-such-thing
 
+# --- images_of: the images demo.sh waits for are the ones the commit itself runs. ------------
+mkdir -p "$repo/deploy/demo"
+printf 'x-app:\n  image: ghcr.io/o/app:${IMAGE_TAG:?set it}\nservices:\n  web:\n    image: ghcr.io/o/web:${IMAGE_TAG:?set it}\n' \
+  >"$repo/deploy/demo/compose.yaml"
+git -C "$repo" add deploy && commit two-images
+old=$(git -C "$repo" rev-parse HEAD)
+printf '  worker:\n    image: ghcr.io/o/worker:${IMAGE_TAG:?set it}\n' >>"$repo/deploy/demo/compose.yaml"
+git -C "$repo" add deploy && commit three-images
+new=$(git -C "$repo" rev-parse HEAD)
+expect 0 "images_of: a commit with a worker image" in_repo images_of "$new"
+expect_equal "images_of: lists all three at its hash" "$out" \
+  "$(printf 'ghcr.io/o/%s:'"$new"'\n' app web worker)"
+expect 0 "images_of: an older commit" in_repo images_of "$old"
+expect_equal "images_of: lists only the two it had" "$out" \
+  "$(printf 'ghcr.io/o/%s:'"$old"'\n' app web)"
+
 # --- not_older_than_running: images runs can finish out of order. ---------------------------
 expect 0 "order: first release (nothing running)" in_repo not_older_than_running "$b" ""
 expect 0 "order: newer than the running release" in_repo not_older_than_running "$c" "$b"

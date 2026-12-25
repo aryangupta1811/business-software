@@ -1,4 +1,4 @@
-# Builds the two images at the same time, under the names compose.yaml uses (stage 6). Used
+# Builds the three images at the same time, under the names compose.yaml uses (stage 6). Used
 # by .github/actions/smoke, which CI's smoke job and the images workflow share:
 #   ARCH=amd64 docker buildx bake --load
 # ARCH (amd64 or arm64) picks the platform and the build cache; the GITHUB_* variables come
@@ -21,7 +21,7 @@ variable "GITHUB_SHA" {
 }
 
 group "default" {
-  targets = ["app", "web"]
+  targets = ["app", "worker", "web"]
 }
 
 target "_common" {
@@ -33,13 +33,24 @@ target "_common" {
   }
 }
 
-# api, worker and migrate (ADR 0020).
+# api and migrate (ADR 0020).
 target "app" {
   inherits   = ["_common"]
   dockerfile = "apps/api/Dockerfile"
+  target     = "app"
   tags       = ["business-software-app:local"]
   cache-from = ["type=gha,scope=app-${ARCH}"]
   cache-to   = ["type=gha,mode=max,scope=app-${ARCH}"]
+}
+
+# The same build with Chromium for PDFs (ADR 0055). Bake builds the shared stages once.
+target "worker" {
+  inherits   = ["_common"]
+  dockerfile = "apps/api/Dockerfile"
+  target     = "worker"
+  tags       = ["business-software-worker:local"]
+  cache-from = ["type=gha,scope=worker-${ARCH}"]
+  cache-to   = ["type=gha,mode=max,scope=worker-${ARCH}"]
 }
 
 target "web" {

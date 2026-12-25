@@ -49,3 +49,19 @@ describe('documentHtml', () => {
     expect(html).not.toContain('<img');
   });
 });
+
+describe('billPaper', () => {
+  it('is the same paper whoever opens the bill, and on whichever day', () => {
+    const bill = sampleBill();
+    const seen = {
+      ...bill,
+      customerPhone: '9876543210',
+      cancelBlock: 'not_today' as const,
+      creditNotes: [
+        { id: 'c1', number: 'ST/26-27/C1', businessDate: '2026-11-25', refundPaise: 100 },
+      ],
+    };
+    expect(billPaper(seen)).toEqual(billPaper(bill));
+    expect(billPaper(seen)).not.toHaveProperty('customerPhone');
+  });
+});

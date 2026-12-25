@@ -1,11 +1,7 @@
 // Download PDF where the screens have it (P1.15 PR 2; `02` #30, `03` #14). How it waits, and what it
 // says when it can't, is in printing/use-pdf.test.ts.
 import { sampleBill } from '@business-software/print';
-import {
-  businessDate,
-  type BillListItem,
-  type UdhaarLedgerView,
-} from '@business-software/shared';
+import { businessDate, type BillListItem, type UdhaarLedgerView } from '@business-software/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';

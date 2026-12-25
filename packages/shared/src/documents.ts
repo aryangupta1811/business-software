@@ -30,6 +30,9 @@ export interface DocumentRequestView {
 export type BillPaper = Omit<BillDetailView, 'customerPhone' | 'cancelBlock' | 'creditNotes'>;
 
 export function billPaper(bill: BillDetailView): BillPaper {
-  const { customerPhone: _phone, cancelBlock: _block, creditNotes: _notes, ...paper } = bill;
+  const paper: BillPaper & Partial<BillDetailView> = { ...bill };
+  delete paper.customerPhone;
+  delete paper.cancelBlock;
+  delete paper.creditNotes;
   return paper;
 }

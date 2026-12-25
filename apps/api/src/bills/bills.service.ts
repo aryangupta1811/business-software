@@ -773,11 +773,18 @@ export class BillsService {
       .select({ amountPaise: billPayments.amountPaise, tenderedPaise: billPayments.tenderedPaise })
       .from(billPayments)
       .where(eq(billPayments.billId, billId));
-    // Under `warn` a sale can end below zero; under `block` it never does.
+    // Under `warn` a sale can end below zero; under `block` it never does. Only the sale counts: a
+    // cancellation's movements carry the bill too, and would change the answer a retry gets.
     const below = await tx
       .select({ itemId: stockMovements.itemId, balanceAfter: stockMovements.balanceAfter })
       .from(stockMovements)
-      .where(and(eq(stockMovements.billId, billId), sql`${stockMovements.balanceAfter} < 0`))
+      .where(
+        and(
+          eq(stockMovements.billId, billId),
+          eq(stockMovements.kind, 'sale'),
+          sql`${stockMovements.balanceAfter} < 0`,
+        ),
+      )
       .orderBy(asc(stockMovements.id));
     // Udhaar this bill put past the customer's credit limit, for the owner's warning (`03` #9).
     const [credit] = await tx

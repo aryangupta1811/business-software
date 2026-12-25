@@ -1,7 +1,8 @@
 // The stylesheet for a printed bill, one per paper size. It is a string, not a file, so the page
 // can hand it to `adoptedStyleSheets` (an inline <style> is refused by the page's CSP) and the
 // worker can put it in a <style> of a page it controls (PR 2). Bills print black on white,
-// whatever theme the app is in.
+// whatever theme the app is in. A mark that must be seen is a border, never white on black:
+// browsers leave backgrounds out of a printout.
 import type { PrintSize } from '@business-software/shared';
 
 /** The font files a bill needs (IBM Plex, ADR 0025), by the names @fontsource gives them. */
@@ -37,6 +38,7 @@ html,body{margin:0;background:#fff;color:#000}
 .title{font-weight:600}
 .declaration{font-size:.85em}
 .reprint{font-weight:500}
+.cancelled strong{display:block;font-weight:600;font-size:1.5em;line-height:1.3}
 .meta div,.row,.calc,.fine{display:flex;justify-content:space-between;gap:2mm}
 .meta dt{font-weight:500}
 .buyer h3,.payments h3,.summary h3{font-weight:600}
@@ -50,6 +52,7 @@ const RECEIPT = `
 .s80 .shop-name,.s58 .shop-name{font-size:1.3em}
 .s80 .title,.s58 .title{text-align:center;margin:2mm 0 1mm;letter-spacing:.03em}
 .s80 .declaration,.s58 .declaration{text-align:center;margin-top:2mm}
+.s80 .cancelled,.s58 .cancelled{text-align:center;margin-bottom:1mm;border:2px solid #000;padding:.5mm 2mm 1mm}
 .s80 .reprint,.s58 .reprint{text-align:center;margin-bottom:1mm;border:1px solid #000;padding:0 2mm}
 .s80 .supply,.s58 .supply{margin-top:1mm}
 .s80 .buyer,.s58 .buyer{margin-top:2mm;padding-top:1mm;border-top:1px dashed #000}
@@ -78,6 +81,7 @@ const SIZES: Record<PrintSize, string> = {
 .a4 .shop-name{font-size:16pt}
 .a4 .doc{text-align:right}
 .a4 .title{font-size:18pt}
+.a4 .cancelled{display:table;margin:1mm 0 0 auto;border:2px solid #000;padding:.5mm 3mm 1mm;text-align:center}
 .a4 .reprint{display:inline-block;border:1px solid #000;padding:0 2mm;margin-top:1mm}
 .a4 .meta{margin-top:2mm}
 .a4 .meta div{justify-content:flex-end}

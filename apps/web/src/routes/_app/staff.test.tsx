@@ -188,6 +188,8 @@ test('shows the branch column when the business has more than one branch', async
   );
   renderAt('/staff');
   expect(await screen.findByRole('columnheader', { name: 'Home branch' })).toBeInTheDocument();
+  // Too wide for the card (long names)? Then it scrolls: the actions at its end are never cut off.
+  expect(screen.getByRole('table').parentElement).toHaveClass('overflow-x-auto');
   expect(screen.getByRole('cell', { name: 'Main shop' })).toBeInTheDocument();
 });
 
@@ -358,6 +360,15 @@ test('the switches are in groups, with the dependent ones indented', async () =>
   expect(
     access.getByText(/Staff never see salaries or profit unless you switch it on/),
   ).toBeInTheDocument();
+});
+
+test('"Cancel bills" is off until the owner turns it on, under "Bill customers"', async () => {
+  ownerWithStaff();
+  renderAt(`/staff/${CASHIER.id}`);
+  const box = await switchBox('Cancel bills');
+  expect(box).not.toBeChecked();
+  expect(box).toHaveAccessibleDescription(/Only on the day the bill was made/);
+  expect(box.closest('div')?.parentElement).toHaveClass('ml-7');
 });
 
 test("the discount box appears with its switch, offers 5%, and the whole set is saved with the owner's password", async () => {

@@ -51,6 +51,8 @@ export interface LedgerEntry {
   dueDate: string | null;
   /** For a `payment_reversal`: the payment it takes back. */
   reversesEntryId: string | null;
+  /** For a `bill`, an `advance_used` and a `bill_cancelled`: whose they are. */
+  billId: string | null;
 }
 
 export interface UnpaidEntry<E extends LedgerEntry> {
@@ -63,8 +65,9 @@ export interface UnpaidEntry<E extends LedgerEntry> {
  * The entries still unpaid, oldest first, for a customer who owes `balancePaise` (`03` #4:
  * every payment clears the oldest bill first). `entries` are all of the customer's entries,
  * oldest first. A reversed payment never happened, so it and its reversal are left out; the bills
- * it had paid are owed again. An opening balance counts as the oldest entry, wherever it sits in
- * the list. Then the newest entries above 0 that add up to the balance are the
+ * it had paid are owed again. Nor did a cancelled bill (ADR 0051): every entry of it is left out,
+ * so an older bill stays the one that is owed. An opening balance counts as the oldest entry,
+ * wherever it sits in the list. Then the newest entries above 0 that add up to the balance are the
  * unpaid ones, the last taken possibly only in part: everything older was paid. The only place
  * this rule lives; the ledger page, the overdue buckets and the reminders all call it.
  */
@@ -79,8 +82,14 @@ export function unpaidEntries<E extends LedgerEntry>(
         : [],
     ),
   );
+  const cancelled = new Set(
+    entries.flatMap((entry) => (entry.kind === 'bill_cancelled' ? [entry.billId] : [])),
+  );
   const standing = entries.filter(
-    (entry) => entry.kind !== 'payment_reversal' && !reversed.has(entry.id),
+    (entry) =>
+      entry.kind !== 'payment_reversal' &&
+      !reversed.has(entry.id) &&
+      (entry.billId === null || !cancelled.has(entry.billId)),
   );
   // The old notebook is the oldest udhaar, however late the owner typed it in (03 #20), so it
   // goes first and every payment clears it first. The sort is stable.

@@ -1240,6 +1240,47 @@ export const billPayments = pgTable(
   ],
 );
 
+// A cancelled bill (P1.16; `02` #13, #35; ADR 0051): the bill itself never changes, this row says
+// it doesn't count. Append-only (the migration revokes UPDATE), and at most one per bill.
+export const billCancellations = pgTable(
+  'bill_cancellations',
+  {
+    id: id(),
+    businessId: ownBusinessId(),
+    billId: uuid('bill_id').notNull(),
+    branchId: uuid('branch_id').notNull(),
+    /** The IST day it was cancelled (`06` #7): the bill's own day (`02` #35). */
+    businessDate: date('business_date', { mode: 'string' }).notNull(),
+    /** Idempotency (ADR 0007 rule 7): a retried request finds its first cancellation. */
+    requestKey: uuid('request_key').notNull(),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    ...tenantPolicies(t.businessId),
+    unique('bill_cancellations_business_id_id_unique').on(t.businessId, t.id),
+    unique('bill_cancellations_bill_unique').on(t.businessId, t.billId),
+    unique('bill_cancellations_request_key_unique').on(t.businessId, t.requestKey),
+    foreignKey({
+      name: 'bill_cancellations_bill_fk',
+      columns: [t.businessId, t.billId],
+      foreignColumns: [bills.businessId, bills.id],
+    }),
+    foreignKey({
+      name: 'bill_cancellations_branch_fk',
+      columns: [t.businessId, t.branchId],
+      foreignColumns: [branches.businessId, branches.id],
+    }),
+    foreignKey({
+      name: 'bill_cancellations_created_by_fk',
+      columns: [t.businessId, t.createdBy],
+      foreignColumns: [users.businessId, users.id],
+    }),
+    check('bill_cancellations_reason_check', sql`char_length(${t.reason}) between 1 and 200`),
+  ],
+);
+
 // ---- Stock (P1.8, design `docs/plans/2026-11-20-p1.8-stock-ledger-design.md`; ADR 0007 rule 4) ----
 // Both tables are written only by moveStock (src/stock.ts), in the action's own transaction.
 
@@ -1302,7 +1343,7 @@ export const stockMovements = pgTable(
     actorId: uuid('actor_id').notNull(),
     /** Idempotency (ADR 0007 rule 7): a retried request finds its first movement. */
     requestKey: uuid('request_key'),
-    /** The bill a sale belongs to (P1.14). */
+    /** The bill a sale, or its cancellation, belongs to (P1.14, P1.16). */
     billId: uuid('bill_id'),
     createdAt: createdAt(),
   },
@@ -1334,10 +1375,13 @@ export const stockMovements = pgTable(
     index('stock_movements_item_idx').on(t.businessId, t.branchId, t.itemId, t.id),
     check('stock_movements_kind_check', sql`${t.kind} in (${literals(STOCK_MOVEMENT_KINDS)})`),
     check('stock_movements_quantity_check', sql`${t.quantity} <> 0`),
-    // Exactly the sales carry their bill, and a sale only takes stock out.
+    // Exactly the sales and their cancellations carry their bill; a sale only takes stock out,
+    // and a cancelled one only brings it back.
     check(
       'stock_movements_bill_check',
-      sql`(${t.kind} = 'sale') = (${t.billId} is not null) and (${t.kind} <> 'sale' or ${t.quantity} < 0)`,
+      sql`(${t.kind} in ('sale', 'sale_cancelled')) = (${t.billId} is not null)
+        and (${t.kind} <> 'sale' or ${t.quantity} < 0)
+        and (${t.kind} <> 'sale_cancelled' or ${t.quantity} > 0)`,
     ),
     check('stock_movements_unit_cost_check', sql`${t.unitCost} >= 0`),
     // Only adjustments carry a reason, and every adjustment has one (Module 01 #11).
@@ -1610,7 +1654,7 @@ export const udhaarEntries = pgTable(
     amountPaise: money('amount_paise').notNull(),
     /** The customer's balance once this entry counts, so the ledger page needs no window function. */
     balanceAfterPaise: money('balance_after_paise').notNull(),
-    /** For a `bill` and an `advance_used`. */
+    /** For a `bill`, an `advance_used` and a `bill_cancelled`. */
     billId: uuid('bill_id'),
     /** For a `payment`: how the money came; a cheque carries its number. */
     mode: text('mode'),
@@ -1660,7 +1704,7 @@ export const udhaarEntries = pgTable(
     // A customer's ledger, newest first, and the audit's sum.
     index('udhaar_entries_customer_idx').on(t.businessId, t.customerId, t.id),
     // A payment is reversed once; a customer has one opening balance; a bill makes at most one
-    // `bill` entry and one `advance_used` entry, so a retried save can't count twice.
+    // `bill`, one `advance_used` and one `bill_cancelled` entry, so a retry can't count twice.
     uniqueIndex('udhaar_entries_reverses_unique')
       .on(t.businessId, t.reversesEntryId)
       .where(sql`${t.reversesEntryId} is not null`),
@@ -1674,12 +1718,12 @@ export const udhaarEntries = pgTable(
     check(
       'udhaar_entries_amount_check',
       sql`(${t.kind} in ('bill', 'advance_used', 'payment_reversal') and ${t.amountPaise} > 0)
-        or (${t.kind} = 'payment' and ${t.amountPaise} < 0)
+        or (${t.kind} in ('payment', 'bill_cancelled') and ${t.amountPaise} < 0)
         or (${t.kind} = 'opening' and ${t.amountPaise} <> 0)`,
     ),
     check(
       'udhaar_entries_bill_check',
-      sql`(${t.kind} in ('bill', 'advance_used')) = (${t.billId} is not null)`,
+      sql`(${t.kind} in ('bill', 'advance_used', 'bill_cancelled')) = (${t.billId} is not null)`,
     ),
     check(
       'udhaar_entries_reverses_check',

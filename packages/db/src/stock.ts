@@ -24,7 +24,8 @@ export interface StockLine {
   quantity: number;
   /**
    * Paise per stock unit for stock coming in (opening stock, later purchases). Left out or
-   * null: the branch's average cost, else the item's purchase price. Stock going out always
+   * null: the branch's average cost, else the item's purchase price; for a `sale_cancelled` it
+   * is the cost the goods left at, and none means it was never known. Stock going out always
    * leaves at the average (Module 01 #4).
    */
   unitCost?: Paise | null;
@@ -45,7 +46,7 @@ export interface MoveStockInput {
   belowZero: 'refuse' | NegativeStockSetting;
   /** Idempotency (ADR 0007 rule 7), for a call with one line. Bills key the bill instead. */
   requestKey?: string;
-  /** The bill a `sale` belongs to (P1.14): every line of the call is that bill's. */
+  /** The bill a `sale` or `sale_cancelled` belongs to: every line of the call is that bill's. */
   billId?: string;
   lines: readonly StockLine[];
 }
@@ -148,6 +149,14 @@ export async function moveStock(tx: Transaction, input: MoveStockInput): Promise
   for (const line of input.lines) {
     const item = facts.get(line.itemId);
     if (item === undefined) throw new StockRuleError('not_found', line.itemId);
+    if (line.kind === 'sale_cancelled') {
+      // What a bill took goes back however the item has been edited since: archived, counted in
+      // another unit, made a service. Refusing would leave a bill nobody can cancel.
+      if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) {
+        throw new StockRuleError('invalid', line.itemId);
+      }
+      continue;
+    }
     if (item.kind !== 'goods') throw new StockRuleError('service_has_no_stock', line.itemId);
     if (item.archived) throw new StockRuleError('archived', line.itemId);
     const problem = stockQuantityProblem(item.stockUnit, line.quantity);
@@ -191,7 +200,12 @@ export async function moveStock(tx: Transaction, input: MoveStockInput): Promise
     if (outcome === 'refuse') throw new StockRuleError('below_zero', line.itemId);
 
     const known = balance.averageCost ?? item.purchasePrice;
-    const unitCost = line.quantity > 0 ? (line.unitCost ?? known) : known;
+    const unitCost =
+      line.kind === 'sale_cancelled'
+        ? (line.unitCost ?? null)
+        : line.quantity > 0
+          ? (line.unitCost ?? known)
+          : known;
     if (line.kind === 'opening' && unitCost === null) {
       throw new StockRuleError('cost_required', line.itemId);
     }

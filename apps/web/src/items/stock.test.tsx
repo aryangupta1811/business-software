@@ -203,6 +203,17 @@ test('leaves out cost and value for someone who may not see costs', async () => 
   expect(card.queryByText('₹44.00')).toBeNull();
 });
 
+test('a cancelled bill puts its goods back as a line of its own in the history', async () => {
+  const back = movement({ kind: 'sale_cancelled', quantity: 2_000, reason: null, note: null });
+  stubApi({
+    ...base(),
+    [`GET /api/items/${ITEM}/stock/movements`]: () => ({ body: { movements: [back], next: null } }),
+  });
+  renderItem();
+  const card = await stockCard();
+  expect((await card.findByText('Bill cancelled')).closest('tr')).toHaveTextContent('+2 kg');
+});
+
 test('marks low stock and stock below zero', async () => {
   stubApi(
     base(OWNER, {

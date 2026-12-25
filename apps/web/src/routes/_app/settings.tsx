@@ -3,12 +3,14 @@ import {
   BUSINESS_TYPES,
   DEFERRED_FEATURES,
   ALERT_TYPES,
+  BUSINESS_CAP_MICRO_USD,
   FEATURE_PRESETS,
   FEATURES,
   BRANCH_STATES,
   GST_STATUSES,
   invoiceNumber,
   settingsAlertsSchema,
+  settingsAssistantSchema,
   settingsBusinessSchema,
   settingsFeaturesSchema,
   settingsInvoicesSchema,
@@ -19,6 +21,7 @@ import {
   type BusinessType,
   type Feature,
   type SettingsAlertsInput,
+  type SettingsAssistantInput,
   type SettingsBusinessInput,
   type SettingsFeaturesInput,
   type SettingsInvoicesInput,
@@ -30,8 +33,8 @@ import {
   type SettingsView,
 } from '@business-software/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
-import { useId, useState, type ReactNode } from 'react';
+import { createFileRoute, useLocation } from '@tanstack/react-router';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   useForm,
   useWatch,
@@ -44,6 +47,7 @@ import type { z } from 'zod';
 import { ApiError, apiRequest } from '../../api/client';
 import { useBranches } from '../../api/branches';
 import { useSession } from '../../api/session';
+import { STATUS_KEY } from '../../assistant/api';
 import { LANGUAGES } from '../../i18n';
 import { printBill } from '../../printing/print-bill';
 import { HolidaysCard } from '../../attendance/holidays-card';
@@ -118,6 +122,7 @@ function Settings() {
         <InvoicesCard saved={view.invoices} next={view.nextInvoice} />
         <PrintingCard saved={view.printing} gstStatus={view.business.gstStatus} />
         <AlertsCard saved={view.alerts} />
+        <AssistantCard saved={view.assistant} />
         <PasswordCard />
       </div>
       <RecoveryKeyCard businessName={view.business.businessName} />
@@ -134,7 +139,15 @@ function Settings() {
  */
 function useSave<Form extends FieldValues>(
   card:
-    'business' | 'features' | 'security' | 'stock' | 'alerts' | 'invoices' | 'udhaar' | 'printing',
+    | 'business'
+    | 'features'
+    | 'security'
+    | 'stock'
+    | 'alerts'
+    | 'invoices'
+    | 'udhaar'
+    | 'printing'
+    | 'assistant',
   setError: UseFormSetError<Form>,
   onSaved: (view: SettingsView) => void,
   /** API answers that belong to one field, by code: shown on that field, not as a failed save. */
@@ -561,6 +574,77 @@ function AlertsCard({ saved }: { saved: SettingsAlertsInput }) {
       />
       <p className="text-label text-muted">{t('settings.alerts.whatsapp')}</p>
     </SettingsCard>
+  );
+}
+
+/**
+ * Module 09 #17: off until the owner turns it on, under a notice of what goes to Anthropic. The
+ * assistant page links here, so the card comes into view for that link.
+ */
+function AssistantCard({ saved }: { saved: SettingsAssistantInput }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const queryClient = useQueryClient();
+  const form = useForm<SettingsAssistantInput>({
+    resolver: zodResolver(settingsAssistantSchema),
+    defaultValues: saved,
+  });
+  const { save, state } = useSave<SettingsAssistantInput>('assistant', form.setError, (view) => {
+    form.reset(view.assistant);
+    // The assistant page asks again, so it doesn't open on "it is off".
+    queryClient.removeQueries({ queryKey: STATUS_KEY });
+  });
+  const place = useRef<HTMLDivElement>(null);
+  const linked = useLocation().hash === 'assistant';
+  useEffect(() => {
+    if (linked) place.current?.scrollIntoView();
+  }, [linked]);
+
+  return (
+    <div ref={place} id="assistant" className="scroll-mt-20">
+      <SettingsCard
+        title={t('settings.assistant.title')}
+        lead={t('settings.assistant.lead')}
+        state={state}
+        dirty={form.formState.isDirty}
+        submitting={form.formState.isSubmitting}
+        onSubmit={() => void form.handleSubmit(save)()}
+      >
+        <section aria-labelledby={`${id}-notice`} className="flex flex-col gap-2">
+          <CardTitle level={3} id={`${id}-notice`}>
+            {t('settings.assistant.notice.title')}
+          </CardTitle>
+          <ul className="flex list-disc flex-col gap-1.5 pl-5 marker:text-muted">
+            <li>{t('settings.assistant.notice.data')}</li>
+            <li>{t('settings.assistant.notice.readOnly')}</li>
+            <li>{t('settings.assistant.notice.access')}</li>
+            <li>
+              {t('settings.assistant.notice.cost', {
+                dollars: BUSINESS_CAP_MICRO_USD / 1_000_000,
+              })}
+            </li>
+          </ul>
+        </section>
+        <div className="flex items-start gap-3">
+          <input
+            id={`${id}-enabled`}
+            type="checkbox"
+            role="switch"
+            aria-describedby={`${id}-hint`}
+            className="mt-1 size-4 shrink-0 accent-primary"
+            {...form.register('enabled')}
+          />
+          <div className="flex flex-col">
+            <label htmlFor={`${id}-enabled`} className="font-medium">
+              {t('settings.assistant.enabled')}
+            </label>
+            <p id={`${id}-hint`} className="text-label text-muted">
+              {t('settings.assistant.enabledHint')}
+            </p>
+          </div>
+        </div>
+      </SettingsCard>
+    </div>
   );
 }
 

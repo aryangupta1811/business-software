@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as PublicRouteImport } from './routes/_public'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
+import { Route as AppAssistantRouteImport } from './routes/_app/assistant'
 import { Route as AppBillRouteImport } from './routes/_app/bill'
 import { Route as AppBillsRouteImport } from './routes/_app/bills'
 import { Route as AppDesignRouteImport } from './routes/_app/design'
@@ -57,6 +58,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppAccountRoute = AppAccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAssistantRoute = AppAssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
   getParentRoute: () => AppRoute,
 } as any)
 const AppBillRoute = AppBillRouteImport.update({
@@ -200,6 +206,7 @@ const PublicResetBusinessIdTokenRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/account': typeof AppAccountRoute
+  '/assistant': typeof AppAssistantRoute
   '/bill': typeof AppBillRoute
   '/bills': typeof AppBillsRoute
   '/design': typeof AppDesignRoute
@@ -231,6 +238,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/account': typeof AppAccountRoute
+  '/assistant': typeof AppAssistantRoute
   '/bill': typeof AppBillRoute
   '/bills': typeof AppBillsRoute
   '/design': typeof AppDesignRoute
@@ -264,6 +272,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/_public': typeof PublicRouteWithChildren
   '/_app/account': typeof AppAccountRoute
+  '/_app/assistant': typeof AppAssistantRoute
   '/_app/bill': typeof AppBillRoute
   '/_app/bills': typeof AppBillsRoute
   '/_app/design': typeof AppDesignRoute
@@ -298,6 +307,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/account'
+    | '/assistant'
     | '/bill'
     | '/bills'
     | '/design'
@@ -329,6 +339,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/account'
+    | '/assistant'
     | '/bill'
     | '/bills'
     | '/design'
@@ -361,6 +372,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/_public'
     | '/_app/account'
+    | '/_app/assistant'
     | '/_app/bill'
     | '/_app/bills'
     | '/_app/design'
@@ -424,6 +436,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AppAccountRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/assistant': {
+      id: '/_app/assistant'
+      path: '/assistant'
+      fullPath: '/assistant'
+      preLoaderRoute: typeof AppAssistantRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/bill': {
@@ -620,6 +639,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
+  AppAssistantRoute: typeof AppAssistantRoute
   AppBillRoute: typeof AppBillRoute
   AppBillsRoute: typeof AppBillsRoute
   AppDesignRoute: typeof AppDesignRoute
@@ -646,6 +666,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
+  AppAssistantRoute: AppAssistantRoute,
   AppBillRoute: AppBillRoute,
   AppBillsRoute: AppBillsRoute,
   AppDesignRoute: AppDesignRoute,

@@ -40,6 +40,8 @@ export interface FakeAnswer {
   headers?: Record<string, string>;
   /** The connection drops: `fetch` rejects, as it does with no network. */
   fail?: boolean;
+  /** An answer that arrives piece by piece (`test/fake-assistant.ts`), instead of `body`. */
+  stream?: ReadableStream<Uint8Array>;
   /** The answer comes only after this promise settles (a request still on its way). */
   wait?: Promise<unknown>;
 }
@@ -86,7 +88,9 @@ export function fakeApi(
     const response =
       status === 204
         ? new Response(null, { status })
-        : Response.json(answer.body ?? null, { status, headers: answer.headers ?? {} });
+        : answer.stream !== undefined
+          ? new Response(answer.stream, { status })
+          : Response.json(answer.body ?? null, { status, headers: answer.headers ?? {} });
     return answer.wait === undefined ? Promise.resolve(response) : answer.wait.then(() => response);
   });
   vi.stubGlobal('fetch', fetchMock);

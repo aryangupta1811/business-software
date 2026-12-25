@@ -23,6 +23,8 @@ export class ApiError extends Error {
 const REQUEST_TIMEOUT_MS = 15_000;
 /** A file of a big quarter takes longer to make. */
 const FILE_TIMEOUT_MS = 60_000;
+/** A streamed answer may take minutes in all, but never goes this long without a word. */
+const QUIET_STREAM_MS = 60_000;
 
 // The session's CSRF token (ADR 0009), from `GET /api/session` or a login. Kept in memory only:
 // a reload asks for it again.
@@ -58,7 +60,7 @@ async function send(
   method: string,
   path: string,
   body: unknown,
-  timeoutMs: number,
+  signal: AbortSignal,
 ): Promise<Response> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
@@ -69,7 +71,7 @@ async function send(
       method,
       headers,
       cache: 'no-store',
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
   } catch {
@@ -108,19 +110,66 @@ async function send(
 
 /** Sends JSON to the API and reads JSON back. */
 export async function apiRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const response = await send(method, path, body, REQUEST_TIMEOUT_MS);
+  const response = await send(method, path, body, AbortSignal.timeout(REQUEST_TIMEOUT_MS));
   // A 204 has no body: null.
   return (await response.json().catch(() => null)) as T;
 }
 
+/**
+ * Sends JSON and hands over the answer line by line as it arrives, one JSON value a line. A
+ * connection that breaks or goes quiet, or a line cut short, is a `network` error.
+ */
+export async function* apiLines<T>(path: string, body: unknown): AsyncGenerator<T, void> {
+  const quiet = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const heard = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      quiet.abort();
+    }, QUIET_STREAM_MS);
+  };
+  heard();
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  try {
+    const response = await send('POST', path, body, quiet.signal);
+    reader = response.body?.getReader();
+    // Holds back the first bytes of a letter whose last ones are still on the way.
+    const decoder = new TextDecoder();
+    let rest = '';
+    for (;;) {
+      const piece = await reader?.read().catch(() => {
+        throw new ApiError(0, 'network');
+      });
+      heard();
+      const lines = (rest + decoder.decode(piece?.value, { stream: true })).split('\n');
+      const ended = piece?.done !== false;
+      rest = ended ? '' : (lines.pop() ?? '');
+      for (const line of lines) if (line.trim() !== '') yield parseLine(line) as T;
+      if (ended) return;
+    }
+  } finally {
+    clearTimeout(timer);
+    // Whoever stopped listening early lets the connection go too.
+    void reader?.cancel().catch(() => undefined);
+  }
+}
+
+function parseLine(line: string): unknown {
+  try {
+    return JSON.parse(line) as unknown;
+  } catch {
+    throw new ApiError(0, 'network');
+  }
+}
+
 /** Asks for a file and hands it to the browser's downloads. Answers its name. */
 export async function apiDownload(path: string, body: unknown): Promise<string> {
-  return saveFile(await send('POST', path, body, FILE_TIMEOUT_MS));
+  return saveFile(await send('POST', path, body, AbortSignal.timeout(FILE_TIMEOUT_MS)));
 }
 
 /** Fetches a file that may still be being made (a `202`): false then, and nothing downloaded. */
 export async function apiFile(path: string): Promise<boolean> {
-  const response = await send('GET', path, undefined, REQUEST_TIMEOUT_MS);
+  const response = await send('GET', path, undefined, AbortSignal.timeout(REQUEST_TIMEOUT_MS));
   if (response.status === 202) return false;
   await saveFile(response);
   return true;

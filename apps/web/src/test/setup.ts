@@ -11,6 +11,7 @@ configure({ asyncUtilTimeout: 5000 });
 
 // The router scrolls to the top on every navigation; jsdom has no layout, so no scrollTo.
 window.scrollTo = () => undefined;
+Element.prototype.scrollIntoView = () => undefined;
 
 // jsdom has <dialog> but not its methods. Enough of the browser's behaviour for our
 // dialogs: open, close with a close event, and Escape closing the open one.

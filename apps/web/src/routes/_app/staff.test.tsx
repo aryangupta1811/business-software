@@ -362,6 +362,18 @@ test('the switches are in groups, with the dependent ones indented', async () =>
   ).toBeInTheDocument();
 });
 
+test('"Ask the assistant" is off for a new login, in a group of its own (09 #10)', async () => {
+  ownerWithStaff();
+  renderAt(`/staff/${CASHIER.id}`);
+  const access = within(await screen.findByRole('region', { name: 'Access' }));
+  const group = within(access.getByRole('group', { name: 'Assistant' }));
+  const ask = group.getByRole('checkbox', { name: 'Ask the assistant' });
+  expect(ask).not.toBeChecked();
+  expect(ask).toHaveAccessibleDescription(/only with what they may already see\.$/);
+  await userEvent.click(ask);
+  expect(ask).toBeChecked();
+});
+
 test('"Cancel bills" is off until the owner turns it on, under "Bill customers"', async () => {
   ownerWithStaff();
   renderAt(`/staff/${CASHIER.id}`);

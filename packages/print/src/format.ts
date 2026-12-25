@@ -1,5 +1,5 @@
 // Numbers and dates on a bill: always Latin digits, whatever the bill language (`02` #17).
-import { formatPaise, type Paise } from '@business-software/shared';
+import { formatPaise, type BillLanguage, type Paise } from '@business-software/shared';
 
 /** 2500 thousandths is "2.5"; 3000 is "3"; 250 is "0.25". */
 export function formatQuantity(thousandths: number): string {
@@ -24,6 +24,15 @@ export function amount(paise: Paise): string {
 export function formatDate(businessDate: string): string {
   const [year, month, day] = businessDate.split('-');
   return `${day ?? ''}-${month ?? ''}-${year ?? ''}`;
+}
+
+/** "2026-11" is "November 2026", or "नवंबर 2026". */
+export function formatMonth(month: string, language: BillLanguage): string {
+  return new Intl.DateTimeFormat(`${language}-IN-u-nu-latn`, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${month}-01T00:00:00Z`));
 }
 
 const IST_MINUTES = 330;

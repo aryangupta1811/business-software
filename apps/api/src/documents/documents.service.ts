@@ -41,6 +41,7 @@ import { CreditNotesService } from '../bills/credit-notes.service.js';
 import { DATABASE } from '../database.module.js';
 import type { Caller } from '../http/session.js';
 import { inBusiness } from '../items/conflicts.js';
+import { SalaryService } from '../salary/salary.service.js';
 import { UdhaarService } from '../udhaar/udhaar.service.js';
 import { ringBell } from './bell.js';
 
@@ -72,6 +73,7 @@ export class DocumentsService {
     @Inject(BillsReadService) private readonly bills: BillsReadService,
     @Inject(CreditNotesService) private readonly creditNotes: CreditNotesService,
     @Inject(UdhaarService) private readonly udhaar: UdhaarService,
+    @Inject(SalaryService) private readonly salary: SalaryService,
   ) {
     this.limit = new RateLimiter(NEW_DOCUMENTS_PER_HOUR, 60 * 60 * 1000, clock);
   }
@@ -150,6 +152,26 @@ export class DocumentsService {
     return this.file(caller, 'udhaar_statement', customerId, documentId, (tx) =>
       tx.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId)),
     );
+  }
+
+  salarySlip(caller: Caller, id: string): Promise<DocumentRequestView> {
+    return inBusiness(this.database, caller, async (tx) => {
+      const data = await this.salary.slipPaper(tx, caller, id);
+      const { month } = data.slip;
+      return this.request(tx, caller, {
+        kind: 'salary_slip',
+        subjectId: id,
+        data,
+        fileName: fileNameOf(`salary ${month} ${data.personName}`),
+        entry: { action: 'salary.slip_requested', entityType: 'salary_month', after: { month } },
+      });
+    });
+  }
+
+  salarySlipFile(caller: Caller, id: string, documentId: string): Promise<DocumentFile> {
+    return this.file(caller, 'salary_slip', id, documentId, async (tx) => [
+      await this.salary.slipPaper(tx, caller, id),
+    ]);
   }
 
   /** The PDF that is already there or on its way, or a new request, and the worker told. */
@@ -239,7 +261,11 @@ export class DocumentsService {
   }
 }
 
-/** "HO/26-27/101" as a file name every computer takes: "HO-26-27-101.pdf". */
+/**
+ * "HO/26-27/101" as a file name every computer takes: "HO-26-27-101.pdf". A name in Hindi letters
+ * is left out of it.
+ */
 function fileNameOf(name: string): string {
-  return `${name.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 90)}.pdf`;
+  const plain = name.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 90);
+  return `${plain.replace(/-+$/, '')}.pdf`;
 }

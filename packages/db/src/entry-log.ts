@@ -104,6 +104,7 @@ export const ENTRY_ACTIONS = {
   'bill.pdf_requested': { reasonRequired: false },
   'credit_note.pdf_requested': { reasonRequired: false },
   'udhaar.statement_requested': { reasonRequired: false }, // after: the period
+  'salary.slip_requested': { reasonRequired: false }, // P2.5 (`05` #24); after: the month
 } as const satisfies Record<string, { reasonRequired: boolean }>;
 
 export type EntryAction = keyof typeof ENTRY_ACTIONS;

@@ -2812,7 +2812,8 @@
     "shortcuts": {
       "go": "Go to Salary",
       "pay": "Pay salary",
-      "advance": "Give an advance"
+      "advance": "Give an advance",
+      "pdf": "Download the salary slip as a PDF"
     }
   },
   "gst": {

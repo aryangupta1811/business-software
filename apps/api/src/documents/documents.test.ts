@@ -14,13 +14,16 @@ import {
 import { startTestDatabase, type TestDatabase } from '@business-software/db/testing';
 import {
   addDays,
+  addMonth,
   businessDate,
   PERMISSIONS,
   type CreditNoteView,
   type DocumentRequestView,
   type ItemView,
   type Permission,
+  type SalarySlip,
   type SavedBillView,
+  type StaffView,
 } from '@business-software/shared';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
@@ -444,6 +447,79 @@ describe('PDFs', () => {
     const clerk = staff(owner, ['customers.view']);
     expect((await look(clerk, statementPath, statement.id)).status).toBe(200);
     expect((await ask(clerk, billPath)).status).toBe(403);
+  });
+
+  describe("a salary slip's", () => {
+    const month = addMonth(today.slice(0, 7), -1);
+
+    /** Someone on 10,000 a month who took an advance of 2,000, with last month finalized. */
+    async function paidPerson(owner: Caller) {
+      const added = await call<StaffView>('POST', '/staff', owner, {
+        name: 'Raju Singh',
+        homeBranchId: owner.branchId,
+        joiningDate: `${month}-01`,
+      });
+      expect(added.status, JSON.stringify(added.body)).toBe(201);
+      const { id } = added.body;
+      const base = `/salary/people/${id}`;
+      const rate = { fromMonth: month, kind: 'monthly', amountPaise: 1_000_000 };
+      expect((await call('POST', `/staff/${id}/salary-rates`, owner, rate)).status).toBe(201);
+      const requestKey = () => crypto.randomUUID();
+      const advance = { requestKey: requestKey(), amountPaise: 200_000, mode: 'cash' };
+      expect((await call('POST', `${base}/advances`, owner, advance)).status).toBe(201);
+      const slip = await call<SalarySlip>('POST', `${base}/months/${month}/finalize`, owner, {
+        requestKey: requestKey(),
+        payablePaise: 800_000,
+      });
+      expect(slip.status, JSON.stringify(slip.body)).toBe(201);
+      return { id, base, path: `/salary/slips/${slip.body.id ?? ''}/pdf` };
+    }
+
+    it('PDF shows the month as it was locked, and stays the same once it is paid', async () => {
+      const owner = await shop();
+      const { base, path } = await paidPerson(owner);
+      const { body } = await ask(owner, path);
+      const file = await fetchFile(owner, path, body.id);
+      expect(file.disposition).toBe(`attachment; filename="salary-${month}-Raju-Singh.pdf"`);
+      expect(drawn[0]).toContain('Raju Singh');
+      expect(drawn[0]).toContain('₹8,000.00');
+      expect(drawn[0]).toContain('Advance still to return: <strong>₹0.00</strong>');
+
+      const paid = { requestKey: crypto.randomUUID(), amountPaise: 300_000, mode: 'upi' };
+      expect((await call('POST', `${base}/payments`, owner, paid)).status).toBe(201);
+      expect((await ask(owner, path)).body).toEqual({ id: body.id, status: 'ready' });
+      const log = await rows(
+        `select after->>'month' as month from entry_log
+          where business_id = $1 and action = 'salary.slip_requested'`,
+        [owner.businessId],
+      );
+      expect(log).toEqual([{ month }, { month }]);
+    });
+
+    it('PDF is the person’s own, and others need the switch and the branch (05 #25)', async () => {
+      const owner = await shop();
+      const other = await shop();
+      const { id, path } = await paidPerson(owner);
+      const self = { ...staff(owner, []), userId: id };
+      const { body } = await ask(self, path);
+      expect((await fetchFile(self, path, body.id)).status).toBe(200);
+
+      const colleague = { ...staff(owner, []), userId: crypto.randomUUID() };
+      const manager = staff(colleague, ['salary.view']);
+      const elsewhere = staff(manager, ['salary.view'], await addBranch(owner));
+      for (const [caller, status] of [
+        [colleague, 403],
+        [elsewhere, 403],
+        [other, 404],
+      ] as const) {
+        expect((await ask(caller, path)).status).toBe(status);
+        expect((await look(caller, path, body.id)).status).toBe(status);
+      }
+      expect((await look(manager, path, body.id)).status).toBe(200);
+      // A bill's address doesn't open it either.
+      const bill = await sell(owner);
+      expect((await look(owner, `/bills/${bill.id}/pdf`, body.id)).status).toBe(404);
+    });
   });
 
   it('tries again when the browser fails', async () => {

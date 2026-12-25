@@ -8,7 +8,7 @@ import {
 } from '@business-software/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ArrowLeft, Banknote } from 'lucide-react';
+import { ArrowLeft, Banknote, FileDown } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ATTENDANCE_KEY } from '../api/attendance';
@@ -19,6 +19,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Kbd, KbdGroup } from '../components/ui/kbd';
 import { cn } from '../lib/cn';
 import { useDateWords } from '../lib/dates';
+import { PdfStatus } from '../printing/pdf-status';
+import { usePdf } from '../printing/use-pdf';
 import { keyLabels } from '../shortcuts/keys';
 import { useShortcut } from '../shortcuts/use-shortcut';
 import { LoadGate } from '../staff/load-gate';
@@ -45,6 +47,7 @@ import { SlipCard } from './slip-card';
 
 const PAY_KEYS = 'Alt+P';
 const ADVANCE_KEYS = 'Alt+A';
+const PDF_KEYS = 'Alt+D';
 
 interface PageProps {
   id: string;
@@ -329,7 +332,7 @@ function Loaded({ id, month: asked, onMonth, person }: PageProps & { person: Sal
               block={row?.block ?? null}
               daysLink={own || may('attendance.view_all') ? id : null}
               onRemove={canAdjust ? (one) => void remove(one.id) : null}
-              actions={draft && actions}
+              actions={slip.id === null ? actions : <SlipPdf id={slip.id} />}
             />
           );
         }}
@@ -415,6 +418,34 @@ function Balance({ label, paise }: { label: string; paise: number }) {
       <dd className={cn('text-figure font-semibold tabular-nums', paise > 0 && 'text-warning')}>
         {formatPaise(paise)}
       </dd>
+    </div>
+  );
+}
+
+/** A finalized month's slip as an A4 PDF, for the owner or the person themselves (`05` #24, #25). */
+function SlipPdf({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const pdf = usePdf();
+  const path = `/api/salary/slips/${id}/pdf`;
+  useShortcut({
+    keys: PDF_KEYS,
+    description: 'salary.shortcuts.pdf',
+    group: 'general',
+    action: () => void pdf.download(path),
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button
+        variant="secondary"
+        aria-busy={pdf.phase(path) === 'making'}
+        aria-keyshortcuts={PDF_KEYS}
+        onClick={() => void pdf.download(path)}
+      >
+        <FileDown aria-hidden="true" />
+        {t('printing.pdf.button')}
+        <Kbd aria-hidden="true">{PDF_KEYS}</Kbd>
+      </Button>
+      <PdfStatus phase={pdf.phase(path)} />
     </div>
   );
 }

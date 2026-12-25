@@ -9,8 +9,6 @@ import {
   and,
   asc,
   bills,
-  branches,
-  businesses,
   creditNotes,
   customers,
   eq,
@@ -39,7 +37,6 @@ import {
   TOP_OWING_COUNT,
   UDHAAR_PAGE_SIZE,
   unpaidEntries,
-  type BillLanguage,
   type OverdueBreakdown,
   type ReminderPreparedInput,
   type StatementPeriod,
@@ -64,6 +61,7 @@ import { CLOCK, type Clock } from '../auth/clock.js';
 import { SESSION_SERVICE, type SessionService } from '../auth/session.service.js';
 import { toView as toCustomerView } from '../customers/customers.service.js';
 import { DATABASE } from '../database.module.js';
+import { shopOnPaper } from '../documents/shop.js';
 import { likeText } from '../http/like.js';
 import { inBusiness } from '../items/conflicts.js';
 import type { Caller } from '../http/session.js';
@@ -407,25 +405,6 @@ export class UdhaarService {
       .from(customers)
       .where(eq(customers.id, customerId));
     if (customer === undefined) throw new NotFoundException({ code: 'customer_not_found' });
-    const [shop] = await tx
-      .select({
-        language: businesses.billLanguage,
-        seller: {
-          businessName: businesses.name,
-          phone: businesses.phone,
-          branchName: branches.name,
-          address: branches.address,
-          pinCode: branches.pinCode,
-          stateCode: branches.stateCode,
-          gstin: branches.gstin,
-          drugLicence: branches.drugLicence,
-          fssai: branches.fssai,
-        },
-      })
-      .from(branches)
-      .innerJoin(businesses, eq(businesses.id, branches.businessId))
-      .where(eq(branches.id, caller.branchId));
-    if (shop === undefined) throw new Error('The caller has no branch');
     const rows = await tx
       .select({
         entry: udhaarEntries,
@@ -443,9 +422,8 @@ export class UdhaarService {
         rows.map(({ entry, ...numbers }) => toEntryView(entry, numbers)),
         period,
       ),
-      seller: shop.seller,
+      ...(await shopOnPaper(tx, caller.branchId)),
       customer,
-      language: shop.language as BillLanguage,
     };
   }
 

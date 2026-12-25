@@ -16,3 +16,14 @@ export function refuseOtherBranch(caller: Caller, homeBranchId: string | null): 
     throw new ForbiddenException({ code: 'other_branch' });
   }
 }
+
+/** Your own salary is always yours to read; anyone else's needs the switch. */
+export function refuseUnseenSalary(caller: Caller, userId: string): void {
+  if (
+    caller.role !== 'owner' &&
+    caller.userId !== userId &&
+    !caller.permissions.includes('salary.view')
+  ) {
+    throw new ForbiddenException({ code: 'forbidden' });
+  }
+}

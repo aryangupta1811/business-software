@@ -23,7 +23,7 @@ import { ZodBodyPipe } from '../http/zod-body.pipe.js';
 import { DocumentsService, type DocumentFile } from './documents.service.js';
 
 /**
- * PDFs (P1.15 PR 2; `02` #30, `03` #14; ADR 0055), each with the permission of the page it is on.
+ * PDFs (P1.15 PR 2; `02` #30, `03` #14, `05` #24; ADR 0055), each with the permission of the page it is on.
  * Asking is a POST, because each time is written in the entry log; it answers `{ id, status }` at
  * once. The file is at `/<id>` below it: `200` with the PDF, `202 { status: 'waiting' }` while the
  * worker makes it, `409 document_failed` when it couldn't.
@@ -94,6 +94,28 @@ export class DocumentsController {
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
     return answerFile(response, await this.documents.statementFile(caller, id, documentId));
+  }
+
+  /** A finalized month's slip. Always your own; anyone else's needs `salary.view` (`05` #25). */
+  @Permission('session.own')
+  @Post('salary/slips/:id/pdf')
+  @HttpCode(200)
+  salarySlip(
+    @CurrentCaller() caller: Caller,
+    @Param('id', UuidPipe) id: string,
+  ): Promise<DocumentRequestView> {
+    return this.documents.salarySlip(caller, id);
+  }
+
+  @Permission('session.own')
+  @Get('salary/slips/:id/pdf/:documentId')
+  async salarySlipFile(
+    @CurrentCaller() caller: Caller,
+    @Param('id', UuidPipe) id: string,
+    @Param('documentId', UuidPipe) documentId: string,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ) {
+    return answerFile(response, await this.documents.salarySlipFile(caller, id, documentId));
   }
 }
 

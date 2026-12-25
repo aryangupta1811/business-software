@@ -1,10 +1,12 @@
 // What a bill says, in each bill language (`02` #17). GSTIN, HSN, CGST, SGST and IGST are the
 // names the law and the GST portal use, so they stay in Latin letters in every language.
 import type {
+  AdjustmentKind,
   BillDocument,
   BillLanguage,
   RefundMode,
   ReturnReason,
+  SalaryKind,
   UdhaarEntryKind,
 } from '@business-software/shared';
 
@@ -75,6 +77,39 @@ export interface Labels {
     closing: { owes: string; advance: string; settled: string };
     /** Each kind of line; a bill's or credit note's number follows it. */
     kinds: Record<UdhaarEntryKind, string>;
+  };
+  /** A finalized month's salary slip (`05` #22, #24). Amounts and counts come in ready to print. */
+  salary: {
+    title: string;
+    /** The title for the month someone left (`05` #4). */
+    settlement: string;
+    employee: string;
+    month: string;
+    rate: string;
+    rates: Record<SalaryKind, (amount: string) => string>;
+    earned: string;
+    takenOff: string;
+    basic: string;
+    absent: string;
+    offDayWork: string;
+    overtime: string;
+    adjustments: Record<AdjustmentKind, string>;
+    recovery: string;
+    payable: string;
+    /** What is still to return once this month's part is off. */
+    advanceLeft: string;
+    days: (count: number) => string;
+    ofDays: (days: number, total: number) => string;
+    leaveBeyond: (count: number, quota: number) => string;
+    overtimeAt: (hours: number, rate: string) => string;
+    /** Overtime was marked, but this person has no overtime rate. */
+    overtimeUnpaid: (hours: number) => string;
+    attendance: string;
+    counts: Record<
+      'present' | 'halfDay' | 'absent' | 'paidLeave' | 'weeklyOff' | 'holiday' | 'late',
+      string
+    >;
+    signature: string;
   };
 }
 
@@ -178,6 +213,43 @@ const en: Labels = {
       credit_note: 'Credit note',
     },
   },
+  salary: {
+    title: 'Salary slip',
+    settlement: 'Final settlement',
+    employee: 'Employee',
+    month: 'Month',
+    rate: 'Salary',
+    rates: { monthly: (amount) => `${amount} a month`, daily: (amount) => `${amount} a day` },
+    earned: 'Earned',
+    takenOff: 'Taken off',
+    basic: 'Basic',
+    absent: 'Less days absent',
+    offDayWork: 'Work on days off',
+    overtime: 'Overtime',
+    adjustments: { addition: 'Bonus or extra pay', deduction: 'Deduction', fine: 'Fine' },
+    recovery: 'Advance taken off',
+    payable: 'To pay',
+    advanceLeft: 'Advance still to return',
+    days: (count) => (count === 1 ? '1 day' : `${String(count)} days`),
+    ofDays: (days, total) => `${String(days)} of ${String(total)} days`,
+    leaveBeyond: (count, quota) =>
+      `includes ${String(count)} paid ${count === 1 ? 'leave' : 'leaves'} beyond the ${String(quota)} allowed`,
+    overtimeAt: (hours, rate) =>
+      `${String(hours)} ${hours === 1 ? 'hour' : 'hours'} at ${rate} an hour`,
+    overtimeUnpaid: (hours) =>
+      `${String(hours)} ${hours === 1 ? 'hour' : 'hours'}, no overtime rate set`,
+    attendance: 'Days this month',
+    counts: {
+      present: 'Present',
+      halfDay: 'Half days',
+      absent: 'Absent',
+      paidLeave: 'Paid leave',
+      weeklyOff: 'Weekly offs',
+      holiday: 'Shop holidays',
+      late: 'Late',
+    },
+    signature: "Employee's signature",
+  },
 };
 
 const hi: Labels = {
@@ -279,6 +351,41 @@ const hi: Labels = {
       bill_cancelled: 'रद्द बिल',
       credit_note: 'क्रेडिट नोट',
     },
+  },
+  salary: {
+    title: 'वेतन पर्ची',
+    settlement: 'आख़िरी हिसाब',
+    employee: 'कर्मचारी',
+    month: 'महीना',
+    rate: 'वेतन',
+    rates: { monthly: (amount) => `${amount} प्रति माह`, daily: (amount) => `${amount} प्रति दिन` },
+    earned: 'कमाई',
+    takenOff: 'कटौती',
+    basic: 'मूल वेतन',
+    absent: 'ग़ैरहाज़िर दिनों की कटौती',
+    offDayWork: 'छुट्टी के दिन काम',
+    overtime: 'ओवरटाइम',
+    adjustments: { addition: 'बोनस या अतिरिक्त पैसा', deduction: 'कटौती', fine: 'जुर्माना' },
+    recovery: 'एडवांस की कटौती',
+    payable: 'कुल देना',
+    advanceLeft: 'एडवांस अभी लौटाना बाकी',
+    days: (count) => `${String(count)} दिन`,
+    ofDays: (days, total) => `${String(total)} में से ${String(days)} दिन`,
+    leaveBeyond: (count, quota) =>
+      `${String(quota)} से ऊपर की ${String(count)} सवेतन ${count === 1 ? 'छुट्टी' : 'छुट्टियाँ'} शामिल`,
+    overtimeAt: (hours, rate) => `${String(hours)} ${hours === 1 ? 'घंटा' : 'घंटे'}, ${rate} प्रति घंटा`,
+    overtimeUnpaid: (hours) => `${String(hours)} ${hours === 1 ? 'घंटा' : 'घंटे'}, ओवरटाइम रेट तय नहीं`,
+    attendance: 'इस महीने के दिन',
+    counts: {
+      present: 'मौजूद',
+      halfDay: 'आधे दिन',
+      absent: 'अनुपस्थित',
+      paidLeave: 'सवेतन छुट्टी',
+      weeklyOff: 'साप्ताहिक छुट्टियाँ',
+      holiday: 'दुकान की छुट्टियाँ',
+      late: 'देर से',
+    },
+    signature: 'कर्मचारी के हस्ताक्षर',
   },
 };
 

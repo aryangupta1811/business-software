@@ -2,12 +2,17 @@
 // engine that prices real bills, so the printed sums add up exactly as a saved bill's do.
 import {
   calculateBill,
+  monthCounts,
+  monthDates,
+  monthPay,
   priceCreditNote,
   statementFigures,
   type BillDetailView,
   type BillLanguage,
   type BillLineInput,
   type CreditNoteView,
+  type SalaryDay,
+  type SalarySlipPaper,
   type StatementLine,
   type TaxScheme,
   type UdhaarStatementView,
@@ -225,6 +230,56 @@ export function sampleStatement({
     ...statementFigures(ledger, period),
     seller: sampleBill().seller,
     customer: { name: 'Meena Devi', phone: '9123456780' },
+    language,
+  };
+}
+
+/** November of a helper on Rs 12,000 a month, with something on every line of the slip. */
+export function sampleSalarySlip({
+  language = 'en',
+}: Pick<SampleOptions, 'language'> = {}): SalarySlipPaper {
+  const month = '2026-11';
+  const special: Record<string, Partial<SalaryDay>> = {
+    '2026-11-03': { status: 'absent' },
+    '2026-11-09': { status: 'half_day' },
+    '2026-11-12': { status: 'paid_leave' },
+    '2026-11-13': { status: 'paid_leave' },
+    '2026-11-15': { offDay: true, overtimeMinutes: 90 },
+    '2026-11-20': { late: true },
+  };
+  const days = monthDates(month).map((date): SalaryDay => {
+    const day: SalaryDay = {
+      ...{ date, status: 'present', late: false, overtimeMinutes: 0, marked: true, offDay: false },
+    };
+    return { ...day, ...special[date] };
+  });
+  const adjustments = [
+    { id: 'a1', kind: 'addition' as const, amountPaise: 50_000, reason: 'Diwali' },
+    { id: 'a2', kind: 'fine' as const, amountPaise: 10_000, reason: 'Broke a glass jar' },
+  ];
+  const advancePaise = 400_000;
+  const terms = {
+    rate: { kind: 'monthly' as const, amountPaise: 1_200_000 },
+    overtimeRatePaise: 6_000,
+    paidLeavesPerMonth: 1,
+    settlement: false,
+  };
+  const pay = monthPay({
+    ...terms,
+    ...{ month, days, adjustments, advancePaise },
+    plan: { perMonthPaise: 200_000, capPercent: 50 },
+  });
+  return {
+    seller: sampleBill().seller,
+    personName: 'Raju Singh',
+    slip: {
+      ...pay,
+      ...terms,
+      month,
+      counts: monthCounts(days),
+      adjustments,
+      advanceAfterPaise: advancePaise - pay.recoveryPaise,
+    },
     language,
   };
 }

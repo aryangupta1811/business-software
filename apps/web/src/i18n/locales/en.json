@@ -2481,5 +2481,75 @@
       "byQuantity": "By quantity",
       "empty": "Nothing sold in this period."
     }
+  },
+  "gst": {
+    "title": "GST summary",
+    "lead": "What you sold and the GST on it, for your chartered accountant (CA). The Excel file follows the tables of the GSTR-1 return.",
+    "span": {
+      "label": "Period",
+      "month": "Month",
+      "quarter": "Quarter"
+    },
+    "quarter": "{{from}} to {{to}}",
+    "previous": "Earlier period",
+    "next": "Later period",
+    "gstin": "GSTIN",
+    "noGstin": "Without a GSTIN",
+    "gstinOption": "{{gstin}}, {{branches}}",
+    "download": "Download Excel file",
+    "preparing": "Making the file…",
+    "downloaded": "{{name}} is in your downloads.",
+    "downloadFailed": "Couldn't make the file. Try again.",
+    "offline": "Couldn't reach the server, so no file was made. Try again.",
+    "checkTitle": "Ask your CA to check this before filing",
+    "check": "This app doesn't file GST returns. The file is a summary to check, not an upload for the GST portal.",
+    "unfinished": "This period isn't over yet. Bills made later will be missing from the file.",
+    "empty": "No bills in this period. You can still download the file: a return with nothing in it has to be filed too.",
+    "emptyPlain": "No bills in this period.",
+    "composition": "Your shop is on the composition scheme: its bills carry no GST. This page shows your sales. Your CA works out the tax.",
+    "unregistered": "Your shop isn't registered for GST, so there is no return to file. This page shows your sales.",
+    "figures": {
+      "taxable": "Taxed sales, before GST",
+      "gst": "GST charged",
+      "nil": "Sales at 0% GST",
+      "sales": "Sales",
+      "bills": "Bills",
+      "returns": "Credit notes: {{count}}",
+      "net": "less returns"
+    },
+    "sales": {
+      "title": "Sales by GSTR-1 table",
+      "table": "Table",
+      "taxable": "Before GST",
+      "total": "With GST",
+      "b2b": "To businesses with a GSTIN",
+      "b2cl": "To customers in other states, bills above ₹1 lakh",
+      "b2cs": "To all other customers, less returns",
+      "nil": "Items at 0% GST, less returns",
+      "cdnr": "Returns from businesses",
+      "cdnur": "Returns on bills above ₹1 lakh",
+      "net": "Total",
+      "number": "Table {{number}}",
+      "plain_one": "There is also {{count}} bill without GST in this period, {{amount}} less returns. It is not in this table.",
+      "plain_other": "There are also {{count}} bills without GST in this period, {{amount}} less returns. They are not in this table."
+    },
+    "documents": {
+      "title": "Bill numbers used",
+      "bills": "Bills",
+      "creditNotes": "Credit notes",
+      "run": "{{from}} to {{to}}",
+      "count": "{{total}} used, {{cancelled}} cancelled",
+      "none": "No bill was numbered in this period."
+    },
+    "purchases": {
+      "title": "GST on purchases",
+      "caption": "to claim back, on supplier bills you entered",
+      "taxable": "Before GST",
+      "bills": "Supplier bills",
+      "cancelled": "Older bills cancelled, taken off",
+      "blocked": "GST you can't claim back",
+      "none": "No supplier bills entered in this period.",
+      "note": "Your CA matches this with GSTR-2B before claiming it back."
+    }
   }
 }

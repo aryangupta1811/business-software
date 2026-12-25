@@ -16,6 +16,7 @@ import { Route as AppAccountRouteImport } from './routes/_app/account'
 import { Route as AppBillRouteImport } from './routes/_app/bill'
 import { Route as AppBillsRouteImport } from './routes/_app/bills'
 import { Route as AppDesignRouteImport } from './routes/_app/design'
+import { Route as AppGstRouteImport } from './routes/_app/gst'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as PublicForgotPasswordRouteImport } from './routes/_public/forgot-password'
 import { Route as PublicLoginRouteImport } from './routes/_public/login'
@@ -69,6 +70,11 @@ const AppBillsRoute = AppBillsRouteImport.update({
 const AppDesignRoute = AppDesignRouteImport.update({
   id: '/design',
   path: '/design',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppGstRoute = AppGstRouteImport.update({
+  id: '/gst',
+  path: '/gst',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
@@ -185,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/bill': typeof AppBillRoute
   '/bills': typeof AppBillsRoute
   '/design': typeof AppDesignRoute
+  '/gst': typeof AppGstRoute
   '/settings': typeof AppSettingsRoute
   '/forgot-password': typeof PublicForgotPasswordRoute
   '/login': typeof PublicLoginRoute
@@ -213,6 +220,7 @@ export interface FileRoutesByTo {
   '/bill': typeof AppBillRoute
   '/bills': typeof AppBillsRoute
   '/design': typeof AppDesignRoute
+  '/gst': typeof AppGstRoute
   '/settings': typeof AppSettingsRoute
   '/forgot-password': typeof PublicForgotPasswordRoute
   '/login': typeof PublicLoginRoute
@@ -243,6 +251,7 @@ export interface FileRoutesById {
   '/_app/bill': typeof AppBillRoute
   '/_app/bills': typeof AppBillsRoute
   '/_app/design': typeof AppDesignRoute
+  '/_app/gst': typeof AppGstRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_public/forgot-password': typeof PublicForgotPasswordRoute
   '/_public/login': typeof PublicLoginRoute
@@ -274,6 +283,7 @@ export interface FileRouteTypes {
     | '/bill'
     | '/bills'
     | '/design'
+    | '/gst'
     | '/settings'
     | '/forgot-password'
     | '/login'
@@ -302,6 +312,7 @@ export interface FileRouteTypes {
     | '/bill'
     | '/bills'
     | '/design'
+    | '/gst'
     | '/settings'
     | '/forgot-password'
     | '/login'
@@ -331,6 +342,7 @@ export interface FileRouteTypes {
     | '/_app/bill'
     | '/_app/bills'
     | '/_app/design'
+    | '/_app/gst'
     | '/_app/settings'
     | '/_public/forgot-password'
     | '/_public/login'
@@ -409,6 +421,13 @@ declare module '@tanstack/react-router' {
       path: '/design'
       fullPath: '/design'
       preLoaderRoute: typeof AppDesignRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/gst': {
+      id: '/_app/gst'
+      path: '/gst'
+      fullPath: '/gst'
+      preLoaderRoute: typeof AppGstRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings': {
@@ -566,6 +585,7 @@ interface AppRouteChildren {
   AppBillRoute: typeof AppBillRoute
   AppBillsRoute: typeof AppBillsRoute
   AppDesignRoute: typeof AppDesignRoute
+  AppGstRoute: typeof AppGstRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAttendanceMonthRoute: typeof AppAttendanceMonthRoute
@@ -589,6 +609,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppBillRoute: AppBillRoute,
   AppBillsRoute: AppBillsRoute,
   AppDesignRoute: AppDesignRoute,
+  AppGstRoute: AppGstRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
   AppAttendanceMonthRoute: AppAttendanceMonthRoute,

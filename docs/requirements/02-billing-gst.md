@@ -110,3 +110,4 @@ None.
 - 2026-11-24 — Sitting 3: #18's export gains a purchase register sheet (`04` #12). No earlier point changed.
 - 2026-12-23 — Owner (session 39, v1 review): **Hinglish removed.** #17 now offers English or Hindi. Migration 0023 moves any shop that printed in Hinglish to English; bills store no language, so old bills reprint in the shop's language.
 - 2026-12-25 — P1.16 design answers (owner took every recommendation): added #35–#42. They fill in #13 and #15; no earlier point changed.
+- 2026-12-25 — P1.17 built #18 (`docs/plans/2026-12-25-p1.17-gst-export-design.md`, ADR 0053). Claude's calls, for the owner to confirm: one Excel file in English, per GSTIN, for a month or a quarter; the owner only, and each download in the entry log; units as the portal's codes; purchases count on the day they were entered, and one cancelled later comes off in the month of its cancellation. No earlier point changed.

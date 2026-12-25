@@ -9,7 +9,7 @@ import { AttendanceTabs } from '../../attendance/tabs';
 import { Button } from '../../components/ui/button';
 import { Field } from '../../components/ui/field';
 import { Select } from '../../components/ui/select';
-import { useDateWords } from '../../lib/dates';
+import { shiftMonth, useDateWords } from '../../lib/dates';
 import { LoadGate } from '../../staff/load-gate';
 
 /**
@@ -26,13 +26,6 @@ export const Route = createFileRoute('/_app/attendance/month')({
       : {}),
   }),
 });
-
-/** The month before or after `month` (`YYYY-MM`). */
-function shiftMonth(month: string, by: number): string {
-  const [year = 0, number = 1] = month.split('-').map(Number);
-  const at = new Date(Date.UTC(year, number - 1 + by, 1));
-  return `${String(at.getUTCFullYear())}-${String(at.getUTCMonth() + 1).padStart(2, '0')}`;
-}
 
 interface Choice {
   id: string;

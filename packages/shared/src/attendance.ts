@@ -64,7 +64,8 @@ export function monthDates(month: string): string[] {
 
 const isoDate = () => z.string({ error: 'required' }).refine(isCalendarDate, { error: 'invalid' });
 
-export const isoMonth = () => z.string({ error: 'required' }).regex(MONTH_PATTERN, { error: 'invalid' });
+export const isoMonth = () =>
+  z.string({ error: 'required' }).regex(MONTH_PATTERN, { error: 'invalid' });
 
 // ---- What a day is ----
 

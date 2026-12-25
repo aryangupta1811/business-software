@@ -71,6 +71,9 @@ export const PERMISSIONS = [
   // P1.8: see stock and its history; opening stock and adjustments (`01` #11).
   'stock.view',
   'stock.adjust',
+  // P2.1: suppliers and purchase entries; cancelling one (`04` #14, #15). Off unless the owner turns them on.
+  'purchases.enter',
+  'purchases.cancel',
   // P1.13: the billing page, its catalogue copy and held bills (`02`).
   'billing.sell',
   // P1.13: discounts up to the person's limit (`02` #12); the owner sets each staff login's limit.

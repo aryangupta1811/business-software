@@ -181,8 +181,8 @@ describe('purchaseTaxKind', () => {
   it('compares the states, and is none without a GSTIN', () => {
     const kind = (supplierGstin: string | null, supplierStateCode: string) =>
       purchaseTaxKind({ supplierGstin, supplierStateCode, branchStateCode: '09' });
-    expect(kind('09AAACH7409R1ZZ', '09')).toBe('cgst-sgst');
-    expect(kind('27AAACH7409R1ZZ', '27')).toBe('igst');
+    expect(kind('09ABCDE1234F1Z0', '09')).toBe('cgst-sgst');
+    expect(kind('27ABCDE1234F1Z0', '27')).toBe('igst');
     expect(kind(null, '27')).toBe('none');
   });
 });

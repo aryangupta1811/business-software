@@ -163,7 +163,7 @@ export interface BillListPage {
   next: string | null;
 }
 
-const calendarDate = () =>
+export const calendarDate = () =>
   z.string({ error: 'invalid' }).refine(isCalendarDate, { error: 'invalid' });
 
 /** `GET /api/bills?q=&from=&to=&branch=&after=`: dates are business days, both included. */

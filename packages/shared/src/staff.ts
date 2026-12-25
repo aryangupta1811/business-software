@@ -43,6 +43,8 @@ export const STAFF_SWITCHES: readonly StaffSwitch[] = [
   { permission: 'items.view_cost', group: 'items', default: false, parent: 'items.view' },
   { permission: 'stock.view', group: 'stock', default: true, parent: null },
   { permission: 'stock.adjust', group: 'stock', default: false, parent: 'stock.view' },
+  { permission: 'purchases.enter', group: 'stock', default: false, parent: 'items.view' },
+  { permission: 'purchases.cancel', group: 'stock', default: false, parent: 'purchases.enter' },
   { permission: 'attendance.mark', group: 'attendance', default: false, parent: null },
   { permission: 'attendance.view_all', group: 'attendance', default: false, parent: null },
 ];

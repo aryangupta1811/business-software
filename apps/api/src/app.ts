@@ -42,6 +42,8 @@ import { DashboardController } from './dashboard/dashboard.controller.js';
 import { DashboardService } from './dashboard/dashboard.service.js';
 import { DEMO_ENABLED, DemoController } from './demo/demo.controller.js';
 import { UnhandledErrorFilter } from './error-filter.js';
+import { GstController } from './gst/gst.controller.js';
+import { GstService } from './gst/gst.service.js';
 import { HealthController } from './health.controller.js';
 import { createMailer, MAILER, type Mailer } from './mail/mailer.js';
 import { httpRules } from './http/http-rules.js';
@@ -102,6 +104,7 @@ export const API_CONTROLLERS = [
   UdhaarController,
   DemoController,
   DashboardController,
+  GstController,
 ];
 
 export interface AppOptions {
@@ -165,6 +168,7 @@ class ApiModule {
         HolidaysService,
         UdhaarService,
         DashboardService,
+        GstService,
         // One Argon2 queue for signup and logins (ADR 0038).
         { provide: HASH_GATE, useValue: options.hashGate ?? new HashGate() },
         {

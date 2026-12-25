@@ -18,6 +18,13 @@ export interface DateWords {
   weekdayName: (day: number) => string;
 }
 
+/** The month `by` months after `month` (`YYYY-MM`), or before it. */
+export function shiftMonth(month: string, by: number): string {
+  const [year = 0, number = 1] = month.split('-').map(Number);
+  const at = new Date(Date.UTC(year, number - 1 + by, 1));
+  return `${String(at.getUTCFullYear())}-${String(at.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 /** Dates written in the reader's language. Dates are IST calendar days, so they are read as UTC. */
 export function dateWords(language: string): DateWords {
   const locale = LOCALES[language] ?? 'en-IN';

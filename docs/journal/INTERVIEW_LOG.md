@@ -46,7 +46,7 @@ Update this as the project grows.
 | Modules | 10 (00–09) | `docs/requirements/` |
 | ADRs | 52 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 3,603 (2026-12-25, with purchases): 1,287 shared, 173 print, 973 web, 459 db, 711 api | `pnpm test` |
+| Automated tests | 3,674 (2026-12-25, with the GST summary): 1,320 shared, 173 print, 981 web, 460 db, 740 api | `pnpm test` |
 | Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
@@ -2684,3 +2684,33 @@ Entry format:
 - **What happened:** adding a brand-new item from a supplier's bill opened the form with the cursor on the box itself, not in Name, and forgot the name just typed in the search. Every test passed, because each test looked for the Name field and filled it.
 - **Fix:** the form starts with what was typed (a word becomes the name, a code becomes the barcode) and the cursor is in Name. There is a test for both.
 - **Lesson:** a test proves a job can be done. Only doing the job by keyboard shows how many extra keys it takes.
+
+### 2026-12-25 — A GST summary that only adds up, never multiplies `#gst` `#money` `#decision`
+
+- **Problem:** the accountant's file must match the printed bills to the paisa. Working the tax out again from "value × rate" would round differently from the bill and be a paisa off.
+- **Choice:** the export only adds up paise already saved with each bill line, credit note line and purchase line.
+- **It checks itself every time:** the sum of the lines must equal the sum of the bill headers, and each list written to the file must equal its total. If not, there is no file. No file is better than a wrong return.
+- **How I checked it from outside:** a separate script downloaded the file, unzipped it, added up each sheet and compared it with plain SQL on the bill headers. All equal.
+
+### 2026-12-25 — Why the accountant gets Excel and not CSV `#gst` `#security` `#decision` → ADR 0053
+
+- **CSV loses data:** Excel opens HSN `0401` as the number 401.
+- **CSV can be dangerous:** a customer named `=HYPERLINK(…)` runs as a formula (CSV injection).
+- **Choice:** a real `.xlsx` with typed cells. An xlsx is a ZIP of XML files, and Node already has the compression and the CRC-32 checksum, so our writer is about 250 lines and needs no library.
+- **Trade-off:** we own that code. It only writes values, no formulas or charts, which keeps it small.
+
+### 2026-12-25 — A report made of many queries needs one snapshot `#database` `#concept`
+
+- **Problem:** the summary runs about eight queries. A bill saved between two of them would be in one table and not in the other.
+- **Fix:** one `REPEATABLE READ`, read-only transaction. Every query sees the shop as it was at the first one, and other counters keep selling: readers don't block writers in PostgreSQL (MVCC).
+- **Catch:** a read-only transaction can't write the "GST file downloaded" entry, so that is saved in its own transaction, before the file is sent.
+
+### 2026-12-25 — A cursor keeps memory flat `#database` `#backend` `#concept`
+
+- **Problem:** a quarter can have tens of thousands of rows, and the server is small.
+- **Fix:** a database cursor hands over 1,000 rows at a time; each batch is compressed and dropped. 20,010 bills took about 1.5 s and 40 MB on my laptop.
+
+### 2026-12-25 — Python kept a cookie back that Chrome would send `#security` `#gotcha`
+
+- **What happened:** my checking script logged in and was then logged out at once.
+- **Why:** the session cookie is `Secure`. Browsers treat `http://127.0.0.1` as safe and send it; Python's cookie jar only sends it over HTTPS. Before that, the API refused the script with a 403 because its `Origin` header named another port: the cross-site check doing its job.

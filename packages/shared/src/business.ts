@@ -90,6 +90,12 @@ export const PERMISSIONS = [
   // P2.3: mark the branch's attendance; see other people's attendance (`05` #25, #26).
   'attendance.mark',
   'attendance.view_all',
+  // P2.4: see other people's salaries and slips; set them; give advances; finalize and pay
+  // (`05` #25, #26). Off unless the owner turns them on.
+  'salary.view',
+  'salary.set',
+  'salary.advance',
+  'salary.pay',
   // P2.10: the branch's sales, its profit and what customers owe, on a staff login's home page
   // (`08` #10). Off unless the owner turns them on.
   'dashboard.sales',

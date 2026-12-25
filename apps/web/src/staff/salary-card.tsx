@@ -4,7 +4,7 @@ import {
   parseRupees,
   SALARY_KINDS,
   type SalaryKind,
-  type StaffView,
+  type SalaryRateView,
 } from '@business-software/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
@@ -20,19 +20,26 @@ import { Select } from '../components/ui/select';
 import { useDateWords } from '../lib/dates';
 import { useFieldError } from '../lib/field-error';
 import { formText } from '../lib/form-data';
+import { SALARY_KEY } from '../salary/api';
 import { AccountCard } from '../settings/account-card';
-import { monthOptions } from './record-form';
+import { rateMonths } from './record-form';
 import { salaryLine } from './summary';
-
-/** A year of months to start from: this month and the next eleven. */
-const MONTHS_OFFERED = 12;
 
 /**
  * A person's salary history and "Change salary" (P2.3 design §6; Module 05 #3, #30). A change
  * starts from the 1st of this month or a later one; the old rates stay on record, so a month
- * can always be worked out again.
+ * can always be worked out again. A month with no salary at all can still get one (P2.4).
  */
-export function SalaryCard({ person }: { person: StaffView }) {
+export function SalaryCard({
+  person,
+  startMonth,
+  canChange = true,
+}: {
+  person: { id: string; name: string; joiningDate: string };
+  /** The month to offer first; this month without it. */
+  startMonth?: string | undefined;
+  canChange?: boolean;
+}) {
   const { t } = useTranslation();
   const words = useDateWords();
   const rates = useSalaryRates(person.id);
@@ -69,22 +76,25 @@ export function SalaryCard({ person }: { person: StaffView }) {
             ))}
           </ul>
         )}
-        <div>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setNotice(null);
-              setOpen(true);
-            }}
-          >
-            {t(person.salary === null ? 'staff.salaryCard.set' : 'staff.salaryCard.change')}
-          </Button>
-        </div>
+        {canChange && rates.data !== undefined && (
+          <div>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setNotice(null);
+                setOpen(true);
+              }}
+            >
+              {t(list.length === 0 ? 'staff.salaryCard.set' : 'staff.salaryCard.change')}
+            </Button>
+          </div>
+        )}
       </div>
       <SalaryDialog
         open={open}
         person={person}
-        thisMonth={thisMonth}
+        rates={list}
+        startMonth={startMonth ?? thisMonth}
         onSaved={(month) => {
           setNotice(t('staff.salaryCard.saved', { month: words.shortMonth(month) }));
           setOpen(false);
@@ -100,18 +110,22 @@ export function SalaryCard({ person }: { person: StaffView }) {
 function SalaryDialog({
   open,
   person,
-  thisMonth,
+  rates,
+  startMonth,
   onSaved,
   onClose,
 }: {
   open: boolean;
-  person: StaffView;
-  thisMonth: string;
+  person: { id: string; name: string; joiningDate: string };
+  /** Newest start first. */
+  rates: readonly SalaryRateView[];
+  startMonth: string;
   onSaved: (month: string) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const words = useDateWords();
+  const today = businessDate(new Date());
   const errorText = useFieldError();
   const queryClient = useQueryClient();
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -142,6 +156,7 @@ function SalaryDialog({
     try {
       await addSalaryRate(person.id, { fromMonth, kind, amountPaise });
       void queryClient.invalidateQueries({ queryKey: STAFF_KEY });
+      void queryClient.invalidateQueries({ queryKey: SALARY_KEY });
       onSaved(fromMonth);
     } catch (error) {
       if (error instanceof ApiError && error.code === 'invalid_body') setProblems(error.fields);
@@ -163,10 +178,10 @@ function SalaryDialog({
           error={errorText('fromMonth', problems.fromMonth)}
         >
           {(props) => (
-            <Select {...props} name="fromMonth" defaultValue={thisMonth}>
-              {monthOptions(businessDate(new Date()), MONTHS_OFFERED).map((month) => (
+            <Select {...props} name="fromMonth" defaultValue={startMonth}>
+              {rateMonths(today, { joiningDate: person.joiningDate, rates }).map((month) => (
                 <option key={month} value={month}>
-                  {month === thisMonth
+                  {month === today.slice(0, 7)
                     ? t('staff.salaryCard.thisMonth', { month: words.shortMonth(month) })
                     : words.shortMonth(month)}
                 </option>
@@ -176,7 +191,7 @@ function SalaryDialog({
         </Field>
         <Field label={t('staff.salaryCard.kind')}>
           {(props) => (
-            <Select {...props} name="kind" defaultValue={person.salary?.kind ?? 'monthly'}>
+            <Select {...props} name="kind" defaultValue={rates[0]?.kind ?? 'monthly'}>
               {SALARY_KINDS.map((kind) => (
                 <option key={kind} value={kind}>
                   {t(`staff.salaryCard.${kind}`)}

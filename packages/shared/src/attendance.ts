@@ -64,6 +64,9 @@ export function monthDates(month: string): string[] {
 
 const isoDate = () => z.string({ error: 'required' }).refine(isCalendarDate, { error: 'invalid' });
 
+/** True for a month written `YYYY-MM`. */
+export const isMonth = (value: string) => MONTH_PATTERN.test(value);
+
 export const isoMonth = () =>
   z.string({ error: 'required' }).regex(MONTH_PATTERN, { error: 'invalid' });
 
@@ -77,6 +80,8 @@ export interface RegisterPerson {
   /** 0 = Sunday … 6 = Saturday; null = no weekly off. */
   weeklyOffDay: number | null;
   homeBranchId: string;
+  /** The days between leaving and coming back, both ends included (P2.4). */
+  breaks: readonly { from: string; to: string }[];
 }
 
 /** A live shop holiday; `branchId` null closes every branch (`05` #31). */
@@ -101,7 +106,8 @@ export interface DayState extends MarkedDay {
  * What a person's day is (`05` #29): their mark if somebody made one, else the default. The
  * default is weekly off on the person's weekly off day, a holiday on a shop holiday for their
  * branch or every branch, and present on any other day. Null when they aren't on the register
- * that day: before their joining date, or after the day they were deactivated.
+ * that day: before their joining date, after the day they were deactivated, or between leaving
+ * and coming back.
  */
 export function dayStatus(
   person: RegisterPerson,
@@ -111,6 +117,7 @@ export function dayStatus(
 ): DayState | null {
   if (date < person.joiningDate) return null;
   if (person.deactivatedOn !== null && date > person.deactivatedOn) return null;
+  if (person.breaks.some(({ from, to }) => from <= date && date <= to)) return null;
   if (mark !== null) {
     return {
       status: mark.status,
@@ -228,9 +235,20 @@ export function salaryRateFor<Rate extends SalaryRate>(
   return found;
 }
 
-/** `05` #30: a new rate starts from this month or a later one, never an earlier one. */
-export function salaryRateProblem(fromMonth: string, today: string): 'past_month' | null {
-  return fromMonth < today.slice(0, 7) ? 'past_month' : null;
+/**
+ * `05` #30: a changed salary starts from this month or a later one, never an earlier one. A month
+ * with no salary at all can still be given one, back to the joining month, or it could never be
+ * paid (P2.4 design, 9.2). `rates` are in the order they were made.
+ */
+export function salaryRateProblem(
+  fromMonth: string,
+  today: string,
+  person: { joiningDate: string; rates: readonly SalaryRate[] },
+): 'past_month' | null {
+  if (fromMonth >= today.slice(0, 7)) return null;
+  const free =
+    fromMonth >= person.joiningDate.slice(0, 7) && salaryRateFor(person.rates, fromMonth) === null;
+  return free ? null : 'past_month';
 }
 
 // ---- Requests ----
@@ -364,6 +382,8 @@ export interface RegisterRow extends DayState {
   paidLeavesPerMonth: number;
   /** Paid leaves marked this month, the date's month. */
   paidLeavesUsed: number;
+  /** The person's month is finalized: this day can't change any more (`05` #19). */
+  locked: boolean;
 }
 
 export interface RegisterView {
@@ -396,6 +416,8 @@ export interface MonthView {
   paidLeavesPerMonth: number;
   days: MonthDay[];
   counts: MonthCounts;
+  /** The month is finalized: these are the days it was paid for (`05` #19). */
+  locked: boolean;
 }
 
 /** `409 changed`: somebody saved this day first; here is what is there now. */

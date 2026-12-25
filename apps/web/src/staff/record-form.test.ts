@@ -1,7 +1,7 @@
 // The staff form's checks and what it sends (P2.3 design §6; Module 05 #1, #30, #33).
 import { describe, expect, test } from 'vitest';
 import {
-  monthOptions,
+  rateMonths,
   personFormSchema,
   recordPayload,
   rupeesText,
@@ -129,7 +129,15 @@ describe('what a salary looks like', () => {
     expect(rupeesText(150_050)).toBe('₹1,500.50');
   });
 
-  test('a salary change can start this month or a later one, never earlier (#30)', () => {
-    expect(monthOptions('2026-11-19', 3)).toEqual(['2026-11', '2026-12', '2027-01']);
+  test('a salary change can start this month or in the next eleven, never earlier (#30)', () => {
+    const rates = [{ kind: 'monthly' as const, amountPaise: 1_200_000, fromMonth: '2026-08' }];
+    const months = rateMonths('2026-11-19', { joiningDate: '2026-08-10', rates });
+    expect(months).toHaveLength(12);
+    expect([months[0], months.at(-1)]).toEqual(['2026-11', '2027-10']);
+  });
+
+  test('months worked with no salary at all can still get one, back to joining', () => {
+    const months = rateMonths('2026-11-19', { joiningDate: '2026-09-10', rates: [] });
+    expect(months.slice(0, 3)).toEqual(['2026-09', '2026-10', '2026-11']);
   });
 });

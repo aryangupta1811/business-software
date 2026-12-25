@@ -8,7 +8,6 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
-  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
@@ -33,9 +32,8 @@ import {
   monthDates,
   summaryLine,
   type AttendanceMarkInput,
-  type AttendanceStatus,
-  type MarkedDay,
   type AttendancePerson,
+  type DayState,
   type MonthQuery,
   type MonthView,
   type RegisterPerson,
@@ -50,69 +48,38 @@ import { DATABASE } from '../database.module.js';
 import type { Caller } from '../http/session.js';
 import { inBusiness } from '../items/conflicts.js';
 import { liveHolidays } from './holidays.service.js';
+import {
+  breaksOf,
+  finalizedDays,
+  MARK,
+  markedDay,
+  PERSON,
+  registerPerson,
+  staffPerson,
+  type FinalizedDays,
+  type MarkRow,
+  type PersonRow,
+} from './people.js';
 
-/** What the register needs to know about a person. */
-const PERSON = {
-  id: users.id,
-  name: users.name,
-  homeBranchId: users.homeBranchId,
-  joiningDate: users.joiningDate,
-  deactivatedAt: users.deactivatedAt,
-  weeklyOffDay: users.weeklyOffDay,
-  paidLeavesPerMonth: users.paidLeavesPerMonth,
-  overtimeRatePaise: users.overtimeRatePaise,
-};
-
-const MARK = {
-  id: attendanceMarks.id,
-  userId: attendanceMarks.userId,
-  date: attendanceMarks.date,
-  status: attendanceMarks.status,
-  late: attendanceMarks.late,
-  overtimeMinutes: attendanceMarks.overtimeMinutes,
-  version: attendanceMarks.version,
-};
-
-interface PersonRow {
-  id: string;
-  name: string | null;
-  homeBranchId: string | null;
-  joiningDate: string | null;
-  deactivatedAt: Date | null;
-  weeklyOffDay: number | null;
-  paidLeavesPerMonth: number;
-  overtimeRatePaise: number | null;
-}
-
-interface MarkRow {
-  id: string;
-  userId: string;
+/** One person's day on the register, before the mark that is saved for it. */
+interface RegisterDay {
+  person: PersonRow;
+  onRegister: RegisterPerson;
   date: string;
-  status: string;
-  late: boolean;
-  overtimeMinutes: number;
-  version: number;
+  holidays: readonly ShopHoliday[];
+  /** Their month, if it is finalized: the register then shows the day as it was paid. */
+  finalized: FinalizedDays | undefined;
 }
 
-/** The person as `dayStatus` reads them. */
-function registerPerson(row: PersonRow): RegisterPerson {
-  if (row.homeBranchId === null || row.joiningDate === null) {
-    throw new Error('Staff row has no home branch or joining date');
-  }
+/** A day of a finalized month as it was paid; null when it wasn't on the register. */
+function paidDay(finalized: FinalizedDays, date: string): DayState | null {
+  const day = finalized.days.find((candidate) => candidate.date === date);
+  if (day === undefined) return null;
   return {
-    joiningDate: row.joiningDate,
-    deactivatedOn: row.deactivatedAt === null ? null : businessDate(row.deactivatedAt),
-    weeklyOffDay: row.weeklyOffDay,
-    homeBranchId: row.homeBranchId,
-  };
-}
-
-function markedDay(row: MarkRow | undefined): MarkedDay | null {
-  if (row === undefined) return null;
-  return {
-    status: row.status as AttendanceStatus,
-    late: row.late,
-    overtimeMinutes: row.overtimeMinutes,
+    status: day.status,
+    late: day.late,
+    overtimeMinutes: day.overtimeMinutes,
+    marked: day.marked,
   };
 }
 
@@ -151,10 +118,21 @@ export class AttendanceService {
               );
       const holidays = await liveHolidays(tx, query.date, query.date);
       const leaves = await this.paidLeavesUsed(tx, ids, query.date);
+      const breaks = await breaksOf(tx, ids);
+      const finalized = await finalizedDays(tx, ids, query.date.slice(0, 7));
       const rows: RegisterRow[] = [];
       for (const person of people) {
-        const mark = marks.find((candidate) => candidate.userId === person.id);
-        const row = this.rowOf(person, query.date, holidays, mark, leaves.get(person.id) ?? 0);
+        const row = this.rowOf(
+          {
+            person,
+            onRegister: registerPerson(person, breaks.get(person.id) ?? []),
+            date: query.date,
+            holidays,
+            finalized: finalized.get(person.id),
+          },
+          marks.find((candidate) => candidate.userId === person.id),
+          leaves.get(person.id) ?? 0,
+        );
         if (row !== null) rows.push(row);
       }
       const counts = dayCounts(rows);
@@ -164,7 +142,8 @@ export class AttendanceService {
 
   /**
    * One person's day. A day before today needs a reason and is logged as a change (`05` #8);
-   * today's is logged as marked. `version` null means "the day nobody had marked".
+   * today's is logged as marked. `version` null means "the day nobody had marked". A finalized
+   * month is closed (`05` #19); finalizing locks the same person, so neither can miss the other.
    */
   async mark(
     caller: Caller,
@@ -179,13 +158,18 @@ export class AttendanceService {
     }
     if (userId === caller.userId) throw new ForbiddenException({ code: 'own_attendance' });
     return inBusiness(this.database, caller, async (tx) => {
-      const person = await this.person(tx, userId, true);
+      const person = await staffPerson(tx, userId, true);
       if (caller.role !== 'owner' && person.homeBranchId !== caller.branchId) {
         throw new ForbiddenException({ code: 'other_branch' });
       }
-      const home = registerPerson(person).homeBranchId;
+      const finalized = await finalizedDays(tx, [userId], date.slice(0, 7));
+      if (finalized.size > 0) throw new ConflictException({ code: 'month_finalized' });
+      const breaks = await breaksOf(tx, [userId]);
+      const onRegister = registerPerson(person, breaks.get(userId) ?? []);
+      const home = onRegister.homeBranchId;
       const holidays = await liveHolidays(tx, date, date);
-      const before = dayStatus(registerPerson(person), date, holidays, null);
+      const day: RegisterDay = { person, onRegister, date, holidays, finalized: undefined };
+      const before = dayStatus(onRegister, date, holidays, null);
       if (before === null) throw new UnprocessableEntityException({ code: 'not_on_register' });
       if (input.overtimeMinutes > 0 && person.overtimeRatePaise === null) {
         throw new BadRequestException({
@@ -198,8 +182,7 @@ export class AttendanceService {
         .from(attendanceMarks)
         .where(and(eq(attendanceMarks.userId, userId), eq(attendanceMarks.date, date)))
         .for('update');
-      const changed = (latest: MarkRow | undefined) =>
-        this.changed(tx, person, date, holidays, latest);
+      const changed = (latest: MarkRow | undefined) => this.changed(tx, day, latest);
       if ((existing?.version ?? null) !== input.version) throw await changed(existing);
       const next = {
         status: input.status,
@@ -265,7 +248,7 @@ export class AttendanceService {
         });
       }
       const leaves = await this.paidLeavesUsed(tx, [userId], date);
-      const row = this.rowOf(person, date, holidays, saved, leaves.get(userId) ?? 0);
+      const row = this.rowOf(day, saved, leaves.get(userId) ?? 0);
       if (row === null) throw new Error('A marked day is on the register');
       return row;
     });
@@ -294,7 +277,7 @@ export class AttendanceService {
       return people.map((person) => ({
         id: person.id,
         name: person.name ?? '',
-        homeBranchId: registerPerson(person).homeBranchId,
+        homeBranchId: person.homeBranchId ?? '',
         active: person.deactivatedAt === null,
       }));
     });
@@ -311,11 +294,25 @@ export class AttendanceService {
     }
     const today = businessDate(this.clock.now());
     return inBusiness(this.database, caller, async (tx) => {
-      const person = await this.person(tx, query.userId);
+      const person = await staffPerson(tx, query.userId);
       if (!own && caller.role !== 'owner' && person.homeBranchId !== caller.branchId) {
         throw new ForbiddenException({ code: 'other_branch' });
       }
+      const base = { userId: person.id, name: person.name ?? '', month: query.month };
       const dates = monthDates(query.month);
+      const finalized = (await finalizedDays(tx, [person.id], query.month)).get(person.id);
+      if (finalized !== undefined) {
+        const days = dates.map((date) => ({ date, state: paidDay(finalized, date) }));
+        return {
+          ...base,
+          paidLeavesPerMonth: finalized.paidLeavesPerMonth,
+          days,
+          counts: monthCounts(days.map((day) => day.state)),
+          locked: true,
+        };
+      }
+      const breaks = await breaksOf(tx, [person.id]);
+      const onRegister = registerPerson(person, breaks.get(person.id) ?? []);
       const [first, last] = [dates[0] ?? '', dates.at(-1) ?? ''];
       const marks = await tx
         .select(MARK)
@@ -334,19 +331,18 @@ export class AttendanceService {
           date > today
             ? null
             : dayStatus(
-                registerPerson(person),
+                onRegister,
                 date,
                 holidays,
                 markedDay(marks.find((mark) => mark.date === date)),
               ),
       }));
       return {
-        userId: person.id,
-        name: person.name ?? '',
-        month: query.month,
+        ...base,
         paidLeavesPerMonth: person.paidLeavesPerMonth,
         days,
         counts: monthCounts(days.map((day) => day.state)),
+        locked: false,
       };
     });
   }
@@ -358,17 +354,6 @@ export class AttendanceService {
     if (date > businessDate(this.clock.now())) {
       throw new UnprocessableEntityException({ code: 'future_date' });
     }
-  }
-
-  /** A staff member of this business (never the owner's row), optionally locked; else 404. */
-  private async person(tx: Transaction, id: string, lock = false): Promise<PersonRow> {
-    const query = tx
-      .select(PERSON)
-      .from(users)
-      .where(and(eq(users.id, id), eq(users.role, 'staff')));
-    const [row] = await (lock ? query.for('update') : query);
-    if (row === undefined) throw new NotFoundException({ code: 'not_found' });
-    return row;
   }
 
   /** Paid leaves marked in the date's month, per person (`05` #7: shown as "2 of 2 used"). */
@@ -395,13 +380,14 @@ export class AttendanceService {
 
   /** One register row; null when the person isn't on the register that day. */
   private rowOf(
-    person: PersonRow,
-    date: string,
-    holidays: readonly ShopHoliday[],
+    { person, onRegister, date, holidays, finalized }: RegisterDay,
     mark: MarkRow | undefined,
     paidLeavesUsed: number,
   ): RegisterRow | null {
-    const state = dayStatus(registerPerson(person), date, holidays, markedDay(mark));
+    const state =
+      finalized === undefined
+        ? dayStatus(onRegister, date, holidays, markedDay(mark))
+        : paidDay(finalized, date);
     if (state === null) return null;
     return {
       ...state,
@@ -409,23 +395,23 @@ export class AttendanceService {
       name: person.name ?? '',
       version: mark?.version ?? null,
       overtimeAllowed: person.overtimeRatePaise !== null,
-      paidLeavesPerMonth: person.paidLeavesPerMonth,
+      paidLeavesPerMonth: finalized?.paidLeavesPerMonth ?? person.paidLeavesPerMonth,
       paidLeavesUsed,
+      locked: finalized !== undefined,
     };
   }
 
   /** `409 changed`, with the day as it is now. */
   private async changed(
     tx: Transaction,
-    person: PersonRow,
-    date: string,
-    holidays: readonly ShopHoliday[],
+    day: RegisterDay,
     latest: MarkRow | undefined,
   ): Promise<ConflictException> {
+    const { person, date } = day;
     const leaves = await this.paidLeavesUsed(tx, [person.id], date);
     return new ConflictException({
       code: 'changed',
-      latest: this.rowOf(person, date, holidays, latest, leaves.get(person.id) ?? 0),
+      latest: this.rowOf(day, latest, leaves.get(person.id) ?? 0),
     });
   }
 }

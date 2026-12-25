@@ -45,6 +45,10 @@ const APPEND_ONLY = [
   'purchase_payments',
   'purchase_cancellations',
   'salary_rates',
+  'salary_months',
+  'salary_adjustments',
+  'salary_entries',
+  'staff_breaks',
   'udhaar_entries',
 ];
 

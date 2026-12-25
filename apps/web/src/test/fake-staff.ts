@@ -105,7 +105,18 @@ export function staffRoutes(
   initial: StaffView[],
   branches = [{ id: BRANCH_ID, name: 'Main shop' }],
 ) {
-  const state = { staff: [...initial], rates: {} as Record<string, SalaryRateView[]> };
+  const rates: Record<string, SalaryRateView[]> = {};
+  for (const { id, salary } of initial) {
+    if (salary === null) continue;
+    rates[id] = [
+      {
+        id: '00000000-0000-4000-8000-0000000000da',
+        createdAt: '2026-04-01T10:00:00.000Z',
+        ...salary,
+      },
+    ];
+  }
+  const state = { staff: [...initial], rates };
   const change = (id: string, patch: Partial<StaffView>): StaffView | undefined => {
     const index = state.staff.findIndex((person) => person.id === id);
     const current = state.staff[index];

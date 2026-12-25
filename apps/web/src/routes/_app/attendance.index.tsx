@@ -97,6 +97,8 @@ function Register() {
         setNotice(t('attendance.changed', { name: row.name }));
       } else {
         setFailure(failureText(error));
+        // The salary was finalized since this page was read: show the day as locked.
+        if (error instanceof ApiError && error.code === 'month_finalized') void register.refetch();
       }
     } finally {
       setBusy((current) => {
@@ -112,7 +114,13 @@ function Register() {
       if (error.code === 'network') return t('errors.network');
       if (error.code === 'forbidden') return t('errors.forbidden');
       if (
-        ['future_date', 'not_on_register', 'other_branch', 'own_attendance'].includes(error.code)
+        [
+          'future_date',
+          'not_on_register',
+          'other_branch',
+          'own_attendance',
+          'month_finalized',
+        ].includes(error.code)
       ) {
         return t(`attendance.errors.${error.code}` as 'attendance.errors.future_date');
       }

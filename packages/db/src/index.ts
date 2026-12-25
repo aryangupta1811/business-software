@@ -26,7 +26,7 @@ export {
 export { lockBill } from './bills.js';
 export { runMigrations } from './migrate.js';
 export { ENTRY_ACTIONS, recordEntry, type EntryAction, type EntryInput } from './entry-log.js';
-export { takeInvoiceSequence } from './invoices.js';
+export { takeCreditNoteSequence, takeInvoiceSequence } from './invoices.js';
 export {
   alertDismissals,
   alerts,
@@ -40,6 +40,10 @@ export {
   branches,
   businesses,
   categories,
+  creditNoteCounters,
+  creditNoteLines,
+  creditNoteRefunds,
+  creditNotes,
   customers,
   devices,
   entryLog,

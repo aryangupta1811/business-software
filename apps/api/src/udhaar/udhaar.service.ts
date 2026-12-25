@@ -9,6 +9,7 @@ import {
   and,
   asc,
   bills,
+  creditNotes,
   customers,
   eq,
   gt,
@@ -63,14 +64,18 @@ import type { Caller } from '../http/session.js';
 
 type EntryRow = typeof udhaarEntries.$inferSelect;
 
-function toEntryView(row: EntryRow, billNumber: string | null): UdhaarEntryView {
+/** The numbers of the bill and the credit note an entry belongs to, as printed. */
+type Numbers = Pick<UdhaarEntryView, 'billNumber' | 'creditNoteNumber'>;
+
+function toEntryView(row: EntryRow, numbers: Numbers): UdhaarEntryView {
   return {
     id: row.id,
     kind: row.kind as UdhaarEntryKind,
     amountPaise: row.amountPaise,
     balanceAfterPaise: row.balanceAfterPaise,
     billId: row.billId,
-    billNumber,
+    billNumber: numbers.billNumber,
+    creditNoteNumber: numbers.creditNoteNumber,
     mode: row.mode as UdhaarEntryView['mode'],
     reference: row.reference,
     reversesEntryId: row.reversesEntryId,
@@ -346,13 +351,19 @@ export class UdhaarService {
         .where(eq(udhaarAccounts.customerId, customerId));
       const balancePaise = account?.balancePaise ?? 0;
       const rows = await tx
-        .select({ entry: udhaarEntries, billNumber: bills.number })
+        .select({
+          entry: udhaarEntries,
+          billNumber: bills.number,
+          creditNoteNumber: creditNotes.number,
+        })
         .from(udhaarEntries)
         .leftJoin(bills, eq(bills.id, udhaarEntries.billId))
+        .leftJoin(creditNotes, eq(creditNotes.id, udhaarEntries.creditNoteId))
         .where(eq(udhaarEntries.customerId, customerId))
         .orderBy(asc(udhaarEntries.id));
-      const numbers = new Map(rows.map(({ entry, billNumber }) => [entry.id, billNumber]));
-      const view = (entry: EntryRow) => toEntryView(entry, numbers.get(entry.id) ?? null);
+      const numbers = new Map(rows.map(({ entry, ...row }) => [entry.id, row]));
+      const none: Numbers = { billNumber: null, creditNoteNumber: null };
+      const view = (entry: EntryRow) => toEntryView(entry, numbers.get(entry.id) ?? none);
       const older = rows
         .map(({ entry }) => entry)
         .filter((entry) => query.before === undefined || entry.id < query.before)
@@ -546,13 +557,18 @@ export class UdhaarService {
   /** An entry as saved, with the balance it left: what the receipt and the screen read. */
   private async answer(tx: Transaction, entryId: string): Promise<UdhaarMoveView> {
     const [row] = await tx
-      .select({ entry: udhaarEntries, billNumber: bills.number })
+      .select({
+        entry: udhaarEntries,
+        billNumber: bills.number,
+        creditNoteNumber: creditNotes.number,
+      })
       .from(udhaarEntries)
       .leftJoin(bills, eq(bills.id, udhaarEntries.billId))
+      .leftJoin(creditNotes, eq(creditNotes.id, udhaarEntries.creditNoteId))
       .where(eq(udhaarEntries.id, entryId));
     if (row === undefined) throw new Error(`Udhaar entry ${entryId} not found`);
     return {
-      entry: toEntryView(row.entry, row.billNumber),
+      entry: toEntryView(row.entry, row),
       customerId: row.entry.customerId,
       balancePaise: row.entry.balanceAfterPaise,
     };

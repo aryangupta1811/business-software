@@ -12,6 +12,7 @@ import {
   cartToBillInput,
   DASHBOARD_WIDGETS,
   linePrice,
+  priceCreditNote,
   type AttendanceWidget,
   type CartLine,
   type CatalogueEntry,
@@ -19,6 +20,7 @@ import {
   type ItemView,
   type PaymentsWidget,
   type ProfitWidget,
+  type ReturnOptionsView,
   type SalesWidget,
   type StockWidget,
   type TopItemsWidget,
@@ -632,6 +634,159 @@ describe('the owner dashboard', () => {
         ...onlyB,
       });
       expect(await numbers('?range=yesterday')).toMatchObject({ bills: kept, ...onlyB });
+    });
+  });
+
+  describe('a credit note (08 #6; ADR 0051)', () => {
+    let shop: Shop;
+
+    /** Returns `units` of the bill's first line now, with the refund given in `restMode`. */
+    async function giveBack(billId: string, units: number, restMode: 'cash' | 'upi') {
+      const options = (await shop.owner.call('GET', `/bills/${billId}/return-options`))
+        .body as unknown as ReturnOptionsView;
+      const priced = priceCreditNote(options.lines, new Map([[1, units * 1_000]]));
+      const answer = await shop.owner.call('POST', `/bills/${billId}/credit-notes`, {
+        requestKey: crypto.randomUUID(),
+        lines: [{ lineNo: 1, quantityThousandths: units * 1_000, toShelf: true }],
+        reason: 'changed_mind',
+        note: null,
+        restMode,
+        reference: null,
+        shownRefundPaise: priced.refundPaise,
+      });
+      expect(answer.status, JSON.stringify(answer.body)).toBe(201);
+    }
+    const newest = async () => {
+      const page = await shop.owner.call('GET', '/bills');
+      return (page.body as unknown as { bills: { id: string }[] }).bills[0]?.id ?? '';
+    };
+    const numbers = async (query = '') => {
+      const sales = await widget<SalesWidget>(shop, 'sales', query);
+      const profit = await widget<ProfitWidget>(shop, 'profit', query);
+      const payments = await widget<PaymentsWidget>(shop, 'payments', query);
+      const top = await widget<TopItemsWidget>(shop, 'top-items', query);
+      return {
+        bills: sales.bills,
+        inclusive: sales.inclusivePaise,
+        exclusive: sales.exclusivePaise,
+        profit: {
+          current: profit.profit.current.profitPaise,
+          previous: profit.profit.previous.profitPaise,
+        },
+        payments: payments.sales,
+        refunds: payments.refunds,
+        byMoney: top.byMoney.map((item) => [item.name, item.salesPaise]),
+        byQuantity: top.byQuantity.map((item) => [item.name, item.quantity]),
+      };
+    };
+
+    beforeAll(async () => {
+      shop = await open('returned', 'regular');
+      await addItem(shop, { key: 'A', price: 11_800, gst: 1800, cost: 7_000, opening: 100 });
+      await addItem(shop, { key: 'B', price: 5_000, gst: 0, cost: 4_000, opening: 100 });
+      // The 17th: B at 10:00, three A at 11:00. The 18th: one A comes back at 11:00, by UPI.
+      await sell(shop, '2026-11-17T04:30:00Z', [{ item: 'B', units: 1 }]);
+      await sell(shop, '2026-11-17T05:30:00Z', [{ item: 'A', units: 3 }]);
+      const billId = await newest();
+      await at(shop, '2026-11-18T05:30:00Z');
+      await giveBack(billId, 1, 'upi');
+    });
+
+    it("comes off on its own day, and never off the bill's", async () => {
+      await at(shop, NOW);
+      const billDay = {
+        payments: [{ mode: 'cash', amountPaise: 40_400 }],
+        refunds: [],
+        byMoney: [
+          ['A', 35_400],
+          ['B', 5_000],
+        ],
+        byQuantity: [
+          ['A', 3_000],
+          ['B', 1_000],
+        ],
+      };
+      expect(await numbers()).toEqual({
+        bills: { current: 0, previous: 2 },
+        inclusive: { current: -11_800, previous: 40_400 },
+        exclusive: { current: -10_000, previous: 35_000 },
+        // Its cost comes off too: ₹100 - ₹70.
+        profit: { current: -3_000, previous: 10_000 },
+        payments: [],
+        refunds: [{ mode: 'upi', amountPaise: 11_800 }],
+        // Nothing sold today: an item that only came back isn't a best seller.
+        byMoney: [],
+        byQuantity: [],
+      });
+      expect(await numbers('?range=yesterday')).toEqual({
+        bills: { current: 2, previous: 0 },
+        inclusive: { current: 40_400, previous: 0 },
+        exclusive: { current: 35_000, previous: 0 },
+        profit: { current: 10_000, previous: 0 },
+        ...billDay,
+      });
+    });
+
+    it('comes off a range that has both days once, and never off the bill count', async () => {
+      await at(shop, NOW);
+      expect(await numbers('?range=week')).toEqual({
+        bills: { current: 2, previous: 0 },
+        inclusive: { current: 28_600, previous: 0 },
+        exclusive: { current: 25_000, previous: 0 },
+        profit: { current: 7_000, previous: 0 },
+        payments: [{ mode: 'cash', amountPaise: 40_400 }],
+        refunds: [{ mode: 'upi', amountPaise: 11_800 }],
+        byMoney: [
+          ['A', 23_600],
+          ['B', 5_000],
+        ],
+        byQuantity: [
+          ['A', 2_000],
+          ['B', 1_000],
+        ],
+      });
+    });
+
+    it("counts on yesterday's side of today only up to the same time", async () => {
+      await at(shop, '2026-11-19T04:30:00Z'); // 10:00, an hour before the return
+      expect((await numbers()).inclusive).toEqual({ current: 0, previous: 0 });
+      await at(shop, '2026-11-19T06:30:00Z');
+      expect(await numbers()).toMatchObject({
+        inclusive: { current: 0, previous: -11_800 },
+        profit: { current: 0, previous: -3_000 },
+      });
+    });
+
+    it('counts at its own branch only', async () => {
+      await at(shop, NOW);
+      const { rows } = await admin.pool.query<{ id: string }>(
+        `insert into branches (business_id, name, code, state_code)
+         values ($1, 'Second', 'B2', '27') returning id`,
+        [shop.businessId],
+      );
+      expect(await numbers(`?branch=${rows[0]?.id ?? ''}`)).toMatchObject({
+        inclusive: { current: 0, previous: 0 },
+        refunds: [],
+      });
+      expect(await numbers(`?branch=${shop.branchId}`)).toMatchObject({
+        inclusive: { current: -11_800, previous: 40_400 },
+        refunds: [{ mode: 'upi', amountPaise: 11_800 }],
+      });
+    });
+
+    it('leaves nothing but the bill count of goods sold and returned on one day', async () => {
+      await sell(shop, '2026-11-20T04:30:00Z', [{ item: 'B', units: 2 }]);
+      await giveBack(await newest(), 2, 'cash');
+      expect(await numbers()).toMatchObject({
+        bills: { current: 1, previous: 0 },
+        inclusive: { current: 0, previous: 0 },
+        exclusive: { current: 0, previous: 0 },
+        profit: { current: 0, previous: 0 },
+        payments: [{ mode: 'cash', amountPaise: 10_000 }],
+        refunds: [{ mode: 'cash', amountPaise: 10_000 }],
+        byMoney: [],
+        byQuantity: [],
+      });
     });
   });
 

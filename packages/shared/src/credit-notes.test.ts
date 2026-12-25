@@ -6,6 +6,7 @@ import {
   creditNoteNumber,
   priceCreditNote,
   refundSplit,
+  returnQuantityProblem,
   type CreditableLine,
 } from './credit-notes.js';
 import { calculateBill, type TaxScheme } from './gst.js';
@@ -292,5 +293,19 @@ describe('creditNoteDraftSchema', () => {
     expect(problems({ ...draft, reason: 'other', note: 'Too sweet' })).toBeUndefined();
     expect(problems({ ...draft, reference: '1234' })).toEqual(['reference: invalid']);
     expect(problems({ ...draft, restMode: 'upi', reference: '1234' })).toBeUndefined();
+  });
+});
+
+describe('returnQuantityProblem (design section 7: whole pieces where the bill was)', () => {
+  it.each([
+    ['piece', 1_500, 'whole_units_only'],
+    ['bag', 500, 'whole_units_only'],
+    ['piece', 2_000, null],
+    ['kg', 250, null],
+    // The owner's own pack unit, by its name: a pack, so whole.
+    ['Peti', 500, 'whole_units_only'],
+    ['Peti', 1_000, null],
+  ])('%s × %i is %s', (unit, quantity, problem) => {
+    expect(returnQuantityProblem(unit, quantity)).toBe(problem);
   });
 });

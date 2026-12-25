@@ -37,6 +37,9 @@ const APPEND_ONLY = [
   'bill_lines',
   'bill_payments',
   'bill_cancellations',
+  'credit_notes',
+  'credit_note_lines',
+  'credit_note_refunds',
   'salary_rates',
   'udhaar_entries',
 ];

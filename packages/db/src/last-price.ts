@@ -33,8 +33,9 @@ export function readPriceSteps(tx: Transaction, itemIds: readonly string[]): Pro
 
 /**
  * What `price`, the item's last purchase price at the moment of `at`, would have been without the
- * purchases cancelled since: the price from before them, going back past ones cancelled earlier.
- * It stays when an entry that still stands set it, or when no entry did because someone typed it.
+ * purchases cancelled since. Goes back one entry at a time: to the price from before it, as it was
+ * when that entry was made, so an entry cancelled by then is passed over, having given its price
+ * back already. It stops at an entry that still stands, or at a price someone typed.
  * `at` is the id of the record made then: ids (UUIDv7) sort by time.
  */
 export function priceWithoutCancelled(
@@ -42,15 +43,14 @@ export function priceWithoutCancelled(
   at: string,
   price: Paise | null,
 ): Paise | null {
-  const before = steps.filter((step) => step.purchaseId < at);
-  // Newer entries cancelled by then had already given the price back.
-  const last = before.findLastIndex(
-    ({ cancellationId }) => cancellationId === null || cancellationId >= at,
-  );
+  let moment = at;
   let right = price;
-  for (const step of before.slice(0, last + 1).reverse()) {
-    if (step.cancellationId === null || step.cost !== right) break;
-    right = step.previousPrice;
+  for (const { purchaseId, cancellationId, cost, previousPrice } of steps.toReversed()) {
+    // Another line of the same purchase has the moment's own id, and counts.
+    if (purchaseId > moment || (cancellationId !== null && cancellationId < moment)) continue;
+    if (cancellationId === null || cost !== right) break;
+    right = previousPrice;
+    moment = purchaseId;
   }
   return right;
 }

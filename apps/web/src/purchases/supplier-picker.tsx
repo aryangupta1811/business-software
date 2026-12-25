@@ -1,7 +1,7 @@
 import type { SupplierView } from '@business-software/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import { useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { suppliersQuery } from './api';
 import { Combobox } from './combobox';
@@ -34,6 +34,10 @@ export function SupplierPicker({
   // As a filter it is mostly left alone, so nothing is asked before the cursor is in it.
   const [visited, setVisited] = useState(false);
   const wanted = text.trim();
+  const newest = useRef(wanted);
+  useEffect(() => {
+    newest.current = wanted;
+  }, [wanted]);
   const settled = useSettled(text);
   const found = useQuery({ ...suppliersQuery(settled), enabled: visited && !picked });
   // Results for an earlier text must never be picked by a quick Enter.
@@ -51,7 +55,7 @@ export function SupplierPicker({
   async function settleNow() {
     const list = await queryClient.query(suppliersQuery(wanted)).catch(() => []);
     const [first] = list;
-    if (first !== undefined && list.length === 1) onPick(first);
+    if (first !== undefined && list.length === 1 && newest.current === wanted) onPick(first);
   }
 
   return (

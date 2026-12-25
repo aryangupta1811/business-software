@@ -1,6 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useSession } from '../../api/session';
-import { useBillingContext } from '../../billing/use-catalogue';
 import { useItemsContext } from '../../items/api';
 import { EntryForm } from '../../purchases/entry-form';
 import { LoadGate } from '../../staff/load-gate';
@@ -15,22 +14,8 @@ function NewPurchase() {
   const session = useSession().data;
   const active = session?.state === 'active' ? session : null;
   const context = useItemsContext();
-  // The shop's state (CGST + SGST or IGST) is only in the counter's context. Without it the
-  // page still works: it says "GST", and the server works out which one.
-  const billing = useBillingContext(active?.permissions.includes('billing.sell') === true);
-  return (
-    <LoadGate queries={[context]}>
-      {() =>
-        active !== null &&
-        context.data &&
-        !billing.isLoading && (
-          <EntryForm
-            session={active}
-            context={context.data}
-            branchStateCode={billing.data?.branchStateCode ?? null}
-          />
-        )
-      }
-    </LoadGate>
-  );
+  // Once it is open the form stays, even when reading the context again fails: with no internet
+  // the gate would take away a half-typed supplier and "it may be saved already".
+  if (active !== null && context.data) return <EntryForm session={active} context={context.data} />;
+  return <LoadGate queries={[context]}>{() => null}</LoadGate>;
 }

@@ -73,6 +73,7 @@ export function EntryLineRow({
   bind,
   onChange,
   onOpenPrices,
+  onKeepPrices,
   onRemove,
 }: {
   line: EntryLine;
@@ -90,6 +91,7 @@ export function EntryLineRow({
   bind: Bind;
   onChange: (field: string, patch: Partial<EntryLine>) => void;
   onOpenPrices: () => void;
+  onKeepPrices: () => void;
   onRemove: () => void;
 }) {
   const { t } = useTranslation();
@@ -309,9 +311,7 @@ export function EntryLineRow({
             size="sm"
             variant="ghost"
             aria-label={t('purchases.entry.keepPricesOf', { name: item.name })}
-            onClick={() => {
-              onChange(at('sellingPrice'), { prices: null });
-            }}
+            onClick={onKeepPrices}
           >
             {t('purchases.entry.keepPrices')}
           </Button>

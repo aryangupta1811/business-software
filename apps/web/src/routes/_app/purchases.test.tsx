@@ -30,7 +30,7 @@ const CANCELLED: PurchaseView = {
     cancelledAt: '2026-12-25T09:00:00.000Z',
     cancelledBy: 'Ravi Sharma',
     reason: 'Entered twice',
-    belowZero: [{ itemName: SOAP.name, balanceThousandths: -3_000 }],
+    belowZero: [{ itemName: SOAP.name, unit: 'piece', balanceThousandths: -3_000 }],
   },
 };
 
@@ -202,7 +202,9 @@ describe('one purchase', () => {
     fireEvent.change(reason, { target: { value: 'Entered twice' } });
     await user.click(dialog.getByRole('button', { name: 'Cancel purchase' }));
     expect(await screen.findByText('These items went below zero')).toBeInTheDocument();
-    expect(screen.getByRole('listitem')).toHaveTextContent('Neem Soap-3');
+    expect(screen.getByRole('listitem')).toHaveTextContent('Neem Soap-3 piece');
+    // Nothing is owed on a bill that never was.
+    expect(screen.queryByText(/^due /)).not.toBeInTheDocument();
     expect(screen.getByText('Cancelled on 25 Dec 2026 by Ravi Sharma.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancel purchase' })).not.toBeInTheDocument();
     const status = screen.getByText('These items went below zero').closest('[role="status"]');
@@ -248,6 +250,7 @@ describe('one purchase', () => {
       { fail: true },
       { status: 409, body: { code: 'below_zero', itemId: SOAP.id } },
       { status: 409, body: { code: 'other_branch' } },
+      { status: 404, body: { code: 'not_found' } },
     ];
     const api = fakeApi(OWNER_SESSION, {
       [ONE]: { body: PURCHASE },
@@ -262,12 +265,13 @@ describe('one purchase', () => {
       /can't be cancelled twice/,
       /Neem Soap would go below zero/,
       /Only the branch/,
+      /can't be found any more/,
     ]) {
       await user.click(dialog.getByRole('button', { name: 'Cancel purchase' }));
       expect(await dialog.findByText(text)).toBeInTheDocument();
     }
     const sent = api.sent('POST', `/api/purchases/${PURCHASE_ID}/cancel`).map(({ body }) => body);
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(4);
     for (const body of sent) expect(body).toEqual(sent[0]);
   });
 

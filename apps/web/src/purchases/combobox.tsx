@@ -1,4 +1,12 @@
-import { useId, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Input } from '../components/ui/input';
 import { cn } from '../lib/cn';
 
@@ -39,6 +47,19 @@ export function Combobox({
   const [highlight, setHighlight] = useState(0);
   const showing = open && options.length > 0;
   const at = Math.min(highlight, Math.max(options.length - 1, 0));
+  const list = useRef<HTMLUListElement>(null);
+
+  // The arrows can go past what fits in the list.
+  useEffect(() => {
+    const box = list.current;
+    const option = box?.children[at];
+    if (!showing || box === null || !(option instanceof HTMLElement)) return;
+    const { offsetTop, offsetHeight } = option;
+    if (offsetTop < box.scrollTop) box.scrollTop = offsetTop;
+    else if (offsetTop + offsetHeight > box.scrollTop + box.clientHeight) {
+      box.scrollTop = offsetTop + offsetHeight - box.clientHeight;
+    }
+  }, [at, showing]);
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -53,7 +74,8 @@ export function Combobox({
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const typed = event.currentTarget.value;
-      setOpen(false);
+      // Pressed before the results came, it stays open for them.
+      if (showing) setOpen(false);
       onEnter(typed, showing ? at : null);
     } else if (event.key === 'Escape' && showing) {
       event.preventDefault();
@@ -89,6 +111,7 @@ export function Combobox({
       />
       {children}
       <ul
+        ref={list}
         id={listId}
         role="listbox"
         aria-label={listLabel}

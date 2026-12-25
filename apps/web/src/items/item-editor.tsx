@@ -72,13 +72,16 @@ export function ItemEditor({
   categories,
   units,
   barcode,
+  name,
   onCreated,
 }: {
   item?: ItemView;
   context: ItemsContext;
   categories: CategoryView[];
   units: UnitView[];
+  /** What a new item starts with. */
   barcode?: string | undefined;
+  name?: string | undefined;
   /** What a new item does instead of opening its page (a purchase entry puts it on the bill). */
   onCreated?: (item: ItemView) => void;
 }) {
@@ -92,7 +95,7 @@ export function ItemEditor({
     // saving with its version would silently overwrite their change.
     resolver: (values, resolverContext, options) =>
       itemResolver(context, loadedVersion.current)(values, resolverContext, options),
-    defaultValues: item ? itemFormFrom(item, context) : emptyItemForm(context, barcode),
+    defaultValues: item ? itemFormFrom(item, context) : emptyItemForm(context, barcode, name),
   });
   const [banner, setBanner] = useState<Banner | null>(null);
   const [saved, setSaved] = useState(false);

@@ -664,7 +664,7 @@
       "aboveSellingPlain": "Above its selling price, {{price}}",
       "charges": {
         "title": "Other charges",
-        "hint": "Freight or packing, spread over the items",
+        "hint": "Freight or packing. Not part of what an item costs",
         "rate": "GST rate on other charges"
       },
       "calculated": "Calculated",
@@ -697,7 +697,7 @@
       "clear": {
         "button": "Start again",
         "title": "Start this entry again?",
-        "body": "Everything typed here is dropped. Nothing has been saved.",
+        "body": "Everything typed here is dropped. Purchases already saved stay as they are.",
         "bodyUnsure": "The last save had no answer, so this bill may be saved already. Check Purchases before you enter it again.",
         "confirm": "Start again"
       }
@@ -713,6 +713,7 @@
       },
       "billDate": {
         "future_date": "The bill's date can't be after today",
+        "too_old": "GST began on 1 July 2017. Check the year",
         "invalid": "Choose a real date"
       },
       "search": {
@@ -744,9 +745,13 @@
         "too_big": "More than the bill total"
       },
       "mrp": {
-        "duplicate": "Another line changes these prices already"
+        "mrp_needs_inclusive_price": "An MRP can't go with a price before GST. Change that on the item's page",
+        "below_wholesale": "Below the item's wholesale price. Change that on the item's page first",
+        "below_pack_price": "A pack of this item sells for more than this allows. Change the pack on the item's page first"
       },
       "sellingPrice": {
+        "duplicate": "Another line changes these prices already",
+        "above_pack_mrp": "A pack of this item would cost more than its own MRP. Change the pack on the item's page first",
         "item_changed": "The item was changed meanwhile. Check the prices and save again",
         "forbidden": "You can't change prices. Keep the old ones"
       }
@@ -778,8 +783,9 @@
       "stockIn": "Stock came in",
       "enteredBy": "Entered by {{name}} · {{branch}}",
       "item": "Item",
-      "costEach": "Cost {{amount}} per stock unit, all in",
+      "costEach": "Cost {{amount}} per stock unit, after discount and free goods",
       "payment": "Payment",
+      "totals": "Totals",
       "nothingPaid": "Nothing was paid at the time."
     },
     "cancel": {
@@ -808,6 +814,7 @@
         "busy": "Not cancelled: another counter is using these items. Try again in a moment.",
         "network": "No answer from the server. Try again: it can't be cancelled twice.",
         "forbidden": "You aren't allowed to cancel purchases.",
+        "not_found": "This purchase can't be found any more.",
         "failed": "Couldn't cancel. Try again."
       }
     }
@@ -840,6 +847,7 @@
     "archivedNow": "{{name}} is archived.",
     "restoredNow": "{{name}} is back in the list.",
     "changeFailed": "Couldn't change {{name}}. Try again.",
+    "restoreTaken": "{{name}} can't be restored: another supplier in your list has the same GSTIN.",
     "empty": {
       "title": "No suppliers yet",
       "body": "Add who you buy from. Their GSTIN and credit days then fill in on every bill of theirs."
@@ -869,6 +877,7 @@
       "name": "Name",
       "gstin": "GSTIN (optional)",
       "gstinHint": "Leave empty if they are not registered for GST",
+      "gstinTaken": "Another supplier in your list has this GSTIN",
       "gstinState": "The state must be the one the GSTIN starts with",
       "state": "State",
       "stateFromGstin": "Taken from the GSTIN",
@@ -1083,7 +1092,9 @@
         "adjustment": "Adjustment",
         "sale": "Sale",
         "sale_cancelled": "Bill cancelled",
-        "sale_return": "Returned by customer"
+        "sale_return": "Returned by customer",
+        "purchase": "Purchase",
+        "purchase_cancelled": "Purchase cancelled"
       },
       "reasons": {
         "damaged": "Damaged",

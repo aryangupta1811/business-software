@@ -33,6 +33,7 @@ const OWNER: ItemsContext = {
   canViewStock: true,
   canAdjustStock: true,
   branchId: MAIN,
+  branchStateCode: '27',
   needsGst: true,
   features: [],
   branches: [
@@ -223,6 +224,21 @@ test('goods a customer returned are a line of their own in the history', async (
   renderItem();
   const card = await stockCard();
   expect((await card.findByText('Returned by customer')).closest('tr')).toHaveTextContent('+1 kg');
+});
+
+test('a purchase and its cancellation are lines of their own in the history', async () => {
+  const movements = [
+    movement({ id: 'm2', kind: 'purchase_cancelled', quantity: -3_000, reason: null, note: null }),
+    movement({ id: 'm1', kind: 'purchase', quantity: 3_000, reason: null, note: null }),
+  ];
+  stubApi({
+    ...base(),
+    [`GET /api/items/${ITEM}/stock/movements`]: () => ({ body: { movements, next: null } }),
+  });
+  renderItem();
+  const card = await stockCard();
+  expect((await card.findByText('Purchase')).closest('tr')).toHaveTextContent('+3 kg');
+  expect(card.getByText('Purchase cancelled').closest('tr')).toHaveTextContent('-3 kg');
 });
 
 test('marks low stock and stock below zero', async () => {

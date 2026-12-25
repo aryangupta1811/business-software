@@ -23,10 +23,6 @@ afterEach(() => {
 
 const BISCUIT_CODE = '8901234567890';
 const ITEMS = [BISCUIT, SOAP, DELIVERY];
-const BILLING = {
-  branchStateCode: '27',
-  needsGst: true,
-};
 const SAVE = 'POST /api/purchases';
 
 type Routes = Parameters<typeof fakeApi>[1];
@@ -34,7 +30,6 @@ type Routes = Parameters<typeof fakeApi>[1];
 function open(routes: Routes = {}, session = OWNER_SESSION) {
   const api = fakeApi(session, {
     'GET /api/items/context': { body: ITEMS_CONTEXT },
-    'GET /api/billing/context': { body: BILLING },
     'GET /api/suppliers': (_, url) => {
       const q = (new URL(url, 'http://shop').searchParams.get('q') ?? '').toLowerCase();
       return { body: [GUPTA, MANDI].filter(({ name }) => name.toLowerCase().includes(q)) };
@@ -63,8 +58,7 @@ function open(routes: Routes = {}, session = OWNER_SESSION) {
     [SAVE]: { status: 201, body: PURCHASE },
     ...routes,
   });
-  renderAt('/purchases/new');
-  return api;
+  return { ...api, history: renderAt('/purchases/new') };
 }
 
 const box = (name: string | RegExp) => screen.getByRole('textbox', { name });
@@ -292,6 +286,95 @@ describe('entering a bill', () => {
   });
 });
 
+describe('quick hands', () => {
+  test('an item found while the next one is being scanned waits, and neither is lost', async () => {
+    const user = userEvent.setup();
+    let answerFirst = () => undefined as unknown;
+    const first = new Promise((resolve) => {
+      answerFirst = () => {
+        resolve(undefined);
+      };
+    });
+    open({
+      'GET /api/items/barcode/SOAP': { body: { item: SOAP, packId: null }, wait: first },
+    });
+    await pickGupta(user);
+    const number = box('Bill number');
+    const supplier = combo('Supplier');
+    act(() => {
+      supplier.focus();
+    });
+    scan('SOAP', supplier);
+    // The second scan is half typed when the first answer comes.
+    let now = performance.now();
+    const clockNow = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    clock += 10_000;
+    const press = (key: string) => {
+      clock += 5;
+      now += 5;
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'timeStamp', { value: clock });
+      if (supplier.dispatchEvent(event) && key !== 'Enter') {
+        fireEvent.change(supplier, {
+          target: { value: (supplier as HTMLInputElement).value + key },
+        });
+      }
+    };
+    act(() => {
+      Array.from(BISCUIT_CODE.slice(0, 6)).forEach(press);
+    });
+    answerFirst();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 80)));
+    expect(supplier).toHaveFocus();
+    act(() => {
+      [...Array.from(BISCUIT_CODE.slice(6)), 'Enter'].forEach(press);
+    });
+    clockNow.mockRestore();
+    expect(await screen.findByRole('listitem', { name: /Glucose/ })).toBeInTheDocument();
+    expect(screen.getByRole('listitem', { name: /Neem Soap/ })).toBeInTheDocument();
+    expect(supplier).toHaveValue('Gupta Traders');
+    expect(number).toHaveValue('');
+  });
+
+  test('Enter before the suppliers came: the list opens when they do', async () => {
+    const user = userEvent.setup();
+    open();
+    const supplier = await screen.findByRole('combobox', { name: 'Supplier' });
+    await waitFor(() => {
+      expect(supplier).toHaveFocus();
+    });
+    // Both have an "a" in them, so nobody can say which one is meant.
+    fireEvent.change(supplier, { target: { value: 'a' } });
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('option', { name: /Mandi/ })).toBeInTheDocument();
+    expect(supplier).toHaveFocus();
+  });
+
+  test('a supplier found for an earlier text doesn’t replace what is typed now', async () => {
+    const user = userEvent.setup();
+    let answer = () => undefined as unknown;
+    const wait = new Promise((resolve) => {
+      answer = () => {
+        resolve(undefined);
+      };
+    });
+    open({
+      'GET /api/suppliers': (_, url) =>
+        url.endsWith('q=gup') ? { body: [GUPTA], wait } : { body: [] },
+    });
+    const supplier = await screen.findByRole('combobox', { name: 'Supplier' });
+    await waitFor(() => {
+      expect(supplier).toHaveFocus();
+    });
+    fireEvent.change(supplier, { target: { value: 'gup' } });
+    await user.keyboard('{Enter}');
+    fireEvent.change(supplier, { target: { value: 'gupte stores' } });
+    answer();
+    await screen.findByRole('option', { name: /Add "gupte stores"/ });
+    expect(supplier).toHaveValue('gupte stores');
+  });
+});
+
 describe('without leaving the page', () => {
   test('a new supplier is added with their GSTIN’s state, and goes on the bill', async () => {
     const user = userEvent.setup();
@@ -352,6 +435,45 @@ describe('without leaving the page', () => {
     });
   });
 
+  test.each([
+    ['zzzz', 'zzzz', 0],
+    ['NOPE123', '', 1],
+  ])('the new item starts with what was typed: %s', async (typed, name, codes) => {
+    const user = userEvent.setup();
+    open({ 'GET /api/categories': { body: [] }, 'GET /api/units': { body: [] } });
+    await screen.findByRole('combobox', { name: 'Supplier' });
+    fireEvent.change(search(), { target: { value: typed } });
+    search().focus();
+    await user.keyboard('{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Add as a new item' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'New item' }));
+    const box = await dialog.findByLabelText('Name');
+    expect(box).toHaveFocus();
+    expect(box).toHaveValue(name);
+    expect(dialog.queryAllByDisplayValue('NOPE123')).toHaveLength(codes);
+  });
+
+  test('a service added there is told apart: it has no stock to come in', async () => {
+    const user = userEvent.setup();
+    open({
+      'GET /api/categories': { body: [] },
+      'GET /api/units': { body: [] },
+      'POST /api/items': { status: 201, body: DELIVERY },
+    });
+    await screen.findByRole('combobox', { name: 'Supplier' });
+    scan('NOPE123');
+    await user.click(await screen.findByRole('button', { name: 'Add as a new item' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'New item' }));
+    fireEvent.change(await dialog.findByLabelText('Name'), { target: { value: 'Home delivery' } });
+    fireEvent.change(dialog.getByLabelText('Selling price (₹)'), { target: { value: '150' } });
+    await user.selectOptions(dialog.getByLabelText('GST rate'), '18%');
+    fireEvent.change(dialog.getByLabelText('HSN code'), { target: { value: '3401' } });
+    await user.click(dialog.getByRole('button', { name: 'Add item' }));
+    expect(await screen.findByText(/Home delivery is a service/)).toBeInTheDocument();
+    expect(screen.queryByRole('listitem', { name: /^Line/ })).not.toBeInTheDocument();
+    expect(search()).toHaveFocus();
+  });
+
   test('prices: a warning above the selling price, and new ones sent with the version', async () => {
     const user = userEvent.setup();
     const api = open();
@@ -376,7 +498,7 @@ describe('without leaving the page', () => {
     });
   });
 
-  test('staff without items.manage or billing.sell: no new prices or items, and plain GST', async () => {
+  test('staff without items.manage or billing.sell: no new prices or items, but the GST by name', async () => {
     const user = userEvent.setup();
     const api = open(
       { 'GET /api/items/context': { body: { ...ITEMS_CONTEXT, canManage: false } } },
@@ -384,7 +506,9 @@ describe('without leaving the page', () => {
     );
     await typeBill(user);
     expect(screen.queryByRole('button', { name: /Update the prices/ })).not.toBeInTheDocument();
-    expect(screen.queryByText('CGST')).not.toBeInTheDocument();
+    expect(screen.getByText('CGST').nextSibling).toHaveTextContent('₹103.50');
+    expect(screen.getByText('SGST')).toBeInTheDocument();
+    expect(screen.getByText(/Maharashtra · CGST \+ SGST/)).toBeInTheDocument();
     expect(api.sent('GET', '/api/billing/context')).toHaveLength(0);
     scan('NOPE123');
     expect(await screen.findByText('No item matches "NOPE123".')).toBeInTheDocument();
@@ -416,6 +540,78 @@ describe('what stops a save', () => {
     });
     expect(box('Bill total')).toHaveAccessibleDescription(/Doesn't match/);
     expect(api.sent('POST', '/api/purchases')).toHaveLength(0);
+  });
+
+  test('a line put right takes the mark off the total too', async () => {
+    const user = userEvent.setup();
+    open();
+    await typeBill(user, '1475');
+    await user.keyboard('{F10}');
+    await waitFor(() => {
+      expect(box('Bill total')).toBeInvalid();
+    });
+    fireEvent.change(box('Cost, Neem Soap'), { target: { value: '120' } });
+    expect(screen.getByText('Matches')).toBeInTheDocument();
+    expect(box('Bill total')).toBeValid();
+  });
+
+  test('more paid than the bill: the cursor goes to the amount, and changing it ends it', async () => {
+    const user = userEvent.setup();
+    const api = open();
+    await typeBill(user);
+    fireEvent.change(box('Paid now, amount 1'), { target: { value: '1400' } });
+    await user.keyboard('{F2}');
+    await user.keyboard('{F10}');
+    const amount = box('Paid now, amount 1');
+    await waitFor(() => {
+      expect(amount).toHaveFocus();
+    });
+    expect(amount).toHaveAccessibleDescription('More than the bill total');
+    fireEvent.change(amount, { target: { value: '1357' } });
+    expect(amount).toBeValid();
+    expect(screen.queryByText('More than the bill total')).not.toBeInTheDocument();
+    expect(api.sent('POST', '/api/purchases')).toHaveLength(0);
+  });
+
+  test('keeping the old prices takes their mistakes along, and the cursor to the search', async () => {
+    const user = userEvent.setup();
+    open();
+    await typeBill(user);
+    await user.click(screen.getByRole('button', { name: 'Update the prices of Neem Soap' }));
+    fireEvent.change(box('MRP, Neem Soap'), { target: { value: '0' } });
+    await user.keyboard('{F10}');
+    await waitFor(() => {
+      expect(box('MRP, Neem Soap')).toHaveAccessibleDescription(/An MRP is more than ₹0/);
+    });
+    await user.click(screen.getByRole('button', { name: 'Keep the old prices of Neem Soap' }));
+    expect(screen.queryByText(/An MRP is more than/)).not.toBeInTheDocument();
+    expect(search()).toHaveFocus();
+  });
+
+  test.each([
+    ['mrpPaise', 'too_small', 'MRP', /An MRP is more than ₹0/],
+    ['mrpPaise', 'mrp_needs_inclusive_price', 'MRP', /can't go with a price before GST/],
+    ['mrpPaise', 'below_wholesale', 'MRP', /Below the item's wholesale price/],
+    ['mrpPaise', 'below_pack_price', 'MRP', /A pack of this item sells for more/],
+    ['sellingPricePaise', 'above_mrp', 'Selling price', /Must not be above the MRP/],
+    ['sellingPricePaise', 'above_pack_mrp', 'Selling price', /more than its own MRP/],
+  ])('new prices the server refuses: %s %s', async (field, code, name, text) => {
+    const user = userEvent.setup();
+    open({
+      [SAVE]: {
+        status: 400,
+        body: { code: 'invalid_body', fields: { [`lines.0.newPrices.${field}`]: code } },
+      },
+    });
+    await typeBill(user);
+    await user.click(screen.getByRole('button', { name: 'Update the prices of Neem Soap' }));
+    fireEvent.change(box('Selling price, Neem Soap'), { target: { value: '155' } });
+    await user.keyboard('{F10}');
+    const refused = box(`${name}, Neem Soap`);
+    await waitFor(() => {
+      expect(refused).toHaveAccessibleDescription(text);
+    });
+    expect(refused).toHaveFocus();
   });
 
   const line = 'Neem Soap';
@@ -526,6 +722,55 @@ describe('what stops a save', () => {
     for (const body of bodies) expect(body).toEqual(bodies[0]);
   });
 
+  test('with the internet gone, "it may be saved" stays, and so does the entry', async () => {
+    const user = userEvent.setup();
+    let online = true;
+    open({
+      'GET /api/items/context': () => (online ? { body: ITEMS_CONTEXT } : { fail: true }),
+      [SAVE]: { fail: true },
+    });
+    await typeBill(user);
+    online = false;
+    await user.keyboard('{F10}');
+    await alertSays(/never saved twice/);
+    // Back from another window: everything on the page is read again.
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'));
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.getByRole('alert')).toHaveTextContent(/never saved twice/);
+    expect(box('Bill number')).toHaveValue('1182');
+  });
+
+  test('an entry saved after the page was left doesn’t come back on it', async () => {
+    const user = userEvent.setup();
+    let answer = () => undefined as unknown;
+    const wait = new Promise((resolve) => {
+      answer = () => {
+        resolve(undefined);
+      };
+    });
+    const { history } = open({
+      [SAVE]: { status: 201, body: PURCHASE, wait },
+      'GET /api/purchases': { body: { purchases: [], next: null } },
+    });
+    await typeBill(user);
+    await user.keyboard('{F10}');
+    act(() => {
+      history.push('/purchases');
+    });
+    expect(await screen.findByText('No purchases yet')).toBeInTheDocument();
+    await act(async () => {
+      answer();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    act(() => {
+      history.push('/purchases/new');
+    });
+    expect(await screen.findByRole('textbox', { name: 'Bill number' })).toHaveValue('');
+    expect(screen.getByText(/Scan the first item/)).toBeInTheDocument();
+  });
+
   test('two quick presses of F10 save once', async () => {
     const user = userEvent.setup();
     const api = open();
@@ -533,6 +778,16 @@ describe('what stops a save', () => {
     await user.keyboard('{F10}{F10}');
     await screen.findByText(/Saved: Gupta/);
     expect(api.sent('POST', '/api/purchases')).toHaveLength(1);
+  });
+
+  test('starting again asks first, however little is typed', async () => {
+    const user = userEvent.setup();
+    open();
+    await screen.findByRole('combobox', { name: 'Supplier' });
+    fireEvent.change(box('Bill total'), { target: { value: '1357' } });
+    await user.keyboard('{Alt>}n{/Alt}');
+    expect(await screen.findByRole('dialog', { name: 'Start this entry again?' })).toBeVisible();
+    expect(box('Bill total')).toHaveValue('1357');
   });
 
   test('starting again asks first, and drops the entry', async () => {

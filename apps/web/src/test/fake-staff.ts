@@ -64,6 +64,7 @@ export function itemsContext(branches = [{ id: BRANCH_ID, name: 'Main shop' }]):
     canViewStock: true,
     canAdjustStock: true,
     branchId: BRANCH_ID,
+    branchStateCode: '27',
     needsGst: false,
     features: [],
     branches,

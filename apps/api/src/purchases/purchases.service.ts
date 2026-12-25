@@ -19,6 +19,7 @@ import {
   items,
   itemUnits,
   moveStock,
+  or,
   purchaseCancellations,
   purchaseLines,
   purchasePayments,
@@ -34,6 +35,7 @@ import {
   BillError,
   businessDate,
   financialYear,
+  MAX_PAISE,
   newPriceProblems,
   pricePurchase,
   purchaseTaxKind,
@@ -181,7 +183,7 @@ export class PurchasesService {
     const today = businessDate(now);
     if (draft.billDate > today) throw new UnprocessableEntityException({ code: 'future_date' });
     const year = financialYear(draft.billDate);
-    await this.refuseDuplicate(tx, supplier.id, year, draft.billNumber);
+    await this.refuseDuplicate(tx, supplier, year, draft.billNumber);
 
     const [business] = await tx.select({ gstStatus: businesses.gstStatus }).from(businesses);
     const [branch] = await tx
@@ -227,6 +229,12 @@ export class PurchasesService {
         code: 'total_mismatch',
         calculatedPaise: priced.calculatedPaise,
       });
+    }
+
+    // The cost becomes the item's purchase price, which has the item form's limit.
+    const costly = priced.lines.findIndex((line) => line.costPerStockUnitPaise > MAX_PAISE);
+    if (costly !== -1) {
+      throw refuseFields({ [`lines.${String(costly)}.unitCostPaise`]: 'too_big' });
     }
 
     const paidPaise = draft.payments.reduce((sum, payment) => sum + payment.amountPaise, 0);
@@ -340,10 +348,11 @@ export class PurchasesService {
   /**
    * `04` #7: one supplier's bill number once per financial year, cancelled entries aside. The
    * supplier's lock is held, so no other save of theirs can slip in between this and the insert.
+   * A GSTIN is the same supplier even when they were archived and added again.
    */
   private async refuseDuplicate(
     tx: Transaction,
-    supplierId: string,
+    supplier: { id: string; gstin: string | null },
     year: string,
     billNumber: string,
   ): Promise<void> {
@@ -353,7 +362,12 @@ export class PurchasesService {
       .leftJoin(purchaseCancellations, eq(purchaseCancellations.purchaseId, purchases.id))
       .where(
         and(
-          eq(purchases.supplierId, supplierId),
+          supplier.gstin === null
+            ? eq(purchases.supplierId, supplier.id)
+            : or(
+                eq(purchases.supplierId, supplier.id),
+                eq(purchases.supplierGstin, supplier.gstin),
+              ),
           eq(purchases.financialYear, year),
           sql`lower(${purchases.billNumber}) = lower(${billNumber})`,
           isNull(purchaseCancellations.id),

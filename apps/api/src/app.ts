@@ -213,6 +213,8 @@ export async function createApp(
   // Exactly one proxy, Caddy, stands in front (ADR 0011), so the client's IP is the last entry
   // of X-Forwarded-For; anything a client writes before it is ignored (rate limits, scan c).
   app.set('trust proxy', 1);
+  // The longest supplier's bill, 500 lines with new prices, is about 140 KB; Express takes 100.
+  app.useBodyParser('json', { limit: '256kb' });
   // A shared counter's browser must not keep owner-only answers (scan d).
   app.use((_request: IncomingMessage, response: ServerResponse, next: () => void) => {
     response.setHeader('Cache-Control', 'no-store');

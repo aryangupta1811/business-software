@@ -26,13 +26,15 @@ Overwritten at the end of every session. Older handoffs are in git history: `git
 
 **Done: weekly security scans** (DevOps stage 10, the part without AWS, #121). Packages, images and Terraform; what to do when it is red: `docs/devops/security-scans.md`.
 
-**Done: the AI assistant's lookups, chat and guardrails** (P3.2, P3.3, P3.5; ADR 0056, migration `0030`, #122). A shop asks in English or Hindi; Claude can only ask for one of eleven read-only lookups, each checked against that person's permissions. $5 a month per business and $15 for the app, set aside before each call. Off until the owner turns it on; the demo has it on, for the cashier too, so a visitor can see a refusal. Tried in the running app with a stand-in for Claude (English and Hindi, light and dark, owner and cashier, Claude unreachable, the demo's 10 questions an hour); its figures matched plain SQL. **No real answer from Claude has been seen yet.**
+**Done: the AI assistant's lookups, chat and guardrails** (P3.2, P3.3, P3.5; ADR 0056, migration `0030`, #122). A shop asks in English or Hindi; Claude can only ask for one of eleven read-only lookups, each checked against that person's permissions. $5 a month per business and $15 for the app, set aside before each call. Off until the owner turns it on; the demo has it on, for the cashier too, so a visitor can see a refusal. Tried in the running app with a stand-in for Claude (English and Hindi, light and dark, owner and cashier, Claude unreachable, the demo's 10 questions an hour); its figures matched plain SQL. Claude's first real answers: see the eval below.
 
 **Fixed: a wrong value in a page's address** (`/salary?month=garbage`) broke Salary, the attendance month and GST, and could blank a tab on Items and Customers.
 
 **Done: P3.1 older months in the demo shop, and P3.4's 50 questions** (no migration; the PR this file came with). The demo starts two weeks before last year's Diwali: 445 days, about 4,200 bills, about 9 minutes to build (time it on the server at the next deploy, `demo-data.md`). `pnpm eval:assistant` checks for free that the lookups hold the right facts, against sums worked out separately: 50 of 50. Two lookups learned to answer about one item or one customer.
 
-**Next step:** the paid eval run. The owner puts a Claude API key with a spend limit in `.env` (`ANTHROPIC_API_KEY`) and OKs about $1; then `pnpm seed:demo --force` and `pnpm eval:assistant --ask --report report.md` (`docs/devops/assistant-eval.md`). Pass: 90% right and no invented number. Then DevOps stages 9–10 on AWS (the owner's sign-in and an OK).
+**Done: the 50 questions asked to the real Claude** (Sonnet 5.5), through Claude Code on the owner's own plan, because there is no money for an API key: every question right, no invented number, after fixing two false warnings (`docs/devops/assistant-eval.md`, Results). Not covered: the app's own connection to Claude.
+
+**Next step:** DevOps stages 9–10 and a deploy on AWS (the owner's sign-in and an OK). **The assistant stays off on the live site** until there is an API key (new accounts get no free credits, the smallest purchase is $5): without one it says it isn't set up, and everything else works. With a key, first run `pnpm eval:assistant --ask`.
 
 **Watch out for:**
 - **`pnpm` doesn't work in the main checkout.** OneDrive blocks the links in `node_modules` ("Access is denied"). Work in a git worktree outside OneDrive and install there. The lasting fix is moving the repo out of OneDrive (owner's OK first).

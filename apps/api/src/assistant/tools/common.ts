@@ -93,7 +93,11 @@ export const MAX_ROWS = 20;
 
 export function top<T, Row>(all: readonly T[], write: (row: T) => Row) {
   const more = all.length - MAX_ROWS;
-  return { rows: all.slice(0, MAX_ROWS).map(write), ...(more > 0 && { moreRows: more }) };
+  return {
+    rows: all.slice(0, MAX_ROWS).map(write),
+    // Said out loud, so "not in the top 20" isn't taken for an invented number.
+    ...(more > 0 && { rowsShown: MAX_ROWS, moreRows: more }),
+  };
 }
 
 /** Notes are for what the answer has to mention; left out when there is nothing to say. */

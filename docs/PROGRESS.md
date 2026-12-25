@@ -323,8 +323,8 @@ Step 4 — The rest of Phase 1 (deferred 2026-11-10; none of it blocks a first d
 - [x] **P3.1 Demo data v3:** (done 2026-12-25, `docs/devops/demo-data.md`) history back to two weeks before last year's Diwali, enough for every example question
 - [x] **P3.2 AI tools layer:** (done 2026-12-25, ADR 0056) eleven read-only, permission-checked lookups that share the dashboard's own sums, with tests
 - [x] **P3.3 Chat:** (done 2026-12-25, migration `0030`) Claude API tool calling, streaming answers, English and Hindi. Tried with a stand-in for Claude; real answers wait for the owner's API key
-- [ ] **P3.4 Eval set:** (built 2026-12-25, `docs/devops/assistant-eval.md`: 50 questions, and a free dry run that passes 50 of 50. **Left: the paid run with Claude**, which needs the owner's API key) questions with known answers from demo data; accuracy report
+- [x] **P3.4 Eval set:** (done 2026-12-25, `docs/devops/assistant-eval.md`) 50 questions with known answers from demo data; the real Claude got every one right with no invented number, asked through Claude Code. To repeat with `--ask` once there is an API key
 - [x] **P3.5 Guardrails:** (done 2026-12-25) $5 a month per business and $15 for the app, money set aside before each call, refusals inside the lookups, numbers that no lookup returned are marked, off until the owner turns it on
 - [ ] *(Deferred to the backlog, portfolio cut 2026-11-22: `ideas-backlog.md`)* **DevOps stage 11 (stretch):** local Kubernetes with kind and Helm; optional Argo CD
 - [ ] **Portfolio polish:** README with architecture diagram and CI badge, demo login, runbooks, "how it's deployed and what it costs"
-- [x] Phase 3 journal (`docs/journal/phase-3.md`; add the eval's result after the paid run)
+- [x] Phase 3 journal (`docs/journal/phase-3.md`)

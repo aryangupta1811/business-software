@@ -4,7 +4,9 @@ Built: 2026-12-25 (#122 and the pull request this file came with). The detailed 
 
 **In one line:** a shop owner asks "who owes me the most?" in English or Hindi and gets the answer from the shop's own records, and the model can neither see more than that person may see nor spend more than $5 a month.
 
-**Not done yet:** no real answer from Claude has been seen. Everything was tried with a stand-in for it. The 50 test questions wait for the owner's API key, and the release waits for their result: at least 90% right and no invented number.
+**The result:** the real Claude (Sonnet 5.5) got the 50 test questions right, with no invented number. 48 at first; the other two were false warnings, fixed and asked again.
+
+**Not done yet:** it isn't on the live site. That needs a paid API key, and the app's own connection to Claude has only been tried with a stand-in.
 
 ## What we built
 
@@ -37,8 +39,8 @@ Built: 2026-12-25 (#122 and the pull request this file came with). The detailed 
 
 | What | Value |
 | --- | --- |
-| Most one question can cost before it is asked | about $0.08 set aside; the real cost should be around a cent (not measured yet) |
-| Test questions | 50; the free run agrees with separate sums on all of them |
+| Most one question can cost before it is asked | about $0.08 set aside; the real cost is about $0.01 at API prices |
+| Test questions | 50; the free run agrees with separate sums on all of them, and Claude got all 50 right after two false warnings were fixed |
 | The demo shop | 445 days, 4,143 bills, about 22 MB, 9 minutes to build on the laptop |
 | Decision records | 56 (0056 in this phase) |
 | Migrations | 0030; not on the live server yet |
@@ -60,4 +62,4 @@ Built: 2026-12-25 (#122 and the pull request this file came with). The detailed 
 
 - **What worked:** building the dashboard first. The lookups reuse its sums, so the assistant and the screen can't disagree.
 - **What I would do differently:** have someone else read the code that spends money before calling it done.
-- **What comes next:** the paid run of the 50 questions, then putting it all on the live server.
+- **What comes next:** putting it all on the live server.

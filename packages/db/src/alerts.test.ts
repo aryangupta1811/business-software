@@ -130,6 +130,22 @@ describe('alerts', () => {
     await server.stop();
   });
 
+  it('clears an alert raised after its own transaction began', async () => {
+    const itemId = await addItem(a);
+    await open(a, itemId, 10_000);
+    await inShop(a, async (tx) => {
+      // The transaction's own now() is taken here, and the sale that raises the alert comes after.
+      await tx.execute(sql`select now()`);
+      await takeOut(a, itemId, 10_000);
+      expect(await openAlertsOf(a, itemId)).toHaveLength(1);
+      await moveStock(
+        tx,
+        moveInput(a, [{ itemId, kind: 'adjustment', quantity: 10_000, reason: 'count_mismatch' }]),
+      );
+    });
+    expect(await openAlertsOf(a, itemId)).toHaveLength(0);
+  });
+
   describe('the tables', () => {
     const raw = (shop: Shop, itemId: string, over: Partial<typeof alerts.$inferInsert> = {}) => ({
       branchId: shop.branchId,

@@ -58,7 +58,7 @@ export function SupplierDialog({
   supplier: SupplierView | null;
   /** What was typed in the supplier box, for a new one. */
   name?: string;
-  /** The shop's own state: where most of its suppliers are. Null when it isn't known. */
+  /** The shop's own state: where most of its suppliers are. Null until it is read. */
   stateCode: string | null;
   onSaved: (saved: SupplierView) => void;
   onClose: () => void;
@@ -149,6 +149,9 @@ function SupplierForm({
       else if (Object.keys(error.fields).length > 0) {
         setErrors(error.fields);
         focusFirst(element, error.fields);
+      } else if (error.code === 'gstin_taken') {
+        setErrors({ gstin: error.code });
+        focusFirst(element, { gstin: error.code });
       } else if (error.code === 'stale' && supplier !== null) {
         // Someone else's change must not be overwritten unseen: show it, then ask again.
         const latest = await readSupplier(supplier.id).catch(() => null);
@@ -168,6 +171,7 @@ function SupplierForm({
 
   const message = (field: keyof Form) => {
     const code = errors[field];
+    if (code === 'gstin_taken') return t('suppliers.form.gstinTaken');
     if (code === 'gstin_state') return t('suppliers.form.gstinState');
     if (field === 'creditDays' && code !== undefined)
       return t('suppliers.form.creditDaysInvalid', { max: MAX_DUE_DAYS });

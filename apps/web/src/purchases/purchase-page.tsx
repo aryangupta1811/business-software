@@ -17,7 +17,7 @@ import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { itemKeys } from '../items/api';
 import { gstRateText, unitName } from '../items/labels';
-import { quantityText } from '../items/stock-form';
+import { quantityText, stockText } from '../items/stock-form';
 import { useDateWords } from '../lib/dates';
 import { cn } from '../lib/cn';
 import { LoadGate } from '../staff/load-gate';
@@ -136,7 +136,9 @@ function Purchase({ purchase }: { purchase: PurchaseView }) {
                     // Two items may share a name, and the list never changes.
                     <li key={index} className="flex justify-between gap-4">
                       <span className="min-w-0 truncate">{row.itemName}</span>
-                      <span className="tabular-nums">{quantityText(row.balanceThousandths)}</span>
+                      <span className="tabular-nums">
+                        {stockText(t, row.balanceThousandths, row.unit)}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -245,7 +247,7 @@ function Purchase({ purchase }: { purchase: PurchaseView }) {
             <Amount
               label={t('purchases.entry.credit.title')}
               note={
-                purchase.dueDate === null
+                purchase.dueDate === null || purchase.cancelled
                   ? null
                   : t('purchases.due', { date: dates.day(purchase.dueDate) })
               }
@@ -255,7 +257,7 @@ function Purchase({ purchase }: { purchase: PurchaseView }) {
           </dl>
         </Card>
         <Card className="px-5 py-4">
-          <h3 className="mb-3 font-semibold">{t('purchases.entry.totals')}</h3>
+          <h3 className="mb-3 font-semibold">{t('purchases.page.totals')}</h3>
           <dl className="flex flex-col gap-1.5">
             <Amount label={t('purchases.totals.taxable')} paise={purchase.taxablePaise} />
             {purchase.tax === 'cgst-sgst' && (

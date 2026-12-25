@@ -8,6 +8,7 @@ import { Button } from '../components/ui/button';
 import { Kbd } from '../components/ui/kbd';
 import { itemSearchQuery } from './api';
 import { Combobox } from './combobox';
+import type { NotFound } from './item-dialog';
 import { OWN_SCAN } from './use-entry-scan';
 import { BARCODE, type useItemFinder } from './use-item-finder';
 import { useSettled } from './use-settled';
@@ -26,7 +27,7 @@ export function ItemSearch({
   finder: ReturnType<typeof useItemFinder>;
   /** `items.manage`: an unknown code offers a new item. */
   canAddItem: boolean;
-  onAddItem: (barcode: string | undefined) => void;
+  onAddItem: (notFound: NotFound) => void;
   /** Enter with nothing typed: the lines are done. */
   onEmptyEnter: () => void;
   error: string | undefined;
@@ -113,7 +114,9 @@ export function ItemSearch({
             size="sm"
             variant="secondary"
             onClick={() => {
-              onAddItem(BARCODE.test(notice.text) ? notice.text : undefined);
+              // "Maggi" could be a code too, but a word without a digit is a name.
+              const isCode = BARCODE.test(notice.text) && /\d/.test(notice.text);
+              onAddItem(isCode ? { barcode: notice.text } : { name: notice.text });
             }}
           >
             <Plus aria-hidden="true" />

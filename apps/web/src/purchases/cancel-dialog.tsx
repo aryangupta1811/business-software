@@ -24,6 +24,7 @@ const PROBLEMS = [
   'busy',
   'network',
   'forbidden',
+  'not_found',
 ] as const;
 type Problem = (typeof PROBLEMS)[number] | 'failed';
 const isProblem = (code: string): code is (typeof PROBLEMS)[number] =>

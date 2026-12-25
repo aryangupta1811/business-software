@@ -3,7 +3,7 @@
 import type { AddressInfo } from 'node:net';
 import type { IncomingMessage, Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
-import { createDatabase, type Database } from '@business-software/db';
+import { createDatabase, sql, type Database } from '@business-software/db';
 import { startTestDatabase, type TestDatabase } from '@business-software/db/testing';
 import {
   inStoreBarcode,
@@ -526,6 +526,20 @@ describe('items', () => {
       expect(new Set(codes).size).toBe(2);
       for (const code of codes) expect(inStoreSerial(code)).not.toBeNull();
       expect(results[0]?.body.barcodes[0]?.inStore).toBe(true);
+    });
+
+    // Every insert holds a key share on its business until it commits; a save that has one and
+    // waits for this item would otherwise deadlock with the new code.
+    it('makes a code without waiting for a save that is still running', async () => {
+      const made = await create(a);
+      await admin.db.transaction(async (tx) => {
+        await tx.execute(sql`select 1 from businesses where id = ${a.businessId} for key share`);
+        const added = await Promise.race([
+          call('POST', `/items/${made.id}/barcodes`, a, { code: null, packId: null }),
+          new Promise<'waiting'>((resolve) => setTimeout(resolve, 3_000, 'waiting')),
+        ]);
+        expect(added).toMatchObject({ status: 201 });
+      });
     });
 
     it("counts only codes the app made as in-store, and never makes one that's taken", async () => {

@@ -23,6 +23,7 @@ const context: ItemsContext = {
   canViewStock: true,
   canAdjustStock: true,
   branchId: BRANCH,
+  branchStateCode: '27',
   needsGst: true,
   features: ['multiple_units'],
   branches: [{ id: BRANCH, name: 'Main' }],

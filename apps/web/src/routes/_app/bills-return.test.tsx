@@ -500,8 +500,17 @@ describe('saving', () => {
     await user.type(rice, '8901234567890{Enter}');
     expect(await box()).toHaveTextContent('Only 2.5 kg left to return');
     await user.clear(rice);
-    saveButton().focus();
-    await user.keyboard('8901234567890{Enter}');
+    const save = saveButton();
+    save.focus();
+    // Stamped 1 ms apart: typed one by one, a busy computer is slower than any scanner.
+    const start = performance.now();
+    const pressed = [...Array.from('8901234567890'), 'Enter'].map((key, index) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'timeStamp', { value: start + index });
+      return fireEvent(save, event);
+    });
+    // The browser clicks a button on an Enter that nobody stopped.
+    expect(pressed.at(-1)).toBe(false);
     expect(drafts(api)).toHaveLength(0);
     // A person's Enter on the button does save.
     await new Promise((resolve) => setTimeout(resolve, 80));

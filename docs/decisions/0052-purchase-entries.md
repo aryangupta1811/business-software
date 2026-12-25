@@ -40,6 +40,9 @@ For the same bill entered twice:
 ## Consequences
 
 - Lock order: the supplier, then the items `FOR UPDATE` in id order, then their stock rows. The items are locked for update before `moveStock` takes its shared lock, or two purchases of one item would deadlock while changing its price.
+- Making an in-store barcode locks the business row with `FOR NO KEY UPDATE`, not `FOR UPDATE`: every insert holds a key share on that row, so the stronger lock could deadlock with a save waiting for the same item.
+- The item's last purchase price goes back the same way: to the price before this entry, past entries cancelled earlier, and not at all while a later entry stands or someone has set another.
+- The same bill is also refused under another supplier record with the same GSTIN (archived and added again).
 - One supplier's bills are saved one at a time. That is rare enough not to matter.
 - A cancellation reads every movement of each of its items at that branch, so it gets slower as history grows.
 - Only purchases are left out of the replay. A cancelled bill stays in it, as a sale and the goods coming back.

@@ -61,9 +61,9 @@ Not in the owner's original brief. It became necessary once Module 01 decided th
 
 No point above changed; the owner can change any of these (design `docs/plans/2026-12-25-p2.1-purchases-design.md`, ADR 0052).
 
-- **#9:** the "last purchase price" is the cost per stock unit, after free goods and discount (and with GST for composition and unregistered shops, #13), not the price typed for one pack. The shop's GST status at that time is stored on the entry, and any price change raises the item's version.
+- **#9:** the "last purchase price" is the cost per stock unit, after free goods and discount (and with GST for composition and unregistered shops, #13), not the price typed for one pack. The shop's GST status at that time is stored on the entry, and any price change raises the item's version. Cancelling puts back the price from before the entry, never one from another cancelled entry, and leaves it when a later entry stands.
 - **#11:** cancelling works the average cost out again from the item's history without the entry, including stock counted or returned after it, and goods returned after the cancelling (the owner asked for this last part on 2026-12-25). The goods go out at the cost they came in at. It is allowed when the item was archived or edited since.
-- **#7:** two saves of one supplier's bill wait for each other on the supplier's record.
+- **#7:** two saves of one supplier's bill wait for each other on the supplier's record. Another supplier record with the same GSTIN counts as the same supplier. A bill dated before GST began (1 July 2017) is refused as a mistyped year.
 - **#1:** one live supplier per GSTIN, also when restoring one.
 - **#8:** an entry paid in full has no due date.
 - **#12:** staff who can't bill also see CGST + SGST or IGST while entering.

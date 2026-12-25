@@ -1,6 +1,6 @@
 # Progress
 
-**Now (from 2026-12-25): v2.** The list, the order and how it runs: `docs/plans/2026-12-25-v2-roadmap.md`. Done: P1.16 (bill cancellation, returns and credit notes). In progress: P2.1 purchases on `feat/p2.1-purchases`: maths, types and screens are built, the server is next (`docs/plans/2026-12-25-p2.1-purchases-design.md`, section 12).
+**Now (from 2026-12-25): v2.** The list, the order and how it runs: `docs/plans/2026-12-25-v2-roadmap.md`. Done: P1.16 (bill cancellation, returns and credit notes) and P2.1 (suppliers and purchase entries). In progress, each on its own branch: P1.17 GST summary export, P2.4 salary and advances.
 
 **Before that:** the **fast track** (`docs/plans/2026-11-17-fast-track.md`), now with the owner's **portfolio cut** (2026-11-22, section 9 of that plan): finish **2026-11-29**, same checks, up to four tasks in parallel. **The fast track ended on 2026-11-29 and everything in it is closed** (session 36: #86, #89, #91, the live run, the Phase 1 journal, the backlog list). Deferred features wait in `docs/requirements/ideas-backlog.md` ("Deferred from v1") and can be brought back at any time. **Since then (session 37):** the README rewritten for the portfolio (#94: live demo, the five correctness problems, feature table, Mermaid architecture, stack with ADR links, badges). **Session 38 (2026-12-03):** v1 run locally for the owner's own review (demo shop reseeded); the owner will send the changes they want after reviewing it. No code changed. **Session 39 (2026-12-23 to 24):** the owner's v1 review and a pre-release audit, eight PRs merged (#97 to #104): Hinglish removed, quantity controls on bill lines, the counter can't crash on a bill the GST engine refuses, invoice label clashes refused, login limits per computer, counted goods shown as a bare number.
 
@@ -138,9 +138,9 @@ The live server runs `6101cad` (#91) with migrations to 0022 and the demo shop; 
 - **Audit agent** (owner's request): end-to-end through the API as owner, cashier and a second shop; GST exact on all 3,075 bills, RLS forced on 31 tables. 10 findings, all fixed with tests: the counter crash and 500s (#101), invoice label clash (#102, `00` #63), login limits (#103, `00` #41), and regressions in #100.
 - #98 fixed the date-based seed test that turned CI red.
 
-**Next step:** approve the deploy for `5374612` (everything from session 39), then the owner's next round of review changes. Open: #96 (Dependabot), 3 Dependabot alerts on `main` (2 high). `docs/HANDOFF.md` has the details.
+**Next step:** finish P1.17 and P2.4 and merge them one at a time, then P1.15 PR 2 (`docs/plans/2026-12-25-v2-roadmap.md`). Deploys are on hold (owner). `docs/HANDOFF.md` has the details.
 
-**Last updated:** 2026-12-24 (session 39)
+**Last updated:** 2026-12-25 (session 41)
 
 Each task below is sized for **one session** when worked alone. DevOps stages (from `docs/devops/DEVOPS_PLAN.md`) are woven in where they're first needed. Tasks for DRAFT modules are provisional: re-cut them after `/finalize-module NN`.
 
@@ -301,7 +301,7 @@ Step 4 — The rest of Phase 1 (deferred 2026-11-10; none of it blocks a first d
 ## Phase 2 — Running the business
 
 - [x] **All done 2026-11-24 (sitting 3 finished 04 and 08).** Finalize Modules 04, 05, 06, 07, 08 (one session each; re-cut the tasks below afterwards). **05, 06, 07 done 2026-11-19 (sitting 2); the re-cut is in the "From sitting 2" notes below.** 04 and 08 are in sitting 3 (sheet `docs/plans/2026-11-20-sitting-3.md`, with 09, D5 and D6; waiting for the owner)
-- [ ] **P2.1 Suppliers & purchase entries** (stock in). Batch, expiry and IMEI fields come with P1.10, deferred (portfolio cut 2026-11-22)
+- [x] **P2.1 Suppliers & purchase entries** (stock in) (done 2026-12-25; design `docs/plans/2026-12-25-p2.1-purchases-design.md`, ADR 0052, migration `0026`; supplier bills with free goods, discounts, GST and part payment, new prices from the bill, cancelling with the average cost corrected). Batch, expiry and IMEI fields come with P1.10, deferred (portfolio cut 2026-11-22)
 - [ ] *(Deferred to the backlog, portfolio cut 2026-11-22: `ideas-backlog.md`)* **P2.2 Supplier ledger, payments, purchase returns**
 - [x] **P2.3 Staff records & attendance** (done 2026-11-23: #74, #79; the Chrome check at 1024 px and in light mode is left) (design accepted 2026-11-22: `docs/plans/2026-11-22-p2.3-staff-attendance-design.md`, `05` #29–#33; PR 1 the API, PR 2 the screens) **From sitting 2 (`05`):** staff record fields (#1), salary history from the 1st of a month (#3), one daily branch register marked by the owner or a switched-on staff member, everyone starting present (#5–9), past-day changes with a reason in the log; adds the "absent staff" line and its test to the daily summary (`07` #13)
 - [ ] **P2.4 Salary rules & advances** (tests for every rule) **From sitting 2 (`05` #10–22):** monthly ÷ days in the month, daily wage, leave beyond quota = absent, holiday work, overtime per person, bonus/fines with reasons, exact paise with a round-off line, locked finalized months, one advance balance with a 50% default recovery cap and carry-forward; tests for 28/29/30/31-day months, mid-month join/leave, the cap and carry-forward. Commission and PF/ESI are out (backlog). Check the Labour Codes' deduction caps for the warning (#18). **From P2.3's design:** add the finalized-month check to the register's write path (`PUT /api/attendance`), and bring the salary switches (`salary.view`, `salary.set`, `salary.advance`, `salary.pay`) with the Salary page; pay reads each day through `dayStatus`

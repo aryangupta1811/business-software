@@ -21,6 +21,7 @@ const OWNER: ItemsContext = {
   canViewStock: true,
   canAdjustStock: true,
   branchId: BRANCH,
+  branchStateCode: '27',
   needsGst: true,
   features: ['wholesale_price'],
   branches: [{ id: BRANCH, name: 'Main' }],

@@ -23,7 +23,7 @@ Update this as the project grows.
 - **My architecture:** a TypeScript monorepo with a React single-page app, a NestJS modular monolith (so a bill is one database transaction, not a saga across services) and PostgreSQL. The safety rules live in the database, not only in my code: money is stored as whole paise, the app's database user has no DELETE permission, and Row-Level Security keeps businesses apart. Every choice has a written decision record with the alternatives I rejected; there are 41 so far.
 - **One hard bug:** my background worker kept dying after exactly 10 seconds. That was the database driver's idle timeout. Waiting for the shutdown signal doesn't keep Node's event loop alive, so when the pool's last idle connection closed, the process simply ended. I reproduced it in a test, held the process open until SIGTERM, and confirmed it in Docker with zero restarts.
 - **How it's shipped:** the same Docker Compose stack runs on my laptop and in CI. Every pull request must pass five required checks: lint, types and about 3,000 tests against a real PostgreSQL; a secret scan of the whole history; a migration-order check; the PR title; and a smoke test that starts the real images. The cloud is Terraform on AWS in Mumbai: one ARM64 EC2 server plus RDS PostgreSQL with point-in-time restore, no SSH (Systems Manager only), priced at about 4 cents per running hour and run only for sessions and demos, because my budget is ₹0. CI also checks the Terraform on every PR. Every commit on `main` gets ARM64 images on GHCR, tagged by its hash, and the demo at https://business-software.duckdns.org deploys one commit at a time over Systems Manager. A merge to `main` starts a deploy that waits for my approval in a GitHub environment, signs in to AWS through OIDC with no stored key, takes a backup first and rolls back on a failed health check.
-- **Where it stands:** Phase 1 is done (2026-11-29). A shop can sign up, log in (owner and staff, with per-person switches), add items and stock, sell at the counter with exact GST, print the bill, put it on udhaar and see who is late, with branches, alerts, attendance and an owner dashboard around it. Businesses are kept apart by forced Row-Level Security with a test that scans every table; an append-only audit log records every change in the same transaction; backups run nightly to S3 with a restore drill. The live demo has a seeded kirana shop you open with one click, built by driving the real API with a settable clock. Salary, returns, purchases and the AI assistant are in the backlog.
+- **Where it stands:** Phase 1 is done (2026-11-29). A shop can sign up, log in (owner and staff, with per-person switches), add items and stock, sell at the counter with exact GST, print the bill, put it on udhaar and see who is late, with branches, alerts, attendance and an owner dashboard around it. Businesses are kept apart by forced Row-Level Security with a test that scans every table; an append-only audit log records every change in the same transaction; backups run nightly to S3 with a restore drill. The live demo has a seeded kirana shop you open with one click, built by driving the real API with a settable clock. Since then (v2): cancelling a bill, returns with credit notes, and supplier bills that bring stock in with its cost. Salary slips and the AI assistant are next.
 - **What I'd do differently:** pin down the real constraints first. I designed hosting for a budget I didn't have and had to redesign it. And test what you ship: the production CSS minifier broke a page my unit tests said was fine.
 
 ---
@@ -46,7 +46,7 @@ Update this as the project grows.
 | Modules | 10 (00–09) | `docs/requirements/` |
 | ADRs | 52 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 3,407 (2026-12-25, with returns): 1,259 shared, 173 print, 858 web, 436 db, 681 api | `pnpm test` |
+| Automated tests | 3,603 (2026-12-25, with purchases): 1,287 shared, 173 print, 973 web, 459 db, 711 api | `pnpm test` |
 | Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
@@ -2646,3 +2646,41 @@ Entry format:
 - **Why / what I learned:** idempotency only works if the client doesn't change the request behind the key.
 - **Say it in an interview:** "Unknown outcome means resend the same request, never a changed one."
 - **Follow-ups to expect:** what if the user reloads? (the half-typed entry and its key survive a refresh).
+
+### 2026-12-25 — A second reviewer tried to break the purchases code, and did `#testing` `#process` `#bug`
+- **What happened:** all my tests were green. A separate review, told to prove every bug by running it, still found eight. The worst: the same goods typed twice, the first cancelled, and the item's last price went back to the old one although the right entry still stood. The check was "does the item still show this entry's price?", and two entries can have the same price.
+- **Why / what I learned:** a value can't say who set it. Now the price is worked out from the entries themselves. Green tests only prove the cases someone thought of; the review also broke eleven rules on purpose and found some that no test noticed.
+- **Say it in an interview:** "I treat review as an attack: a finding needs a reproduction, and a rule needs a test that fails without it."
+- **Follow-ups to expect:** what else did it find? (a year typed as 26, a 500-line bill over the 100 KB body limit, a supplier archived and added again to enter a bill twice).
+
+### 2026-12-25 — now() is when the transaction began, not now `#database` `#bug` `#gotcha`
+- **What happened:** saving a purchase sometimes failed with a server error under load: "cleared at" was before "raised at" on a stock alert. The purchase had waited for an item's lock; meanwhile a sale raised the alert and committed; then the purchase cleared it with now(), which in PostgreSQL is the start of its own transaction. Now it uses clock_timestamp().
+- **Why / what I learned:** inside a transaction that can wait for a lock, now() can be older than data you can already see.
+- **Say it in an interview:** "Nothing was lost, because a constraint refused the impossible row and everything rolled back. That's what constraints are for."
+- **Follow-ups to expect:** why does now() work like that? (so all rows of one transaction share one time).
+
+### 2026-12-25 — A lock can be stronger than it needs to be `#database` `#bug` `#gotcha` → ADR 0052
+- **What happened:** making a shop barcode locks the business row, so two counters can't get the same code. It used FOR UPDATE. Every insert with a foreign key to the business holds a small key-share lock on that same row, and FOR UPDATE waits for those. A cancellation holding one and waiting for the item, and a barcode holding the item and waiting for the business, was a deadlock. FOR NO KEY UPDATE still makes counters take turns and lets inserts through.
+- **Why / what I learned:** foreign keys take locks nobody wrote in the code. The fix belongs in the one place with the too-strong lock, not in every save.
+- **Say it in an interview:** "I take the weakest lock that still protects the rule."
+- **Follow-ups to expect:** when do you need FOR UPDATE? (when deleting the row or changing its key).
+
+### 2026-12-25 — Refreshing in the background closed a half-typed form `#frontend` `#gotcha` `#bug`
+- **What happened:** the purchase form disappeared when a background refresh of its settings failed, even with the message "this may be saved already" on screen. TanStack Query sets isError after a failed refetch although the old data is still there, and my loading gate looked at the error first.
+- **Why / what I learned:** "failed to load" and "failed to refresh" are different. With data in hand, keep showing it. Also: a test that checks where the cursor is can pass by accident when it was already there, so I remove the fix to check the test.
+- **Say it in an interview:** "An error state must never throw away what the person typed."
+- **Follow-ups to expect:** how do you test it? (load once, make the next answer fail, refocus the window, and check the form is still there).
+
+### 2026-12-25 — A test that needs a fast computer fails on a busy one `#testing` `#gotcha`
+
+- **What happened:** "a scanner's Enter never saves" failed once in the full web run and passed three times alone.
+- **Why:** the app tells a scanner from a person by speed: keys less than 50 ms apart. The test pressed the keys one by one in real time. With the build and other suites running beside it, a gap went over 50 ms, so the "scan" really did look like a person pressing Enter.
+- **Proof:** I put 60 ms between the keys on purpose and got the same failure.
+- **Fix:** the test now sets the time on each key event itself, 1 ms apart. The app was right and didn't change.
+- **Say it in an interview:** "I don't just rerun a flaky test. I find what it silently depends on, reproduce it on purpose, and take the dependency out."
+
+### 2026-12-25 — Trying the screen found what 65 tests didn't `#frontend` `#testing`
+
+- **What happened:** adding a brand-new item from a supplier's bill opened the form with the cursor on the box itself, not in Name, and forgot the name just typed in the search. Every test passed, because each test looked for the Name field and filled it.
+- **Fix:** the form starts with what was typed (a word becomes the name, a code becomes the barcode) and the cursor is in Name. There is a test for both.
+- **Lesson:** a test proves a job can be done. Only doing the job by keyboard shows how many extra keys it takes.

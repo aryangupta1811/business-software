@@ -33,15 +33,12 @@ type Change = (field: string, patch: Partial<PurchaseEntry>) => void;
 export function EntryTotals({
   entry,
   priced,
-  branchKnown,
   errors,
   bind,
   onChange,
 }: {
   entry: PurchaseEntry;
   priced: PricedEntry;
-  /** False: this login can't read the shop's state, so the GST isn't named CGST or IGST. */
-  branchKnown: boolean;
   errors: EntryErrors;
   bind: Bind;
   onChange: Change;
@@ -113,7 +110,8 @@ export function EntryTotals({
           <dl className="flex flex-col gap-0.5 text-label">
             {row(t('purchases.totals.taxable'), total.taxablePaise)}
             {priced.tax !== 'none' &&
-              (!branchKnown || entry.supplier === null ? (
+              (entry.supplier === null ? (
+                // Whether it is CGST + SGST or IGST depends on where they are.
                 row(t('purchases.totals.gst'), total.calculatedPaise - total.taxablePaise)
               ) : priced.tax === 'igst' ? (
                 row('IGST', total.igstPaise)
@@ -229,6 +227,11 @@ export function EntryPayments({
               <div className="flex gap-2">
                 <Input
                   {...bind(at('amount'))}
+                  {...(errors.payments !== undefined && {
+                    'data-invalid': true,
+                    'aria-invalid': true,
+                    'aria-describedby': errorId('payments'),
+                  })}
                   aria-label={t('purchases.entry.paid.amount', { number })}
                   inputMode="decimal"
                   autoComplete="off"

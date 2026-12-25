@@ -305,6 +305,7 @@ export {
   type StateCode,
 } from './states.js';
 export {
+  MAX_PAISE,
   MAX_THOUSANDTHS,
   barcode,
   barcodeSchema,
@@ -379,6 +380,7 @@ export {
 } from './purchases.js';
 export {
   cancelPurchaseSchema,
+  EARLIEST_BILL_DATE,
   newPriceProblems,
   PURCHASE_PAYMENT_MODES,
   purchaseCancelBlock,

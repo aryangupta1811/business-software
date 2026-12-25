@@ -42,6 +42,7 @@ const input = z.strictObject({
     .enum(['best', 'worst'])
     .optional()
     .describe('best (default) or worst first, among items that sold'),
+  item: nameInput('Only this item: how much of it was sold').optional(),
   category: nameInput('Only items of this category').optional(),
   customer: nameInput('Only what this named customer bought').optional(),
   branch: branchInput.optional(),
@@ -51,9 +52,9 @@ export function topItemsLookup(database: Database): Lookup<z.infer<typeof input>
   return {
     name: 'top_items',
     description:
-      'Items ranked by sales, quantity, profit or margin in a period, best or worst first, for the shop, one category or one customer. Goods returned are taken off. Items that did not sell at all are in stock (not_sold), not here.',
+      'Items ranked by sales, quantity, profit or margin in a period, best or worst first, for the shop, one item, one category or one customer. Goods returned are taken off. Items that did not sell at all are in stock (not_sold), not here.',
     input,
-    run(caller, { period, by, order = 'best', category, customer, branch }, now) {
+    run(caller, { period, by, order = 'best', item: wanted, category, customer, branch }, now) {
       // One item's profit gives away its cost, and one customer's buying is in their records: each
       // needs what the app's own pages need for it (`09` #10, #11).
       const allowed =
@@ -66,11 +67,16 @@ export function topItemsLookup(database: Database): Lookup<z.infer<typeof input>
       return inReadOnly(database, caller, async (tx) => {
         const place = await pickBranch(tx, caller, branch);
         if ('answer' in place) return place.answer;
+        const goods = await readItems(tx);
+        const only = wanted === undefined ? undefined : pick(goods, wanted);
+        if (only !== undefined && 'answer' in only) return only.answer;
         const group = category === undefined ? undefined : pick(await readCategories(tx), category);
         if (group !== undefined && 'answer' in group) return group.answer;
         const buyer = customer === undefined ? undefined : pick(await readCustomers(tx), customer);
         if (buyer !== undefined && 'answer' in buyer) return buyer.answer;
-        const about = [buyer?.one.name, group?.one.name].filter((name) => name !== undefined);
+        const about = [only?.one.name, buyer?.one.name, group?.one.name].filter(
+          (name) => name !== undefined,
+        );
         const where = {
           ...at(place.one),
           by,
@@ -87,7 +93,8 @@ export function topItemsLookup(database: Database): Lookup<z.infer<typeof input>
           if (own === undefined) byItem.set(line.itemId, [line]);
           else own.push(line);
         }
-        const sold = (await readItems(tx))
+        const sold = goods
+          .filter((item) => only === undefined || item.id === only.one.id)
           .filter((item) => group === undefined || item.categoryId === group.one.id)
           .flatMap((item) => {
             const own = byItem.get(item.id);
@@ -135,6 +142,9 @@ export function topItemsLookup(database: Database): Lookup<z.infer<typeof input>
         return say(
           { ...periods.scope, ...where },
           {
+            ...(group !== undefined && {
+              netSalesOfCategory: money(sumOf(sold, (row) => row.paise)),
+            }),
             order: `${order} first`,
             ...top(ranked, ({ item, paise, quantity, profit }) => ({
               ...itemNames(item),

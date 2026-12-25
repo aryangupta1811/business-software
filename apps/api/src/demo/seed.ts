@@ -47,7 +47,7 @@ import {
   BUSINESS_CUSTOMER,
   CATEGORIES,
   CUSTOMERS,
-  FESTIVALS,
+  BUSY_DATES,
   ITEMS,
   SERVICE,
   SHOP,
@@ -71,6 +71,15 @@ const HOP_MS = 20 * MINUTE;
 
 export const DEFAULT_SEED = 20_261_124;
 export const DEFAULT_HISTORY_DAYS = 42;
+
+/** The days up to a Diwali that are as busy in the older months as they are now. */
+const DIWALI_DAYS = 14;
+/** Older months get fewer bills (ADR 0016): this part of a day's usual number. */
+const QUIET_SHARE = 0.15;
+/** More than a year ago the shop was smaller, so "this Diwali against last" has an answer. */
+const LAST_YEAR_SHARE = 0.85;
+/** In the older months the shelves are filled up again this often. */
+const RESTOCK_EVERY_DAYS = 14;
 
 /** The services read their time from here; the seed moves it. */
 class SimClock implements Clock {
@@ -220,11 +229,30 @@ export function billsForDay(date: string, random: Random): number {
   const day = weekday(date);
   const base = day === 6 ? random.int(34, 44) : day === 0 ? random.int(30, 38) : random.int(22, 32);
   let boost = 1;
-  for (const festival of FESTIVALS) {
+  for (const festival of BUSY_DATES) {
     const daysBefore = (Date.parse(festival.date) - Date.parse(date)) / DAY;
     if (daysBefore >= 0 && daysBefore <= festival.lead) boost = Math.max(boost, festival.boost);
   }
   return Math.round(base * boost);
+}
+
+const diwalisUpTo = (date: string) =>
+  BUSY_DATES.filter((one) => one.festival === 'diwali' && one.date <= date).map((one) => one.date);
+
+/** Where the older months start: early enough to hold the last two Diwalis. */
+export function earlierStart(lastDay: string): string | undefined {
+  const diwali = diwalisUpTo(lastDay).at(-2);
+  return diwali === undefined ? undefined : addDays(diwali, 1 - DIWALI_DAYS);
+}
+
+/** How many bills a day of the older months brings. */
+export function earlierBills(date: string, lastDay: string, random: Random): number {
+  const beforeDiwali = diwalisUpTo(lastDay).some(
+    (diwali) => date <= diwali && date > addDays(diwali, -DIWALI_DAYS),
+  );
+  const share =
+    (beforeDiwali ? 1 : QUIET_SHARE) * (date <= addDays(lastDay, -365) ? LAST_YEAR_SHARE : 1);
+  return Math.round(billsForDay(date, random) * share);
 }
 
 interface Line {
@@ -259,8 +287,10 @@ export interface SeedOptions {
   databaseUrl: string;
   /** The real time the seed runs at: history ends the day before, in Indian time. */
   now: Date;
-  /** How many days of history. */
+  /** How many full days of history. Left out: the usual six weeks, and the older months too. */
   days?: number;
+  /** The first of the older months' days; left out, they start before the last two Diwalis. */
+  earlierFrom?: string;
   /** Changes the shop's random choices; the same seed gives the same shop. */
   seed?: number;
   /** One line per stage. */
@@ -297,7 +327,12 @@ export async function seedDemoShop(options: SeedOptions): Promise<SeedResult> {
   const random = createRandom(options.seed ?? DEFAULT_SEED);
   const lastDay = addDays(businessDate(options.now), -1);
   const firstDay = addDays(lastDay, -(days - 1));
-  const clock = new SimClock(istInstant(firstDay, 7, 30));
+  const start = options.earlierFrom ?? (options.days === undefined && earlierStart(lastDay));
+  const earlier: string[] = [];
+  if (typeof start === 'string') {
+    for (let day = start; day < firstDay; day = addDays(day, 1)) earlier.push(day);
+  }
+  const clock = new SimClock(istInstant(earlier[0] ?? firstDay, 7, 30));
 
   const database = createDatabase(options.databaseUrl, (error) => {
     log(`Database pool error: ${error.message}`);
@@ -318,7 +353,17 @@ export async function seedDemoShop(options: SeedOptions): Promise<SeedResult> {
     await app.listen(0, '127.0.0.1');
     const { port } = (app.getHttpServer() as Server).address() as AddressInfo;
     const base = `http://127.0.0.1:${String(port)}/api`;
-    const run = new Seeding(base, clock, random, log, firstDay, lastDay, days, options.now);
+    const run = new Seeding(
+      base,
+      clock,
+      random,
+      log,
+      earlier,
+      firstDay,
+      lastDay,
+      days,
+      options.now,
+    );
     const result = await run.build(database);
     return { ...result, seconds: Math.round((Date.now() - started) / 100) / 10 };
   } finally {
@@ -338,10 +383,12 @@ class Seeding {
   private stockAdjustments = 0;
   private catalogue = new Map<string, CatalogueEntry>();
   private purchases = 0;
+  private deliveries = 0;
   private returns = 0;
   private cancelledBills = 0;
   private salaryMonths = 0;
   private lastCashBill: CashBill | null = null;
+  private notebookOpen = false;
   /** The cashier has the day off, or didn't come. */
   private cashierAway = false;
   private shop: Shop = {
@@ -362,6 +409,8 @@ class Seeding {
     private readonly clock: SimClock,
     private readonly random: Random,
     private readonly log: (line: string) => void,
+    /** The older months, up to the day before `firstDay`. */
+    private readonly earlier: readonly string[],
     private readonly firstDay: string,
     private readonly lastDay: string,
     private readonly days: number,
@@ -391,8 +440,15 @@ class Seeding {
     await owner.ok('GET', '/session');
     await this.setUpShop();
     await this.addItems();
-    await this.addPeople();
-    await this.openStock();
+    if (this.earlier.length > 0) {
+      await this.addTraders();
+      await this.openStock();
+      await this.runEarlier();
+    }
+    await this.addStaff();
+    if (this.earlier.length === 0) await this.addTraders();
+    await this.openNotebook();
+    if (this.earlier.length === 0) await this.openStock();
     await this.loginCashier();
     this.log(
       `Shop ready: ${String(this.shop.items.length)} items, ${String(this.shop.customers.length)} customers`,
@@ -431,9 +487,9 @@ class Seeding {
     return {
       businessId,
       ownerEmail: this.email,
-      firstDay: this.firstDay,
+      firstDay: this.earlier[0] ?? this.firstDay,
       lastDay: ranToday ? today : this.lastDay,
-      days: days.length + (ranToday ? 1 : 0),
+      days: this.earlier.length + days.length + (ranToday ? 1 : 0),
       bills: this.bills,
       billedPaise: this.billedPaise,
       udhaarPayments: this.udhaarPayments,
@@ -534,7 +590,7 @@ class Seeding {
     this.shop.serviceId = service.id;
   }
 
-  private async addPeople(): Promise<void> {
+  private async addStaff(): Promise<void> {
     const { owner } = this;
     const { branch } = await owner.ok<{ branch: { id: string } }>('GET', '/session');
     // Both worked here before the shop got the app: from the 1st, so the first month is a whole one.
@@ -569,7 +625,10 @@ class Seeding {
     });
     this.shop.cashierId = cashier.id;
     this.shop.helperId = helper.id;
+  }
 
+  private async addTraders(): Promise<void> {
+    const { owner } = this;
     for (const demo of SUPPLIERS) {
       const { name, phone, gstin, stateCode, creditDays } = demo;
       const made = await owner.ok<SupplierView>('POST', '/suppliers', {
@@ -603,11 +662,14 @@ class Seeding {
       stateCode: BUSINESS_CUSTOMER.stateCode,
     });
     this.shop.businessCustomerId = business.id;
+  }
 
-    // The old notebook's balances, as of day one (`03` #20).
+  /** The old notebook's balances (`03` #20). Until then nobody buys on udhaar in the app. */
+  private async openNotebook(): Promise<void> {
+    this.notebookOpen = true;
     for (const customer of this.shop.customers) {
       if (customer.demo.opening === undefined) continue;
-      await owner.ok('POST', '/udhaar/opening', {
+      await this.owner.ok('POST', '/udhaar/opening', {
         requestKey: this.random.uuid(),
         customerId: customer.id,
         amountPaise: customer.demo.opening,
@@ -643,6 +705,52 @@ class Seeding {
     });
   }
 
+  // ---- The older months ----
+
+  /**
+   * Cash and UPI only, with the owner at the counter: enough for "this Diwali against last" (`09`
+   * #1). The staff and the udhaar notebook come in with the full days. The last evening fills the
+   * shelves to where the full days start, so those are the same with or without the older months.
+   */
+  private async runEarlier(): Promise<void> {
+    const { earlier } = this;
+    this.cashierAway = true;
+    for (const [index, date] of earlier.entries()) {
+      this.clock.time = istInstant(date, 7, 55);
+      this.lastPing = this.clock.time;
+      await this.owner.ok('POST', '/login', { email: this.email, password: DEMO_PASSWORD });
+      const isLast = index === earlier.length - 1;
+      if (!isLast && index > 0 && index % RESTOCK_EVERY_DAYS === 0) {
+        await this.moveTo(istInstant(date, 8, 10));
+        await this.restock(date);
+      }
+      const count = earlierBills(date, this.lastDay, this.random);
+      const times = Array.from({ length: count }, () => this.billTime(date));
+      for (const time of times.sort((a, b) => a - b)) {
+        await this.moveTo(time);
+        await this.sellOne(date);
+      }
+      if (isLast) {
+        await this.moveTo(istInstant(date, 22, 15));
+        await this.restock(date);
+      }
+      if (isLast || (index + 1) % 60 === 0) {
+        this.log(`Older months up to ${date}: ${String(this.bills)} bills so far`);
+      }
+    }
+    this.clock.time = istInstant(this.firstDay, 7, 30);
+    this.lastPing = this.clock.time;
+    await this.owner.ok('POST', '/login', { email: this.email, password: DEMO_PASSWORD });
+  }
+
+  /** Fills every shelf up to what the shop opened with. */
+  private async restock(date: string): Promise<void> {
+    await this.deliver(date, ({ demo }) => {
+      const [full = 0] = supplyPlan(demo, this.days);
+      return full - (this.stock.get(demo.name) ?? 0);
+    });
+  }
+
   // ---- One day ----
 
   private async moveTo(instant: number): Promise<void> {
@@ -651,7 +759,7 @@ class Seeding {
     while (instant - this.lastPing > HOP_MS) {
       this.clock.time = this.lastPing + HOP_MS;
       await this.owner.ok('POST', '/session/active');
-      await this.cashier.ok('POST', '/session/active');
+      if (this.shop.cashierId !== '') await this.cashier.ok('POST', '/session/active');
       this.lastPing = this.clock.time;
     }
     this.clock.time = instant;
@@ -782,15 +890,28 @@ class Seeding {
   /** The week's deliveries: one bill from each supplier, for the shelves it fills. */
   private async receiveGoods(date: string, index: number): Promise<void> {
     const delivery = (index - 1) / 7 + 1;
+    await this.deliver(
+      date,
+      ({ demo }) => supplyPlan(demo, this.days)[delivery] ?? 0,
+      delivery === 2,
+    );
+  }
+
+  private async deliver(
+    date: string,
+    arrivingOf: (item: Shop['items'][number]) => number,
+    withMistake = false,
+  ): Promise<void> {
+    this.deliveries += 1;
     for (const { demo, id } of this.shop.suppliers) {
       const arriving = this.shop.items
         .filter((item) => demo.categories.includes(item.demo.category))
-        .map((item) => ({ item, stock: supplyPlan(item.demo, this.days)[delivery] ?? 0 }))
+        .map((item) => ({ item, stock: arrivingOf(item) }))
         .filter(({ stock }) => stock > 0);
       if (arriving.length === 0) continue;
-      const draft = this.supplierBill(demo, id, arriving, date, delivery);
+      const draft = this.supplierBill(demo, id, arriving, date, this.deliveries);
       // The dairy's second bill is typed with a wrong number first, then cancelled (`04` #11).
-      if (demo.gstin === null && delivery === 2) {
+      if (demo.gstin === null && withMistake) {
         const wrong = { ...draft, requestKey: this.random.uuid(), billNumber: `${demo.prefix}20` };
         const saved = await this.owner.ok<PurchaseView>('POST', '/purchases', wrong);
         await this.owner.ok('POST', `/purchases/${saved.id}/cancel`, {
@@ -896,7 +1017,7 @@ class Seeding {
 
   /** The 1st: last month is finalized. The cashier is paid in full, the helper half for now. */
   private async paySalaries(month: string): Promise<void> {
-    if (FESTIVALS.some(({ name, date }) => name === 'Diwali' && date.startsWith(month))) {
+    if (BUSY_DATES.some((one) => one.festival === 'diwali' && one.date.startsWith(month))) {
       await this.owner.ok('POST', `/salary/people/${this.shop.cashierId}/adjustments`, {
         requestKey: this.random.uuid(),
         month,
@@ -1098,6 +1219,7 @@ class Seeding {
   private payFor(total: number, customer: Shop['customers'][number] | null): BillDraft['payments'] {
     const random = this.random;
     if (
+      this.notebookOpen &&
       customer !== null &&
       customer.demo.udhaar !== 'none' &&
       customer.demo.creditLimit !== null

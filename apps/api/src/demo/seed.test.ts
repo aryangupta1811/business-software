@@ -9,7 +9,8 @@ import { businessDate, isValidGstin } from '@business-software/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findDemoBusiness } from './registry.js';
 import { assertSeedAllowed, ensureDemoShop } from './reset.js';
-import { gstinWith, supplyPlan, totalSupply } from './seed.js';
+import { createRandom } from './prng.js';
+import { earlierBills, earlierStart, gstinWith, supplyPlan, totalSupply } from './seed.js';
 import {
   BUSINESS_CUSTOMER,
   CATEGORIES,
@@ -346,6 +347,71 @@ describe('the demo seed', () => {
     expect(again.result.billedPaise).toBe(first.result.billedPaise);
     expect(again.result.udhaarPayments).toBe(first.result.udhaarPayments);
     expect(again.result.ownerEmail).not.toBe(ownerEmail);
+  }, 300_000);
+
+  it('starts before the last two Diwalis, with quiet months between busy weeks', () => {
+    // 20 October 2025 and 8 November 2026.
+    expect(earlierStart('2026-12-24')).toBe('2025-10-07');
+    // The day before this year's Diwali the last two are 2024's and 2025's.
+    expect(earlierStart('2026-11-07')).toBe('2024-10-18');
+    const total = (first: string, days: number) => {
+      const random = createRandom(1);
+      const dates = Array.from({ length: days }, (_, index) =>
+        new Date(Date.parse(first) + index * 86_400_000).toISOString().slice(0, 10),
+      );
+      return dates.reduce((sum, date) => sum + earlierBills(date, '2026-12-24', random), 0);
+    };
+    const [last, current, quiet] = [
+      total('2025-10-07', 14),
+      total('2026-10-26', 14),
+      total('2026-06-01', 14),
+    ];
+    expect(current).toBeGreaterThan(last);
+    expect(last).toBeGreaterThan(quiet * 5);
+    expect(quiet).toBeGreaterThanOrEqual(28);
+  });
+
+  it('builds the older months first: cash and UPI only, and full shelves at the end', async () => {
+    const outcome = await ensureDemoShop({
+      databaseUrl: server.runtimeUrl,
+      now: NOW,
+      days: 2,
+      earlierFrom: '2026-11-08',
+      force: true,
+    });
+    if (outcome.action !== 'created') throw new Error('Expected a new shop');
+    const shop = [outcome.result.businessId];
+    expect(outcome.result).toMatchObject({ firstDay: '2026-11-08', lastDay: '2026-12-02' });
+    const older = `business_id = $1 and business_date < '2026-11-30'`;
+    expect(
+      await one(`select min(business_date)::text as first from bills where ${older}`, shop),
+    ).toEqual({ first: '2026-11-08' });
+    expect(await rows(`select 1 from udhaar_entries where ${older}`, shop)).toEqual([]);
+    // Bought twice: once on the way, once on the last evening.
+    expect(
+      await rows<{ date: string }>(
+        `select distinct bill_date::text as date from purchases where business_id = $1 order by 1`,
+        shop,
+      ),
+    ).toEqual([{ date: '2026-11-22' }, { date: '2026-11-29' }, { date: '2026-12-01' }]);
+    const shelves = await rows<{ name: string; quantity: string }>(
+      `select i.name, sum(m.quantity)::text as quantity from stock_movements m
+       join items i on i.id = m.item_id where m.${older} group by i.name`,
+      shop,
+    );
+    for (const item of ITEMS) {
+      const full = supplyPlan(item, 2)[0];
+      expect(Number(shelves.find((row) => row.name === item.name)?.quantity), item.name).toBe(full);
+    }
+    // And the stock is still what its movements add up to.
+    expect(
+      await rows(
+        `select s.item_id from item_stock s where s.business_id = $1 and s.quantity <>
+           (select sum(m.quantity) from stock_movements m
+            where m.item_id = s.item_id and m.branch_id = s.branch_id)`,
+        shop,
+      ),
+    ).toEqual([]);
   }, 300_000);
 
   describe('the reset', () => {

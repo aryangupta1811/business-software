@@ -214,8 +214,8 @@ describe('the bill language', () => {
     expect(text(renderBill(hindi, { size: '80' }))).toContain('Glucose biscuits');
   });
 
-  it.each(['en', 'hi-Latn'] as const)('prints English item names in %s', (language) => {
-    const words = text(renderBill(sampleBill({ language }), { size: '80' }));
+  it('prints English item names in English', () => {
+    const words = text(renderBill(sampleBill({ language: 'en' }), { size: '80' }));
     expect(words).toContain('Basmati rice');
     expect(words).not.toContain('बासमती चावल');
   });
@@ -228,12 +228,6 @@ describe('the bill language', () => {
     expect(words).toContain('CGST');
     expect(words).toContain('ST/26-27/101');
     expect(words).not.toMatch(/[०-९]/);
-  });
-
-  it('writes the labels in Hinglish', () => {
-    const words = text(renderBill(sampleBill({ language: 'hi-Latn' }), { size: 'a4' }));
-    expect(words).toContain('Tareekh');
-    expect(words).toContain('Shabdon mein rakam');
   });
 
   it('writes the amount in words in the bill language', () => {
@@ -375,7 +369,6 @@ describe('payments', () => {
   it.each([
     ['en', 'Udhaar', 'From advance'],
     ['hi', 'उधार', 'एडवांस से'],
-    ['hi-Latn', 'Udhaar', 'Advance se'],
   ] as const)('names udhaar and the advance (%s)', (language, udhaar, advance) => {
     const words = text(
       renderBill(

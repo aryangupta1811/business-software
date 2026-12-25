@@ -94,6 +94,7 @@ describe('the open bill', () => {
     expect(quantityProblem(salt, PACK.id, 500)).toBe('whole_units_only');
     expect(quantityProblem(rice, null, 750)).toBeNull();
     expect(quantityProblem(rice, null, 0)).toBe('invalid');
+    expect(quantityProblem(rice, null, 1_000_000_000_001)).toBe('too_much');
   });
 
   test('warns when the lines of one item take more than the branch has, packs counted in', () => {
@@ -147,9 +148,40 @@ describe('the open bill', () => {
         catalogue: copy.entries,
       }),
     );
-    expect(priceOpenBill(bill, CONTEXT, copy)).toEqual(expected);
-    expect(priceOpenBill({ ...bill, lines: [] }, CONTEXT, copy)).toBeNull();
-    expect(priceOpenBill(bill, CONTEXT, copyOf(salt))).toBeNull();
+    expect(priceOpenBill(bill, CONTEXT, copy)).toEqual({ bill: expected, problem: null });
+    expect(priceOpenBill({ ...bill, lines: [] }, CONTEXT, copy)).toEqual({
+      bill: null,
+      problem: null,
+    });
+    expect(priceOpenBill(bill, CONTEXT, copyOf(salt))).toEqual({ bill: null, problem: null });
+  });
+
+  test('says why the engine refuses a bill, and never throws', () => {
+    const copy = copyOf(salt, rice);
+    const line = {
+      itemId: salt.id,
+      packId: null,
+      quantityThousandths: 1_000,
+      shownUnitPricePaise: 2_800,
+    };
+    const tooMuchOff = {
+      ...startBill('27'),
+      lines: [{ ...line, discount: { kind: 'amount' as const, paise: 2_801 } }],
+    };
+    expect(priceOpenBill(tooMuchOff, CONTEXT, copy)).toEqual({
+      bill: null,
+      problem: { code: 'line_discount_too_big', line: 1 },
+    });
+    const billOff = {
+      ...startBill('27'),
+      lines: [line],
+      billDiscount: { kind: 'amount' as const, paise: 1_000_000 },
+    };
+    expect(priceOpenBill(billOff, CONTEXT, copy).problem?.code).toBe('bill_discount_too_big');
+    const away = { ...startBill('29'), lines: [line] };
+    expect(priceOpenBill(away, { ...CONTEXT, scheme: 'composition' }, copy).problem?.code).toBe(
+      'other_state',
+    );
   });
 
   test('takes new prices from the copy and says which lines changed', () => {

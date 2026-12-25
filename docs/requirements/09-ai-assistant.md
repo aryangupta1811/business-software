@@ -11,7 +11,7 @@
 
 - Answers only through our own permission-checked tools, never model-written SQL; Claude Sonnet 5.5, $15 a month → ADR 0015
 - Staff can't see salaries or profit by default; per-person switches → `00` #16, #17
-- English, Hindi and Hinglish → `00` #25
+- English and Hindi → `00` #25
 - Customer details captured at billing → `02` #7
 - What sales and profit mean → `08` #6–#8
 
@@ -61,3 +61,4 @@ None.
 - 2026-10-29 — Draft created from the planning chat on claude.ai.
 - 2026-11-17 — Fast-track sitting 1 answered one question early (decision D3): the model is Claude Sonnet 5.5 with a $15 monthly spend limit (ADR 0015 dated note).
 - 2026-11-24 — Finalized in fast-track sitting 3 (`docs/plans/2026-11-20-sitting-3.md`, items 11–14): the owner took every recommendation, including those added at the sitting: "not recorded yet" (#8), data text is never an instruction (#15), off until turned on (#17), chats hidden and not deleted (#18), the $15 covering the whole app (#19), the lookup limit (#21). Voice moved to the backlog.
+- 2026-12-23 — Owner (session 39, v1 review): **Hinglish removed.** The language line now says English and Hindi (`00` #25).

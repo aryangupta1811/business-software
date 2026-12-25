@@ -367,6 +367,73 @@ describe('saving a bill', () => {
     });
   });
 
+  it('refuses a branch code or prefix another branch already numbered with this year (409)', async () => {
+    // The audit's case: prefix AUD, two bills, prefix changed, then a new branch coded AUD.
+    // Its own series would start at AUD/…/1 and then hit AUD/…/2 for the rest of the year.
+    const a = await shop();
+    const rice = await item(a);
+    await call('PUT', '/settings/invoices', a, { invoicePrefix: 'AUD' });
+    expect((await sell(a, [{ item: rice }])).body.number).toBe(`AUD/${short}/1`);
+    expect((await sell(a, [{ item: rice }])).body.number).toBe(`AUD/${short}/2`);
+    await call('PUT', '/settings/invoices', a, { invoicePrefix: 'ZZ' });
+    const branch = {
+      name: 'Andheri',
+      address: null,
+      pinCode: null,
+      stateCode: '27',
+      gstin: null,
+      drugLicence: null,
+      fssai: null,
+    };
+    expect(await call('POST', '/branches', a, { ...branch, code: 'AUD' })).toMatchObject({
+      status: 409,
+      body: { code: 'label_used_this_year' },
+    });
+    // Renaming a branch to it is refused the same way; its own code again is fine.
+    const second = await call<{ id: string }>('POST', '/branches', a, { ...branch, code: 'AND' });
+    expect(second.status).toBe(201);
+    expect(
+      await call('PUT', `/branches/${second.body.id}`, a, { ...branch, code: 'AUD' }),
+    ).toMatchObject({ status: 409, body: { code: 'label_used_this_year' } });
+    expect(
+      await call('PUT', `/branches/${second.body.id}`, a, {
+        ...branch,
+        name: 'Andheri W',
+        code: 'AND',
+      }),
+    ).toMatchObject({ status: 200 });
+
+    // The prefix: back to AUD is the head office's own series, so fine while it's the only
+    // branch; a label the other branch used is refused.
+    await admin.pool.query('update branches set archived_at = now() where id = $1', [
+      second.body.id,
+    ]);
+    expect(await call('PUT', '/settings/invoices', a, { invoicePrefix: 'AUD' })).toMatchObject({
+      status: 200,
+    });
+    expect((await sell(a, [{ item: rice }])).body.number).toBe(`AUD/${short}/3`);
+  });
+
+  it('answers 409, not 500, if an invoice number is somehow taken', async () => {
+    const a = await shop();
+    const rice = await item(a);
+    await call('PUT', '/settings/invoices', a, { invoicePrefix: 'AUD' });
+    expect((await sell(a, [{ item: rice }])).body.number).toBe(`AUD/${short}/1`);
+    await call('PUT', '/settings/invoices', a, { invoicePrefix: 'ZZ' });
+    // A branch coded AUD made behind the guard's back (as a restored dump could hold).
+    const { rows } = await admin.pool.query<{ id: string }>(
+      `insert into branches (business_id, name, code, state_code, gstin)
+       values ($1, 'Andheri', 'AUD', '27', '27ABCDE1234F1Z5') returning id`,
+      [a.businessId],
+    );
+    const there = { ...a, branchId: rows[0]?.id ?? '' };
+    await stock(there, rice, 5_000);
+    expect(await sell(there, [{ item: rice }])).toMatchObject({
+      status: 409,
+      body: { code: 'invoice_number_taken' },
+    });
+  });
+
   it('answers a retry with the saved bill, and refuses the key for a different bill', async () => {
     const a = await shop();
     const rice = await item(a);
@@ -428,6 +495,63 @@ describe('saving a bill', () => {
         shownGrandTotalPaise: 0,
       }),
     ).toMatchObject({ status: 422, body: { code: 'wholesale_off' } });
+  });
+
+  it('refuses (422, not 500) what the engine can’t price, and half a bag', async () => {
+    const a = await shop();
+    const rice = await item(a, {
+      packs: [
+        {
+          id: null,
+          unitCode: 'bag',
+          unitId: null,
+          size: 25_000,
+          sellingPrice: 280_000,
+          mrp: null,
+          soldAsPack: true,
+          boughtAsPack: true,
+        },
+      ],
+    });
+    const bag = rice.packs[0]?.id ?? '';
+    const unpaid = { payments: [], shownGrandTotalPaise: 0 };
+    expect(
+      await save(a, {
+        ...cart([{ item: rice, discount: { kind: 'amount', paise: 12_001 } }]),
+        ...unpaid,
+      }),
+    ).toMatchObject({
+      status: 422,
+      body: { code: 'bill_not_priceable', reason: 'line_discount_too_big', line: 1 },
+    });
+    expect(
+      await save(a, {
+        ...cart([{ item: rice }], { billDiscount: { kind: 'amount', paise: 12_001 } }),
+        ...unpaid,
+      }),
+    ).toMatchObject({
+      status: 422,
+      body: { code: 'bill_not_priceable', reason: 'bill_discount_too_big', line: null },
+    });
+    // `01`: a bag is whole. The counter refuses a quarter bag, and now so does the server.
+    expect(
+      await save(a, {
+        ...cart([{ item: rice, packId: bag, quantity: 250, price: 280_000 }]),
+        ...unpaid,
+      }),
+    ).toMatchObject({
+      status: 422,
+      body: { code: 'invalid_quantity', reason: 'whole_units_only', line: 1 },
+    });
+
+    // CGST Act s. 10(2)(c): a composition shop can't sell to another state.
+    await admin.pool.query(`update businesses set gst_status = 'composition' where id = $1`, [
+      a.businessId,
+    ]);
+    expect(
+      await save(a, { ...cart([{ item: rice }], { placeOfSupplyStateCode: '29' }), ...unpaid }),
+    ).toMatchObject({ status: 422, body: { code: 'bill_not_priceable', reason: 'other_state' } });
+    expect(await billCount(a)).toBe(0);
   });
 
   it('names the buyer from ₹50,000 of taxable value (Rule 46), not below', async () => {

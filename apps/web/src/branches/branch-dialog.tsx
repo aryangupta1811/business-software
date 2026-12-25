@@ -119,9 +119,11 @@ function BranchForm({
         ? t('branches.form.codeTaken')
         : codeProblem === 'prefix'
           ? t('branches.form.codePrefix')
-          : codeProblem === 'required'
-            ? t('errors.required')
-            : t('branches.form.codeInvalid');
+          : codeProblem === 'usedThisYear'
+            ? t('branches.form.codeUsedThisYear')
+            : codeProblem === 'required'
+              ? t('errors.required')
+              : t('branches.form.codeInvalid');
 
   // Another branch in the chosen state: its GSTIN is the likely one (the first two digits are
   // the state), unless the owner already typed their own.
@@ -139,6 +141,8 @@ function BranchForm({
         setError('code', { message: 'taken' });
       } else if (caught instanceof ApiError && caught.code === 'code_is_invoice_prefix') {
         setError('code', { message: 'prefix' });
+      } else if (caught instanceof ApiError && caught.code === 'label_used_this_year') {
+        setError('code', { message: 'usedThisYear' });
       } else if (caught instanceof ApiError && caught.code === 'invalid_body') {
         for (const [field, code] of Object.entries(caught.fields)) {
           setError(field as keyof Form, { message: code });

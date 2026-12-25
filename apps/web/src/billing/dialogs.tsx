@@ -30,13 +30,15 @@ export function DiscountDialog({
   /** The line's item name, or null for the whole bill. */
   target: string | null;
   current: Discount | undefined;
-  onApply: (discount: Discount | null) => void;
+  /** False: a ₹ discount more than the line or the bill; the dialog stays open and says so. */
+  onApply: (discount: Discount | null) => boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const [kind, setKind] = useState<Discount['kind']>('percent');
   const [typed, setTyped] = useState('');
   const [invalid, setInvalid] = useState(false);
+  const [tooBig, setTooBig] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
   // Opening starts from the discount already there.
   if (open !== wasOpen) {
@@ -45,6 +47,7 @@ export function DiscountDialog({
       setKind(current?.kind ?? 'percent');
       setTyped(discountText(current));
       setInvalid(false);
+      setTooBig(false);
     }
   }
   return (
@@ -65,7 +68,7 @@ export function DiscountDialog({
             setInvalid(true);
             return;
           }
-          onApply(discount);
+          if (!onApply(discount)) setTooBig(true);
         }}
       >
         <div role="radiogroup" aria-label={t('billing.discount.kind')} className="mb-4 flex gap-2">
@@ -78,6 +81,7 @@ export function DiscountDialog({
               onClick={() => {
                 setKind(option);
                 setInvalid(false);
+                setTooBig(false);
               }}
               className="h-10 flex-1 rounded-lg border border-border aria-checked:border-primary aria-checked:bg-surface-muted aria-checked:font-semibold"
             >
@@ -87,7 +91,17 @@ export function DiscountDialog({
         </div>
         <Field
           label={t(`billing.discount.amountLabel.${kind}`)}
-          error={invalid ? t(`billing.discount.invalid.${kind}`) : undefined}
+          error={
+            invalid
+              ? t(`billing.discount.invalid.${kind}`)
+              : tooBig
+                ? t(
+                    target === null
+                      ? 'billing.discount.tooBig.bill'
+                      : 'billing.discount.tooBig.line',
+                  )
+                : undefined
+          }
           hint={t('billing.discount.hint')}
         >
           {(props) => (
@@ -101,6 +115,7 @@ export function DiscountDialog({
               onChange={(event) => {
                 setTyped(event.target.value);
                 setInvalid(false);
+                setTooBig(false);
               }}
               onKeyDown={(event) => {
                 // % typed after the number switches to a percent, so the hands stay on the keys.

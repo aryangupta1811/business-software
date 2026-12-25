@@ -118,6 +118,26 @@ const HSN = /^(?:\d{4}|\d{6}|\d{8})$/;
 const BASIS_POINTS = 10000n;
 const THOUSANDTHS = 1000n;
 
+/**
+ * Why the engine can't price a bill that a person could ask for at the counter, so the screen can
+ * say what to change and the server can refuse it (422) instead of failing. Still a RangeError:
+ * every other bad input (an unknown scheme, a wrong HSN) is a bug in the caller, not a person.
+ */
+export type BillErrorCode =
+  'line_discount_too_big' | 'bill_discount_too_big' | 'other_state' | 'too_large';
+
+export class BillError extends RangeError {
+  constructor(
+    readonly code: BillErrorCode,
+    message: string,
+    /** The line, counted from 1, for a line's discount; null for the whole bill. */
+    readonly line: number | null = null,
+  ) {
+    super(message);
+    this.name = 'BillError';
+  }
+}
+
 /** Rounding rule "half up": numerator ÷ denominator to the nearest whole, .5 going up. Both ≥ 0. */
 function divideHalfUp(numerator: bigint, denominator: bigint): bigint {
   return (2n * numerator + denominator) / (2n * denominator);
@@ -135,7 +155,7 @@ function wholeNumber(value: number, min: number, max: number, what: string): big
 function toPaise(value: bigint, what: string): Paise {
   const paise = Number(value);
   if (!Number.isSafeInteger(paise)) {
-    throw new RangeError(`${what} is too large to count in paise: ${value.toString()}`);
+    throw new BillError('too_large', `${what} is too large to count in paise: ${value.toString()}`);
   }
   return paise;
 }
@@ -165,8 +185,16 @@ function yesOrNo(value: unknown, what: string): boolean {
   return value;
 }
 
-/** How much a discount takes off `amount`; an amount discount can't be more than `amount`. */
-function discountOff(discount: Discount | undefined, amount: bigint, what: string): bigint {
+/**
+ * How much a discount takes off `amount`; an amount discount can't be more than `amount`.
+ * `line` (from 1) for an item discount, null for the bill discount.
+ */
+function discountOff(
+  discount: Discount | undefined,
+  amount: bigint,
+  what: string,
+  line: number | null,
+): bigint {
   if (discount === undefined) return 0n;
   // Untyped callers (the server's check of a saved bill) could send any kind.
   const kind: unknown = discount.kind;
@@ -179,8 +207,10 @@ function discountOff(discount: Discount | undefined, amount: bigint, what: strin
   }
   const off = wholeNumber(discount.paise, 0, Number.MAX_SAFE_INTEGER, `${what} amount`);
   if (off > amount) {
-    throw new RangeError(
+    throw new BillError(
+      line === null ? 'bill_discount_too_big' : 'line_discount_too_big',
       `${what} of ${off.toString()} paise is more than the ${amount.toString()} paise it's taken from`,
+      line,
     );
   }
   return off;
@@ -288,7 +318,7 @@ export function calculateBill(input: BillInput): Bill {
   if (input.scheme !== 'regular' && !sameState) {
     // CGST Act s. 10(2)(c): no inter-state supplies under composition; s. 24(i): a seller of
     // goods to another state must register.
-    throw new RangeError(`A ${input.scheme} business can't sell to another state`);
+    throw new BillError('other_state', `A ${input.scheme} business can't sell to another state`);
   }
   const tax: Bill['tax'] = input.scheme !== 'regular' ? 'none' : sameState ? 'cgst-sgst' : 'igst';
 
@@ -307,7 +337,7 @@ export function calculateBill(input: BillInput): Bill {
     const hsn = hsnCode(line.hsn, input.scheme, what);
     const rate = tax === 'none' ? 0n : itemRate;
     const amount = divideHalfUp(price * quantity, THOUSANDTHS);
-    const itemDiscount = discountOff(line.discount, amount, `${what} discount`);
+    const itemDiscount = discountOff(line.discount, amount, `${what} discount`, index + 1);
     const afterItemDiscount = amount - itemDiscount;
     const beforeBillDiscount = taxOn(afterItemDiscount, rate, includesTax, tax);
     const undiscounted = taxOn(amount, rate, includesTax, tax);
@@ -335,7 +365,7 @@ export function calculateBill(input: BillInput): Bill {
     // Worked out once on the subtotal and shared by each line's own-basis value, so every line
     // loses that percent of its own price.
     const ownSubtotal = priced.reduce((sum, p) => sum + p.afterItemDiscount, 0n);
-    const off = discountOff(billDiscount, ownSubtotal, 'The bill discount');
+    const off = discountOff(billDiscount, ownSubtotal, 'The bill discount', null);
     const shares = allocatePaise(
       toPaise(off, 'The bill discount'),
       priced.map((p) => toPaise(p.afterItemDiscount, `${p.what} after its discount`)),
@@ -348,7 +378,7 @@ export function calculateBill(input: BillInput): Bill {
     // X is shared by what the customer pays for each line. A line's new price is then treated
     // as tax-inclusive, so its tax is taken out of it and its total drops by exactly its share.
     const subtotal = priced.reduce((sum, p) => sum + p.subtotal, 0n);
-    const off = discountOff(billDiscount, subtotal, 'The bill discount');
+    const off = discountOff(billDiscount, subtotal, 'The bill discount', null);
     const shares = allocatePaise(
       toPaise(off, 'The bill discount'),
       priced.map((p) => toPaise(p.subtotal, `${p.what} subtotal`)),

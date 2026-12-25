@@ -124,12 +124,19 @@ export class WrongPasswordError extends Error {
 export class LoginLimits {
   /** Attempts per computer (IP address). */
   readonly ip: RateLimiter;
-  /** Wrong passwords per login. */
+  /**
+   * Wrong passwords per login from one computer (owner, 2026-12-24; #41). Counted per login
+   * alone, anyone who knew the owner's email could lock the owner out from anywhere; the
+   * per-computer limit above still caps guessing from any one address.
+   */
   readonly failures: RateLimiter;
   readonly signup: RateLimiter;
   /** Wrong unlock passwords per session. */
   readonly unlock: RateLimiter;
-  /** Owner-password and current-password checks per session (section 6). */
+  /**
+   * Owner-password and current-password checks per person asking, not per session (owner,
+   * 2026-12-24): a new login would otherwise start a fresh count of guesses.
+   */
   readonly ownerPassword: RateLimiter;
   /** Reset-link requests per IP, and reset-link requests and "Send again" per email or user. */
   readonly recoveryByIp: RateLimiter;
@@ -250,7 +257,7 @@ export class SessionService {
     throwUnless(this.limits.ip.hit(context.ip));
     // Counted before the password is checked, so simultaneous guesses can't pass the limit;
     // a right password takes the count back.
-    const loginKey = `owner:${email}`;
+    const loginKey = `owner:${email}:${context.ip}`;
     throwUnless(this.limits.failures.hit(loginKey));
     const found = await this.findOwnerLogin(email);
     const user =
@@ -302,7 +309,7 @@ export class SessionService {
     });
     if (found === null) throw new NoDeviceError();
     const { device, user } = found;
-    const loginKey = `staff:${businessId}:${username}`;
+    const loginKey = `staff:${businessId}:${username}:${context.ip}`;
     throwUnless(this.limits.failures.hit(loginKey));
     const ok = await this.checkPassword(password, user?.passwordHash ?? null);
     if (!ok || user?.deactivatedAt !== null) throw new WrongLoginError();
@@ -574,7 +581,8 @@ export class SessionService {
   // ---------------------------------------------------------------------------------------
 
   private async requirePassword(caller: Caller, password: string, who: SQL): Promise<void> {
-    throwUnless(this.limits.ownerPassword.hit(caller.sessionId));
+    const asker = `${caller.businessId}:${caller.userId}`;
+    throwUnless(this.limits.ownerPassword.hit(asker));
     const hash = await withBusiness(this.database.db, caller.businessId, async (tx) => {
       const [row] = await tx
         .select({ passwordHash: users.passwordHash })
@@ -583,7 +591,7 @@ export class SessionService {
       return row?.passwordHash ?? null;
     });
     if (!(await this.checkPassword(password, hash))) throw new WrongPasswordError();
-    this.limits.ownerPassword.reset(caller.sessionId);
+    this.limits.ownerPassword.reset(asker);
   }
 
   private async checkPassword(password: string, stored: string | null): Promise<boolean> {

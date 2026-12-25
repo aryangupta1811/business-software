@@ -38,7 +38,7 @@
 
 9. **Filters:** staff member, date, type of action and branch, plus a one-click "watched actions" filter (bill cancellations, discounts, price changes, stock edits, attendance edits).
 10. **Staff access:** the viewer is off for staff by default; the owner can switch it on per staff login. Seeing flags is a separate switch (#8).
-11. **Readable names:** every action has a label in English, Hindi and Hinglish; times show in IST.
+11. **Readable names:** every action has a label in English and Hindi; times show in IST.
 12. **Export:** the filtered log downloads as Excel, as part of "the owner can export all their data" (NFR 1).
 
 ## v1 delivery (the owner's portfolio cut, 2026-11-22 (`docs/plans/2026-11-17-fast-track.md`, section 9))
@@ -57,3 +57,4 @@ None. Moved to `ideas-backlog.md`: a fourth flag rule, "price lowered and raised
 - 2026-11-19 — Finalized in fast-track sitting 2 (`docs/plans/2026-11-18-sitting-2.md`, items 1 and 7–10): the owner took every recommendation, with flag rules 1–3 only (rule 4 to the backlog), and answered D4 "yes": only the database sets an entry's ID and time.
 - 2026-11-20 — Owner, P1.8 design (question 5, as recommended): #7's "value at purchase price" for a stock write-down is the branch's average cost of that stock (Module 01 #4), falling back to the item's purchase price when the item has no stock history. No numbered point changed.
 - 2026-11-22 — Portfolio cut (owner): the viewer and flags (P2.6) deferred to the backlog; recording continues. No decided point changed.
+- 2026-12-23 — Owner (session 39, v1 review): **Hinglish removed.** #11 now says English and Hindi.

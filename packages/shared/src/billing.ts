@@ -9,7 +9,7 @@ import { calculateBill, type BillInput, type Discount, type TaxScheme } from './
 import { MAX_PAISE, MAX_THOUSANDTHS, packPrice, type ItemKind } from './items.js';
 import type { Paise } from './money.js';
 import { isStateCode } from './states.js';
-import type { NegativeStockSetting } from './stock.js';
+import { stockQuantityProblem, type NegativeStockSetting } from './stock.js';
 import type { OverCreditLimitSetting } from './udhaar.js';
 import type { BuiltInUnit } from './units.js';
 
@@ -148,6 +148,21 @@ export interface CartLine {
  * wholesale bill an item's wholesale price is used, but never above the retail one, so it can't
  * pass a pack's MRP either.
  */
+/**
+ * Why `quantityThousandths` can't be sold on a line, or null. A pack counts in its own unit (an
+ * owner's own pack unit is a 'pack', so whole); a loose sale in the item's stock unit. The
+ * counter and the server check the same rule (`01`: box, pack, bag and dozen are whole).
+ */
+export function lineQuantityProblem(
+  item: CatalogueItem,
+  packId: string | null,
+  quantityThousandths: number,
+): 'invalid' | 'whole_units_only' | null {
+  const pack = item.packs.find((candidate) => candidate.id === packId);
+  const unit = pack === undefined ? item.stockUnit : (pack.unitCode ?? 'pack');
+  return stockQuantityProblem(unit, quantityThousandths);
+}
+
 export function linePrice(item: CatalogueItem, packId: string | null, priceList: PriceList): Paise {
   const pack = packId === null ? null : item.packs.find((candidate) => candidate.id === packId);
   if (pack === undefined || (pack !== null && !pack.soldAsPack)) {

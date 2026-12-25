@@ -211,7 +211,7 @@ test('the keyboard shortcut opens the panel', async () => {
   expect(await screen.findByRole('dialog', { name: 'Alerts' })).toBeInTheDocument();
 });
 
-test('is in Hindi and in Hinglish', async () => {
+test('is in Hindi', async () => {
   stubBell([alert(1, 'out_of_stock'), alert(2, 'low_stock', { itemHindiName: 'चीनी' })]);
   renderAt('/');
   await bell();
@@ -221,14 +221,6 @@ test('is in Hindi and in Hinglish', async () => {
   expect(within(panel).getByRole('region', { name: 'स्टॉक ख़त्म (1)' })).toBeInTheDocument();
   expect(within(panel).getByRole('link', { name: 'चीनी' })).toBeInTheDocument();
   await userEvent.click(within(panel).getByRole('button', { name: 'बंद करें' }));
-
-  await act(() => changeLanguage('hi-Latn'));
-  await userEvent.click(await screen.findByRole('button', { name: 'Alerts, dekhne ke liye 2' }));
-  expect(
-    within(await screen.findByRole('dialog', { name: 'Alerts' })).getByRole('region', {
-      name: 'Stock khatam (1)',
-    }),
-  ).toBeInTheDocument();
 });
 
 test('a failed read shows no count and says so in the panel', async () => {

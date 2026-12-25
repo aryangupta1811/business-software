@@ -25,10 +25,6 @@ describe('amountInWords in English', () => {
   ])('%i paise is %s', (paise, words) => {
     expect(amountInWords(paise, 'en')).toBe(words);
   });
-
-  it('uses the same English words for Hinglish', () => {
-    expect(amountInWords(10_000_000, 'hi-Latn')).toBe(amountInWords(10_000_000, 'en'));
-  });
 });
 
 describe('amountInWords in Hindi', () => {

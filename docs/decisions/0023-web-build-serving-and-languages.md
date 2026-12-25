@@ -2,6 +2,7 @@
 
 - **Date:** 2026-10-30
 - **Status:** Accepted
+- **Amended 2026-12-23 (owner, v1 review):** Hinglish (`hi-Latn`) is removed. The app and the bills run in English and Hindi only. Everything else here stands. The `load: 'currentOnly'` setting stays: it keeps i18next from loading anything but the exact codes listed. Migration 0023 moves shops that printed bills in Hinglish to English.
 
 ## Context
 

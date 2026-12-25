@@ -6,6 +6,7 @@ import {
   businesses,
   eq,
   invoiceCounters,
+  isNull,
   recordEntry,
   users,
   withBusiness,
@@ -34,6 +35,7 @@ import type {
   BranchStateCode,
 } from '@business-software/shared';
 import { DATABASE } from '../database.module.js';
+import { refuseLabelTakenThisYear } from '../bills/invoice-labels.js';
 import { refuseInDemo } from '../demo/demo-rules.js';
 import type { Caller } from '../http/session.js';
 
@@ -204,6 +206,18 @@ export class SettingsService {
             .where(eq(branches.code, input.invoicePrefix));
           if (clash !== undefined) throw new ConflictException({ code: 'prefix_is_branch_code' });
         }
+        // A label another branch numbered with this year would clash (invoice-labels.ts). The
+        // prefix is used by the only active branch; with two or more, by none yet, so any counts.
+        const active = await tx
+          .select({ id: branches.id })
+          .from(branches)
+          .where(isNull(branches.archivedAt));
+        await refuseLabelTakenThisYear(
+          tx,
+          input.invoicePrefix,
+          financialYear(businessDate(new Date())),
+          active.length === 1 ? (active[0]?.id ?? null) : null,
+        );
         await tx
           .update(businesses)
           .set({ invoicePrefix: input.invoicePrefix, updatedAt: new Date() })

@@ -505,6 +505,20 @@ describe('billing counter', () => {
     expect(rows).toEqual([]);
   });
 
+  it('counts wrong owner passwords per cashier, so logging in again gives no fresh guesses', async () => {
+    // Owner, 2026-12-24: the audit found a new login started a fresh count of 10.
+    const userId = crypto.randomUUID();
+    const firstLogin = { ...staff(a, ['session.own', 'billing.sell']), userId };
+    for (let i = 0; i < 10; i += 1) {
+      expect((await approve(firstLogin, { ownerPassword: `guess ${String(i)}` })).status).toBe(401);
+    }
+    const nextLogin = { ...firstLogin, sessionId: crypto.randomUUID() };
+    expect(await approve(nextLogin, { ownerPassword: 'guess 10' })).toMatchObject({
+      status: 429,
+      body: { code: 'too_many_attempts' },
+    });
+  });
+
   it("is approved by this business's owner, never another's", async () => {
     // Shop B's owner has the same password; only Shop A's owner may approve for Shop A.
     const response = await approve(a);

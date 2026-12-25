@@ -22,7 +22,7 @@ test('offers each language in its own script, inside a labelled group', () => {
   renderSwitcher();
   const group = screen.getByRole('group', { name: 'Language' });
   expect(group).toBeInTheDocument();
-  for (const name of ['English', 'हिन्दी', 'Hinglish']) {
+  for (const name of ['English', 'हिन्दी']) {
     expect(screen.getByRole('button', { name })).toBeInTheDocument();
   }
   expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
@@ -38,9 +38,8 @@ test('switching to Hindi changes the text and the page language', async () => {
   expect(screen.getByRole('group', { name: 'भाषा' })).toBeInTheDocument();
 });
 
-test('switching to Hinglish shows Hindi in English letters', async () => {
+test('offers no Hinglish (removed by the owner on 2026-12-23)', () => {
   renderSwitcher();
-  await userEvent.click(screen.getByRole('button', { name: 'Hinglish' }));
-  expect(screen.getByRole('heading')).toHaveTextContent('Swagat hai');
-  expect(document.documentElement.lang).toBe('hi-Latn');
+  expect(screen.getAllByRole('button')).toHaveLength(2);
+  expect(screen.queryByRole('button', { name: 'Hinglish' })).not.toBeInTheDocument();
 });

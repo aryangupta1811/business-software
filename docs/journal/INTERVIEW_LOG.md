@@ -46,8 +46,8 @@ Update this as the project grows.
 | Modules | 10 (00–09) | `docs/requirements/` |
 | ADRs | 50 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 3,007 on `main` (2026-11-29, after #91): 1,219 shared, 131 print, 700 web, 370 db, 587 api | `pnpm test` |
-| Interface languages | 3: English, Hindi, Hinglish (`en`, `hi`, `hi-Latn`) | Module 00 #25, ADR 0023 |
+| Automated tests | 3,024 on `main` (2026-12-24, after #104): 1,225 shared, 127 print, 710 web, 371 db, 591 api | `pnpm test` |
+| Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
 | PostgreSQL version | 18, everywhere (newest RDS supports) | ADR 0005, `compose.yaml` |
@@ -67,7 +67,7 @@ Update this as the project grows.
 | Password hashing | Argon2id, 19 MiB, 2 passes, 1 lane (OWASP), ~30 ms and ~19 MiB per hash | ADR 0035 |
 | Recovery key | 160 random bits, 32 Crockford base32 characters, stored as SHA-256 | Module 00 #31 |
 | Backups | nightly at 22:45 IST (or at the next boot), kept 90 days + 30 days as old versions; can't be overwritten; under $0.10 a month | Stage 7, ADR 0037 |
-| Wrong-password limit | 10 per login per 15 minutes, 30 per computer; at most 2 Argon2 hashes at once | P1.4, ADR 0038 |
+| Wrong-password limit | 10 per login per computer per 15 minutes (per login alone until 2026-12-24), 30 per computer; owner-password checks 10 per person; at most 2 Argon2 hashes at once | P1.4, ADR 0038, `00` #41 |
 | Review findings before merge, Day 3 | 39 across 4 PRs (10 + 9 + 10 + 10), all fixed test-first; CI was green on every one | Fast track Day 3 |
 | Review findings before merge, Day 4 (first half) | 32 across 3 PRs (stage 6: 10 + 8 over two reviews; P1.4 PR 2: 10; P1.8 PR 1: 4); fixed test-first or answered with reasons | Fast track Day 4 |
 | Database timeouts | lock 3 s, statement 10 s, idle in transaction 15 s; a lock timeout answers `503` with `Retry-After: 1` | ADR 0041 |
@@ -75,7 +75,8 @@ Update this as the project grows.
 | Deploy role | 3 IAM resources (OIDC provider, role, policy), $0; one GitHub environment with a required reviewer and `main` only | Stage 6, ADR 0012 note |
 | First deploy and restore drill | 2026-11-21: release `794fd1f` live after the zone move and the OIDC fix; first backup 87 KB, drill OK on 18 tables (every row count matches); the first normal deploy (backup, deploy, live check) green the same hour | ADRs 0012, 0037, 0042 |
 | Demo shop | 43 days, about 1,535 bills, built through the API with a settable clock: 240 s on the laptop (with tests running beside it), about 5 minutes on the server against RDS | P1.20, ADR 0016 |
-| Migrations | 22 (0001–0022), all run on RDS on 2026-11-29 | `packages/db/migrations` |
+| Migrations | 23 (0001–0023); 0001–0022 run on RDS on 2026-11-29, 0023 with the next deploy | `packages/db/migrations` |
+| Pre-release audit | 3,075 bills recomputed (all exact), 31 tables with forced RLS, 60+ owner routes refused to staff; 10 findings, all fixed with tests (#100–#103) | Session 39 |
 | Fast track | 2026-11-17 to 11-29, 13 days, PRs #19 to #92, closed with the live run | `phase-1.md` |
 
 ---
@@ -245,6 +246,12 @@ Short answers; the Log entry has the full story.
   A: Renumbered the second one and rebuilt its Drizzle snapshot on top of the first one's (the `prevId` chain), then ran `drizzle-kit generate`: "No schema changes" proves the history matches the schema. Regenerating wasn't an option because the migration has hand-written `SECURITY DEFINER` functions.
 - Q: A deploy sat in "pending" with nothing to approve. What was it?
   A: The deploy job has a concurrency group that never cancels, and a run from five days earlier was still waiting for its approval, so it held the queue. I cancelled it rather than approving, because approving would have deployed old code.
+- Q: Why count failed logins per login *and* IP, not per login?
+  A: Per login alone, anyone who knows the owner's email can lock the owner out on purpose, again and again. Per login and IP stops that, and a separate per-IP limit (30 per 15 minutes) still caps a guesser on any one address.
+- Q: You merged six stacked PRs with squash merges. How did you know nothing was lost or doubled?
+  A: After merging `main` into each next branch (no force-push), I compared its diff against `main` with the diff of its own original commits. Only when they were identical did I push, wait for green CI, and merge.
+- Q: Your GST engine throws. How does that not crash the UI?
+  A: The user-facing failures are a typed `BillError` with a code and line. The screen catches it and shows a message with Pay disabled; the API maps it to 422. Real bugs still throw and surface as 500s.
 
 ---
 
@@ -255,6 +262,8 @@ Terms I learned on this project, in one line each.
 | Term | Meaning |
 | --- | --- |
 | Reflog | Git's local record of where each branch and HEAD pointed; how a deleted branch or a reset commit is found again (kept about 90 days) |
+| Stacked PRs | Pull requests built on top of each other, each targeting the one below; squash merges make git see their shared commits as new, so each needs `main` merged in |
+| Errors as values | Returning a failure as data (`{ bill, problem }`) instead of throwing, so render code can show it rather than crash |
 | Stacked PR | A pull request built on another open one; after the first is squash-merged, replay only the second's own commits on `main` |
 | Gapless numbering | Numbers with no holes even when saves fail: a locked counter row in the same transaction, instead of a database sequence (which never gives a number back) |
 | ACID | Transactions are Atomic (all or nothing), Consistent, Isolated (don't see each other's half-work), Durable (survive crashes) |
@@ -2393,3 +2402,69 @@ Entry format:
 - **Why / what I learned:** squash-merging already keeps `main` at one commit per PR. Rewriting it needs a force-push, which breaks every PR's link to its commit, the Docker images tagged by commit hash and the deploy records, and anyone's clone. Deleted local branches stay recoverable from the reflog for about 90 days, so writing down their hashes is enough of a backup.
 - **Say it in an interview:** "I treat `main` as append-only: squash merges keep it readable, so there's never a reason to rewrite it, and image tags depend on those hashes."
 - **Follow-ups to expect:** how would you get a deleted branch back? (`git reflog`, or `git branch <name> <hash>`).
+
+### 2026-12-03 — A demo shop goes stale, so the demo has a reseed switch `#demo` `#devops` `#gotcha`
+- **What happened:** to show v1 locally, `pnpm seed:demo` answered "The demo shop is 4.4 days old: kept", so the dashboard's "today" would have been empty: the seeded bills end on the day the seed ran. `pnpm seed:demo --force` archived the old shop (never deleted) and built a new one up to the current time: 1,512 bills over 43 days in 487 s. The login page also showed no demo buttons until `DEMO_ENABLED=true` was in `.env`, because the one-click logins are off by default.
+- **Why / what I learned:** demo data has a date, and a dashboard built around "today" ages within a day. That's why the live demo resets weekly and why the seed keeps a young shop instead of rebuilding it every time (it takes about 8 minutes). Features that let strangers log in are off unless switched on, so a misconfigured server never exposes them.
+- **Say it in an interview:** "My demo data is generated by walking a fake clock through 43 days of real API calls, so it obeys every business rule, and it can be rebuilt up to the current minute with one flag."
+- **Follow-ups to expect:** why not a SQL dump of demo data? (it would skip the business rules and go stale the same way; going through the API means the demo can't contain a bill the app would refuse).
+
+### 2026-12-03 — A test with a fixed date that broke on its own `#testing` `#bug` `#gotcha`
+- **What happened:** a docs-only PR went red in `seed.test.ts`: "Expected a new shop". Nothing in the code had changed since `main` was last green on 2026-11-29. The test sets a fake "now" of 2026-11-28 and asks for a reset 9 days later, expecting the week-old rule to rebuild the shop. But the shop's age is measured from `businesses.created_at`, which the database stamps with the real time. On 11-29 the gap was 8 days, so it passed; by 12-03 the real `created_at` was later than the fake "now", the gap was 3.5 days, and the shop was kept. The fix counts the reset tests from the real clock (`Date.now()`), because that's the clock the age comes from.
+- **Why / what I learned:** a test that mixes a fixed fake time with a time the database sets has an expiry date. Fake clocks are good for deterministic data, but every comparison in a test must use times from the same clock. A failure on an unchanged codebase usually means time, randomness or an outside service.
+- **Say it in an interview:** "CI went red on a docs-only PR. Nothing in the code had changed, so I looked for something that moves by itself and found a test comparing a fixed date with a database timestamp."
+- **Follow-ups to expect:** why not freeze the database clock too? (`created_at` is set only by the database on purpose, so it's always the real insert time; the test should respect that rule, not bypass it).
+
+### 2026-12-23 — Removing a feature is a data migration too `#database` `#product` `#decision`
+- **What happened:** in the v1 review the owner asked to remove Hinglish. Deleting the translation file was the easy part. The bill language is also saved per shop in the database, guarded by a `CHECK` constraint that allowed `hi-Latn`. Migration 0023 drops the constraint, moves every `hi-Latn` shop to `en`, and adds the tighter constraint. Browsers that had Hinglish saved fall back to English on their own, because the saved value is checked against the list of languages.
+- **Why / what I learned:** a removed option still lives in stored rows. Leave those rows and the code reads a value it no longer knows. Also, `businesses` has `FORCE ROW LEVEL SECURITY`, so the migration role sees no rows and a plain `UPDATE` changes 0 rows without any error (ADR 0027). The update runs between `NO FORCE` and `FORCE` in the same transaction, and the new constraint is a safety net: if any `hi-Latn` row were left, adding it would fail and roll everything back. A test builds a database at 0022 with one shop per language, runs 0023 and checks the rows.
+- **Say it in an interview:** "When we dropped a language I wrote a migration for the rows that had chosen it, tightened the constraint after the update so a missed row would fail the deploy instead of hiding, and tested it on a database migrated to the step before."
+- **Follow-ups to expect:** why English and not Hindi? (Hinglish is written in Latin letters, so English is the closest for the reader); what about old bills? (they don't store a language, so they reprint in the shop's current one).
+
+### 2026-12-23 — `node_modules` under OneDrive lost a file `#devops` `#gotcha`
+- **What happened:** `pnpm dev` failed with `ERR_MODULE_NOT_FOUND` for `babel-dead-code-elimination`. Its folder in `node_modules/.pnpm` had `dist/` but no `package.json`. The project lives in a OneDrive-synced folder, which most likely dropped the file. `pnpm install --force` relinked every package from pnpm's store in 72 s, with no download.
+- **Why / what I learned:** sync tools and huge dependency trees don't mix well: hundreds of thousands of small files, links, and files that change during installs. A missing `package.json` makes Node's resolver treat the folder as not a package at all. The fix is to reinstall, not to edit `node_modules` by hand.
+- **Say it in an interview:** "A dependency lost its package.json to folder sync. I read the resolver error, checked the folder, and reinstalled from the store instead of patching it. Dependencies are rebuilt from the lockfile, never hand-edited."
+- **Follow-ups to expect:** how to prevent it? (keep the repo outside a synced folder, or exclude `node_modules` from sync); why was it quick? (pnpm keeps one content-addressed store and links from it).
+
+### 2026-12-23 — A feature that exists but can't be found is a missing feature `#frontend` `#product` `#bug`
+- **What happened:** in the v1 review the owner said billing had no way to change a quantity. It did: F4 on the selected line, or `3*code` in the search box. But nothing on screen showed either. Worse, the quantity box closed on blur and threw away what was typed, so a mouse user who typed and clicked elsewhere lost it. The fix shows the quantity as a button that opens the box, adds − / + for counted goods (never below one, disabled while saving), shows the unit beside the box for loose goods, and saves on click-away.
+- **Why / what I learned:** keyboard shortcuts are an accelerator, not the only way in. Save-on-blur has a trap: Esc moves the focus to the search box, which blurs the input, and that blur would save the value the user just cancelled. A ref set in the Esc handler tells the blur handler to skip saving. Clicking away also must not pull the focus back to the search box, or it would undo the click.
+- **Say it in an interview:** "Our owner couldn't find quantity editing because it lived only behind F4. I made it visible and clickable, kept F4 for fast cashiers, and handled the Esc-then-blur ordering so cancel still means cancel."
+- **Follow-ups to expect:** why no − / + on weighed goods? (a kilo step makes no sense for 0.75 kg; those are typed); how did you test the blur? (user-event clicks another element, and Esc is checked separately to leave the old quantity).
+
+### 2026-12-24 — An audit agent found what 3,000 passing tests didn't `#testing` `#process` `#ai`
+- **What happened:** before shipping v1 I had an audit agent test the running app end to end through the API, as the owner, a cashier and a second shop. It recomputed GST for all 3,075 stored bills (every one matched to the paisa) and checked stock, udhaar and invoice numbers in the database. It still found 10 real problems, two of them introduced the same day: the billing page crashed when the GST engine refused a cart, a branch could be stuck unable to bill for a year, half bags were accepted by the server, and two login limits could be gamed.
+- **Why / what I learned:** unit tests check the cases you thought of. An adversarial pass looks for the ones you didn't: inputs nobody validated on one side, a rule the screen enforces but the server doesn't, state that only goes wrong after a sequence of steps. Telling the agent "report, don't fix" kept the owner in charge of what changed.
+- **Say it in an interview:** "Before release I ran an adversarial audit against the live app, not just the test suite. It independently recomputed every bill's GST and found ten bugs the tests missed, which I fixed with a test for each."
+- **Follow-ups to expect:** how do you know the audit was right? (each finding came with a reproduction, and each fix starts with a test that fails without it).
+
+### 2026-12-24 — Never let a render throw: errors as values at the UI boundary `#frontend` `#gst` `#bug`
+- **What happened:** the counter priced the bill during render with the GST engine, which throws a `RangeError` for input it can't price (a ₹ discount bigger than its line, a composition shop selling to another state). One throw replaced the whole page with "Something went wrong". The server had the same gap: the throw became a 500.
+- **Why / what I learned:** the engine is right to refuse rather than guess, but "a person can ask for this" and "a programmer made a mistake" are different. I gave the engine a typed `BillError` (still a `RangeError`, so nothing else changed) with a code and line number. The screen turns it into a message and blocks Pay; the server turns it into `422 bill_not_priceable`. One rule, one source of truth, two ways of showing it.
+- **Say it in an interview:** "A pure calculation that throws is fine in a service, but render code should get errors as values. I typed the user-facing failures so the UI explains them and the API returns 422, while real bugs still surface as 500s."
+- **Follow-ups to expect:** why not validate before calling the engine? (that duplicates the engine's rules, and two copies of GST logic will drift).
+
+### 2026-12-24 — Uniqueness that spans two counters `#database` `#bug` `#gst`
+- **What happened:** invoice numbers are unique per business and year (`bills_number_unique`), but each branch counts its own series. Changing the prefix and then giving a new branch the old prefix as its code meant that branch's series started at 1 and ran into numbers already issued. Its first bill saved; every later save failed, and the rollback gave the number back, so it retried the same number forever.
+- **Why / what I learned:** a unique constraint over one key with counters over another key can be correct at the database level and still deadlock the business. The fix refuses a label another branch numbered with this year (owner's choice), and the remaining unique violation now answers `409 invoice_number_taken` instead of 500 as a safety net.
+- **Say it in an interview:** "The database protected us from duplicate invoice numbers, but the counters lived at a different grain, so a branch could be stuck for a year. I closed the path to it in the app and kept the constraint as the last line of defence with a clear 409."
+- **Follow-ups to expect:** why not key the counter by label instead of branch? (cleaner, but a bigger migration of live counters; recorded as a possible follow-up).
+
+### 2026-12-24 — A flaky test from two clocks `#testing` `#gotcha`
+- **What happened:** the catalogue "overlap" test failed once in a full run and passed 3 out of 3 times alone. It compares the database's `now()` (inside Docker) with the API's own clock (on Windows). Under load the Docker clock can be a few milliseconds ahead, and the test's assumption flips.
+- **Why / what I learned:** rerun a failure in isolation before calling it a bug, and look for two sources of time in the test. Noted for a later fix: take both times from the same clock.
+- **Say it in an interview:** "I separate flaky from real by rerunning in isolation, then look for hidden shared state like two clocks."
+- **Follow-ups to expect:** how would you fix it? (stamp `updated_at` from the app's clock in the test, or compare with the database's own `now()`).
+
+### 2026-12-24 — Stacked PRs and squash merges `#git` `#process` `#gotcha`
+- **What happened:** six PRs were built on top of each other, each targeting the branch below it. After squash-merging the first, the next branch still held the original commits while `main` held one new squashed commit, so git saw the same lines changed twice and stopped on four files.
+- **Why / what I learned:** a squash rewrites the work into a new commit, so git can't tell it's the same change. The branch already had everything `main` had for those files, so I kept the branch's version, then proved it: the diff against `main` had to equal the PR's own original commits exactly before I pushed. No force-push, no history rewrite.
+- **Say it in an interview:** "Squash merges break stacked branches. I merged `main` in, resolved toward the branch, and verified mechanically that each PR's diff was exactly its own change before merging."
+- **Follow-ups to expect:** how to avoid it? (merge stacked PRs with a merge commit, use a tool like `git rebase --onto`, or keep PRs independent).
+
+### 2026-12-24 — Check before you call it a bug `#debugging` `#gotcha`
+- **What happened:** after reseeding the demo at 00:38, "Today" was empty and I told the owner the seed probably used UTC. On reading the code, it used Indian time correctly; by the owner's own rule (2026-11-29) the shop has no "today" before 08:00.
+- **Why / what I learned:** a guess said confidently is a bug report someone may act on. Read the code and the decision records first; here the "fix" would have undone an owner decision.
+- **Say it in an interview:** "I reported a suspected timezone bug, then verified before fixing and found it was documented behaviour, so I corrected my report instead of changing the code."
+- **Follow-ups to expect:** how do you avoid timezone bugs generally? (one `businessDate()` helper with the offset, and tests that run near midnight).

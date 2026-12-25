@@ -666,19 +666,12 @@ test("adding with a wrong owner's password keeps the dialog open", async () => {
 
 // --- Languages ----------------------------------------------------------------------------------
 
-test('the Staff page speaks Hindi and Hinglish', async () => {
+test('the Staff page speaks Hindi', async () => {
   ownerWithStaff();
   await changeLanguage('hi');
   renderAt('/staff');
   expect(await screen.findByRole('heading', { level: 1, name: 'स्टाफ़' })).toBeInTheDocument();
   expect(await screen.findByRole('button', { name: /स्टाफ़ जोड़ें/ })).toBeInTheDocument();
-});
-
-test('the Staff page speaks Hinglish', async () => {
-  ownerWithStaff();
-  await changeLanguage('hi-Latn');
-  renderAt('/staff');
-  expect(await screen.findByRole('button', { name: 'Staff jodein' })).toBeInTheDocument();
 });
 
 test('a former login is still reachable and shows as deactivated on its page', async () => {

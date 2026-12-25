@@ -89,10 +89,10 @@ export class DashboardService {
   sales(caller: Caller, query: DashboardQuery): Promise<SalesWidget> {
     const { range, now, branch } = this.read(caller, query);
     return inBusiness(this.database, caller, async (tx) => {
-      const [current, previous] = await Promise.all(
-        spans(range, now).map((span) => this.salesIn(tx, span, branch)),
-      );
-      if (current === undefined || previous === undefined) throw new Error('No spans');
+      const [currentSpan, previousSpan] = spans(range, now);
+      // One after another: a transaction's one connection runs one query at a time.
+      const current = await this.salesIn(tx, currentSpan, branch);
+      const previous = await this.salesIn(tx, previousSpan, branch);
       return {
         range: rangeView(range),
         inclusivePaise: pair(current.inclusive, previous.inclusive),
@@ -106,10 +106,9 @@ export class DashboardService {
   profit(caller: Caller, query: DashboardQuery): Promise<ProfitWidget> {
     const { range, now, branch } = this.read(caller, query);
     return inBusiness(this.database, caller, async (tx) => {
-      const [current, previous] = await Promise.all(
-        spans(range, now).map((span) => this.profitIn(tx, span, branch)),
-      );
-      if (current === undefined || previous === undefined) throw new Error('No spans');
+      const [currentSpan, previousSpan] = spans(range, now);
+      const current = await this.profitIn(tx, currentSpan, branch);
+      const previous = await this.profitIn(tx, previousSpan, branch);
       return { range: rangeView(range), profit: pair(current, previous) };
     });
   }

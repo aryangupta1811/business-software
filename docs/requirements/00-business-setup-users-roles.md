@@ -52,6 +52,7 @@
 59. **Archiving a branch:** any branch except the head office (the first branch), once no active staff have it as their home branch. Its computers are logged out and forgotten, its stock and history stay readable, and it can be brought back. Never deleted.
 60. **A business with one branch** sees nothing about branches (no picker, no branch column, no code in invoice numbers) until it adds a second.
 61. **Invoice number format** (P1.14, owner 2026-11-22, option A): `label/yy-yy/number`, no zero padding, at most 16 characters (CGST Rule 46(b): letters, digits, `-` and `/`). With one branch the label is the business's invoice prefix (optional, up to 4 characters; without one: `26-27/42`); with 2+ branches it is the branch code, so a branch code used in numbers is 1 to 4 characters. A number is built when the bill is saved and never changes after.
+63. **A label is one branch's for the year** (owner, 2026-12-24, after the v1 audit): a branch code, or the one-branch prefix, that another branch already started invoice numbers with in this financial year is refused ("Another branch's invoice numbers start with this code this year"). Each branch counts its own series, so two branches sharing a label would hand out numbers already taken. Going back to a label the same branch used is fine.
 
 ## Users, roles & access
 
@@ -86,7 +87,7 @@ Added 2026-11-19 from the P1.4 design answers (owner took every recommendation):
 38. **The lock screen** (#21) shows a password box and a "Switch user" button. Unlocking returns to the same page with nothing lost. A staff login on a locked computer ends the owner's session. The owner can also lock at once with a "Lock now" button or `Alt+L`.
 39. **Several counters at once:** the owner and each staff member may be logged in on more than one computer at the same time (#22); each computer has its own session.
 40. **Closing Chrome logs the person out.** The computer still remembers its business (#28), so staff only type their username and password again.
-41. **Failed logins:** after 10 wrong passwords for one login within 15 minutes, that login waits 15 minutes ("Try again at 14:35"); a computer gets 30 attempts in 15 minutes. The recovery key (#31) has its own limit and always gets the owner back in.
+41. **Failed logins:** after 10 wrong passwords for one login from one computer within 15 minutes, that login waits 15 minutes on that computer ("Try again at 14:35"); a computer gets 30 attempts in 15 minutes. Wrong owner passwords typed at the counter (approvals, #33-style checks) count per person, not per session, so logging in again gives no fresh guesses. The recovery key (#31) has its own limit and always gets the owner back in.
 42. **Link lifetimes:** a password reset link works for 30 minutes, an email confirmation link for 7 days; each works once.
 43. **Staff usernames:** 3 to 32 characters (letters, digits, dot, dash, underscore), not case-sensitive (`Ramesh` is `ramesh`), unique within the business only (#28).
 44. **Remembered computers:** a computer stays remembered for 400 days (Chrome's longest), renewed at each owner login. Settings lists them with a Forget button, which needs the owner's password.
@@ -102,7 +103,7 @@ Added 2026-11-19 from the P1.4 design answers (owner took every recommendation):
 
 ## Language & notifications
 
-25. The app runs in **English, Hindi and Hinglish** (Hindi words written in English letters, e.g. "Bill banao"), switchable at any time. Whether bills also print in Hindi is decided in Module 02.
+25. The app runs in **English and Hindi**, switchable at any time (Hinglish was removed by the owner on 2026-12-23). Whether bills also print in Hindi is decided in Module 02.
 26. Owner alerts are sent on **WhatsApp**. Details are decided in Module 07.
 
 ## v1 delivery (the owner's portfolio cut, 2026-11-22 (`docs/plans/2026-11-17-fast-track.md`, section 9))
@@ -132,3 +133,6 @@ None. The five raised while importing were answered on 2026-11-02 (see the Chang
 - 2026-11-22 — P1.6 design answers: the owner took all 7 recommendations in `docs/plans/2026-11-22-p1.6-branches-design.md` (section 9). Added #54–#60 under Branches (the computer decides the branch, choosing a new computer's branch, moving a computer, staff's extra branches, per-branch invoice series, archiving, one-branch businesses). No decided point changed.
 - 2026-11-22 — P1.14 design answers (`docs/plans/2026-11-22-p1.14-save-bill-design.md` §9). **#8 and #58 changed:** CGST Rule 46(b) caps an invoice number at 16 characters, and the old example `ABC/AND/2026-27/001` was 19. Owner chose option A: one label, the short year, the number (`ABC/26-27/42`; with 2+ branches the label is the branch code, `AND/26-27/42`). Added #61.
 - 2026-11-22 — Portfolio cut (owner): v1 delivery section added; #62 "Coming later" switches. No decided point changed.
+- 2026-12-23 — Owner (session 39, v1 review): **Hinglish removed.** #25 now says English and Hindi. A computer that had Hinglish saved starts in English.
+- 2026-12-24 — Owner (session 39, v1 audit): added #63. The audit found that changing the prefix and then giving a new branch the old prefix as its code left that branch unable to save a second bill for the rest of the year. The owner chose to refuse such a label (rather than continue the numbering). No earlier point changed.
+- 2026-12-24 — Owner (session 39, v1 audit): **#41 changed.** Failed logins now count per login *and* computer, so someone who knows the owner's email can no longer lock the owner out of their own counter (the 30-per-computer limit still caps guessing). Owner-password checks count per person, not per session, so a cashier can't get 10 fresh guesses by logging in again.

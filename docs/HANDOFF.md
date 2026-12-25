@@ -2,29 +2,31 @@
 
 Overwritten at the end of every session. Older handoffs are in git history: `git log -p docs/HANDOFF.md`.
 
-**Session:** 40 — small fixes, then v2 started: bill cancellation and returns (2026-12-25).
+**Session:** 41 — v2: suppliers and purchases, and the GST summary, finished; salary started (2026-12-25).
 
 **How the owner wants v2 run:** finish it without asking about small details. Take the recommended choice, write it down, and merge a PR once it is reviewed, tried in the running app and green. Ask first only for: AWS or anything that costs money, anything that could lose data, changing one of the owner's decisions, and sign-ins or keys only the owner has. The list and the order: `docs/plans/2026-12-25-v2-roadmap.md`.
 
-**Done (all merged):**
-- **#96, #106, #107, #108** dependency and security updates, the flaky sync test, three small fixes, contrast. **#109** the counter keeps typing after a box closes; two tables fit at 1024 px.
-- **#110 Cancel a bill** (P1.16 PR 1; ADR 0051; migration `0024`): same day only, own switch, `Alt+G`.
-- **Returns and credit notes** (P1.16 PR 2; migration `0025`; the PR this file came with): `Alt+R` on the Bills page, "Take returns" switch, credit notes `ABC/26-27/C1`, refunds to udhaar first, damaged goods written off, printed on all three papers. Checked in the running app with a cash, a split and an advance bill, returned in parts: every amount added up to the bill exactly.
+**Done: P2.1 Suppliers and purchases** (ADR 0052, migration `0026`; the PR this file came with). A supplier's bill goes in from the keyboard: free goods, discounts, GST, freight, part payment, new MRP and selling price, a new item or supplier without leaving the page. Saving adds the stock and mixes the average cost. Cancelling takes the goods back out and works the average cost out again, also when some were already sold or come back later on a credit note. Reviewed by a second agent (8 server bugs and about 12 screen bugs, all fixed) and tried in the running app in English and Hindi, light and dark, at 1920 and 1024 px.
 
-**In progress: P2.1 Suppliers and purchases**, branch `feat/p2.1-purchases` (pushed, no PR yet). Design, maths, shared types and all screens are done. **Not done: the server, the migration (`0026`), ADR 0052.** The screens have only met a fake API and have not been reviewed. What the server must settle is in section 12 of `docs/plans/2026-12-25-p2.1-purchases-design.md`.
+**Done: P1.17 GST summary export** (ADR 0053, no migration). An owner-only page and an Excel file for the accountant, by month or quarter and by GSTIN, laid out like GSTR-1 with HSN, document numbers and the purchase register. It only adds up saved amounts and refuses to make a file that is a paisa off. Checked in the running app against plain SQL.
 
-**Next step:** merge `main` into `feat/p2.1-purchases`, review the screens, build the server test-first (sections 5, 6, 11 and 12), write ADR 0052, try it in the running app, one PR. Conflicts to expect: `business.ts`, `staff.ts`, `stock.ts`, `gst.ts` (both branches export helpers from it), the text files and the interview log.
+**In progress, on a local branch in a worktree, not pushed yet:** **P2.4 Salary and advances**, `feat/p2.4-salary` (migration `0027`, ADR 0054).
+
+**Next step:** review it, merge `main` into it, run the full suites, try it in the app, and merge it. Then the roadmap from row 5.
 
 **Watch out for:**
 - **`pnpm` doesn't work in the main checkout.** OneDrive blocks the links in `node_modules` ("Access is denied"). Work in a git worktree outside OneDrive and install there. The lasting fix is moving the repo out of OneDrive (owner's OK first).
 - **After a squash merge**, a branch built on the merged one shows many false conflicts. If `git rev-parse <old tip>^{tree}` equals `origin/main^{tree}`, use `git merge -s ours origin/main`.
 - Build `packages/shared` before `pnpm db:generate`: drizzle-kit reads its `dist`. Then read the SQL.
 - Run the db and api test suites one after the other; both start PostgreSQL containers.
-- **AWS is on hold** (owner). Deploys waiting for approval are out of date. When it resumes: sign in, cancel the superseded runs, state the cost, start RDS then EC2, take a backup, then one deploy of the newest commit. Migrations `0023` (changes rows), `0024` and `0025` go with it.
+- **AWS is on hold** (owner). Deploys waiting for approval are out of date. When it resumes: sign in, cancel the superseded runs, state the cost, start RDS then EC2, take a backup, then one deploy of the newest commit. Migrations `0023` (changes rows) to `0026` go with it.
 - The local practice database has several "BROWSER-CHECK" shops from testing. Harmless; nothing is hard-deleted.
 
 **Open, smaller:**
-- A CA should confirm: cancelling only on the same day, and the 30 November limit for GST credit notes.
+- For the owner to confirm (Module 04 #9): the item's last purchase price is stored as the cost of one stock unit after free goods and discount, not the price printed on the supplier's bill.
+- A second branch with no cost of its own keeps a wrong last price it took from a stock count (ADR 0052).
+- Not tried on purchases: the internet dropping during a save, in the real app (tests cover it); a real scanner.
+- A CA should confirm: cancelling only on the same day, the 30 November limit for GST credit notes, and the seven points in section 10 of the GST export design.
 - A native Hindi reader should check the new texts, for example "वापस शेल्फ़ पर रखें (ख़राब हो तो टिक हटाएँ)".
 - Not tried: a real scanner and a real thermal printer on the cancel and return boxes; `Alt+R` may clash with AMD's Radeon software on some PCs.
 - Demo visitors can cancel and return the demo shop's bills until the weekly reset.

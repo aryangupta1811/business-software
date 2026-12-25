@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { isTextEntry, ScanBuffer } from '../items/scan';
+import { useCallback, useEffect, useRef } from 'react';
+import { isTextEntry, SCAN_GAP_MS, ScanBuffer } from '../items/scan';
 import { isModalOpen } from '../shortcuts/keys';
 
 /** On a box that reads a scan itself (the item search), or may hold one (the bill number). */
@@ -42,5 +42,30 @@ export function useEntryScan({
     return () => {
       window.removeEventListener('keydown', onKeyDown, { capture: true });
     };
+  }, []);
+}
+
+/**
+ * Resolves once no scan is being typed, in any box. An item found while the next one is being
+ * scanned waits for that: moving the cursor would split the code, and taking the code back out
+ * of the box (`onScan` above) would take the item off again.
+ */
+export function useScanDone(): () => Promise<void> {
+  const lastKey = useRef(Number.NEGATIVE_INFINITY);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      lastKey.current = event.key === 'Enter' ? Number.NEGATIVE_INFINITY : performance.now();
+    };
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, { capture: true });
+    };
+  }, []);
+  return useCallback(async () => {
+    for (;;) {
+      const left = lastKey.current + SCAN_GAP_MS - performance.now();
+      if (left <= 0) return;
+      await new Promise((resolve) => setTimeout(resolve, left));
+    }
   }, []);
 }

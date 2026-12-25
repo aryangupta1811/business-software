@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { parseEntry } from '../billing/open-bill';
 import { itemByBarcode, itemSearchQuery, readItem } from './api';
+import { useScanDone } from './use-entry-scan';
 
 /** What a scanner reads (the API's own rule for a barcode). */
 export const BARCODE = /^[!-~]{4,48}$/;
@@ -32,6 +33,7 @@ export function useItemFinder(onFound: (found: FoundItem) => void) {
   const [text, setText] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
   const queue = useRef(Promise.resolve());
+  const scanDone = useScanDone();
 
   const take = (found: FoundItem) => {
     const { item } = found;
@@ -55,6 +57,7 @@ export function useItemFinder(onFound: (found: FoundItem) => void) {
       // An exact code wins over whatever the list highlights, but not over a click.
       const match = !clicked && BARCODE.test(query) ? await itemByBarcode(query) : null;
       if (match !== null) {
+        await scanDone();
         take({ ...match, quantityThousandths, scanned: true });
         return;
       }
@@ -69,9 +72,13 @@ export function useItemFinder(onFound: (found: FoundItem) => void) {
         }
         row = rows[0] ?? null;
       }
-      if (row === null) setNotice({ kind: 'unknown', text: query });
-      else
-        take({ item: await readItem(row.id), packId: null, quantityThousandths, scanned: false });
+      if (row === null) {
+        setNotice({ kind: 'unknown', text: query });
+        return;
+      }
+      const item = await readItem(row.id);
+      await scanDone();
+      take({ item, packId: null, quantityThousandths, scanned: false });
     } catch {
       setNotice({ kind: 'failed', text: query });
       putBack(typed);
@@ -79,6 +86,7 @@ export function useItemFinder(onFound: (found: FoundItem) => void) {
   }
 
   return {
+    take,
     text,
     setText,
     notice,

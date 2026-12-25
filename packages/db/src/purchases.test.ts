@@ -288,29 +288,91 @@ describe('purchases, in the database', () => {
       expect(await shelf(a, itemId)).toEqual({ quantity: 10 * KG, averageCost: 10_000 });
     });
 
+    /** Sells 5 kg on a new bill. */
+    const sell = async (itemId: string) => {
+      const [bill] = await inShop(a, (tx) =>
+        tx.insert(bills).values(testBill(a, ++sequence)).returning({ id: bills.id }),
+      );
+      const billId = bill?.id ?? '';
+      const [sold] = await stock(a, [{ itemId, kind: 'sale', quantity: -5 * KG }], { billId });
+      return { billId, unitCost: sold?.unitCost ?? null };
+    };
+    /** Brings part of a bill back, at the cost written on it. */
+    const giveBack = async (
+      itemId: string,
+      { billId, unitCost }: { billId: string; unitCost: number | null },
+      quantities = [5 * KG],
+      damaged = 0,
+    ) => {
+      const [note] = await inShop(a, (tx) =>
+        tx
+          .insert(creditNotes)
+          .values(testCreditNote(a, billId, ++sequence))
+          .returning({ id: creditNotes.id }),
+      );
+      const lines: StockLine[] = quantities.map((quantity) => ({
+        itemId,
+        kind: 'sale_return',
+        quantity,
+        unitCost,
+      }));
+      if (damaged > 0) {
+        lines.splice(1, 0, { itemId, kind: 'adjustment', quantity: -damaged, reason: 'damaged' });
+      }
+      return stock(a, lines, { creditNoteId: note?.id ?? '' });
+    };
+
     it('forgets the mistake in everything that happened after it', async () => {
       const itemId = await addItem(a);
       await open(itemId, 10 * KG, 10_000);
       const mistake = await buy(itemId, 10 * KG, 100_000);
       // A sale and its return, and stock found in a count: all written at the spoiled ₹550.
-      const [bill] = await inShop(a, (tx) =>
-        tx.insert(bills).values(testBill(a, ++sequence)).returning({ id: bills.id }),
-      );
-      const billId = bill?.id ?? '';
-      await stock(a, [{ itemId, kind: 'sale', quantity: -5 * KG }], { billId });
-      const [note] = await inShop(a, (tx) =>
-        tx
-          .insert(creditNotes)
-          .values(testCreditNote(a, billId, sequence))
-          .returning({ id: creditNotes.id }),
-      );
-      await stock(a, [{ itemId, kind: 'sale_return', quantity: 5 * KG, unitCost: 55_000 }], {
-        creditNoteId: note?.id ?? '',
-      });
+      await giveBack(itemId, await sell(itemId));
       await stock(a, [{ itemId, kind: 'adjustment', quantity: 5 * KG, reason: 'count_mismatch' }]);
       expect((await shelf(a, itemId)).averageCost).toBe(55_000);
       await cancel(itemId, mistake, 10 * KG, 100_000);
       expect(await shelf(a, itemId)).toEqual({ quantity: 15 * KG, averageCost: 10_000 });
+    });
+
+    // Sold while the mistake stood, back after it was cancelled: the bill keeps its ₹550, so its
+    // profit is undone exactly, but the shelf must not take the mistake in again.
+    it('keeps a cancelled mistake out when its goods are returned later', async () => {
+      const itemId = await addItem(a);
+      await open(itemId, 10 * KG, 10_000);
+      const mistake = await buy(itemId, 10 * KG, 100_000);
+      const sold = await sell(itemId);
+      await cancel(itemId, mistake, 10 * KG, 100_000);
+      await buy(itemId, 5 * KG, 20_000);
+      expect(await shelf(a, itemId)).toEqual({ quantity: 10 * KG, averageCost: 15_000 });
+      const back = await giveBack(itemId, sold, [2 * KG, 3 * KG]);
+      expect(back.map(({ unitCost, value }) => [unitCost, value])).toEqual([
+        [55_000, 110_000],
+        [55_000, 165_000],
+      ]);
+      // 10 at ₹150, then 2 and 3 back at the ₹100 they really cost: rounded at each step.
+      expect(await shelf(a, itemId)).toEqual({ quantity: 15 * KG, averageCost: 13_334 });
+    });
+
+    it('keeps it out when part of what comes back is damaged', async () => {
+      const itemId = await addItem(a);
+      await open(itemId, 10 * KG, 10_000);
+      const mistake = await buy(itemId, 10 * KG, 100_000);
+      const sold = await sell(itemId);
+      await cancel(itemId, mistake, 10 * KG, 100_000);
+      await buy(itemId, 5 * KG, 20_000);
+      await giveBack(itemId, sold, [2 * KG, 3 * KG], 2 * KG);
+      // 10 at ₹150, 2 back at ₹100 and written off at the ₹141.67 that makes, then 3 at ₹100.
+      expect(await shelf(a, itemId)).toEqual({ quantity: 13 * KG, averageCost: 13_205 });
+    });
+
+    it('keeps it out when the bill that sold them is cancelled later', async () => {
+      const itemId = await addItem(a);
+      await open(itemId, 10 * KG, 10_000);
+      const mistake = await buy(itemId, 10 * KG, 100_000);
+      const { billId, unitCost } = await sell(itemId);
+      await cancel(itemId, mistake, 10 * KG, 100_000);
+      await stock(a, [{ itemId, kind: 'sale_cancelled', quantity: 5 * KG, unitCost }], { billId });
+      expect(await shelf(a, itemId)).toEqual({ quantity: 10 * KG, averageCost: 10_000 });
     });
 
     it('leaves out purchases cancelled earlier too, and keeps the real ones', async () => {

@@ -25,6 +25,24 @@ export function withBusiness<T>(
 }
 
 /**
+ * `withBusiness` for a report made of several queries: all of them see the business as it was at
+ * the first one, whatever other counters save meanwhile, and none may write.
+ */
+export function withBusinessSnapshot<T>(
+  db: AppDatabase,
+  businessId: string,
+  work: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  return db.transaction(
+    async (tx) => {
+      await setBusiness(tx, businessId);
+      return work(tx);
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' },
+  );
+}
+
+/**
  * Inside a `withBusiness` (or `withNewBusiness`) transaction, runs `work` as `businessId`, then
  * switches back to the transaction's own business, even if `work` fails. Both steps commit or
  * roll back together. Only for an action that spans two businesses by nature: a login in one

@@ -558,10 +558,12 @@ export class ItemsService {
   /**
    * The next in-store code: one more than the highest ever made, removed ones included, so a
    * label printed long ago never scans as a different item. The lock on the business row
-   * makes two counters asking at once take turns (two different codes).
+   * makes two counters asking at once take turns (two different codes). It is the weaker lock
+   * an UPDATE takes: every insert holds a key share on this row, and a full FOR UPDATE would
+   * wait for those while they wait for this item.
    */
   private async nextInStoreCode(tx: Transaction): Promise<string> {
-    await tx.select({ id: businesses.id }).from(businesses).for('update');
+    await tx.select({ id: businesses.id }).from(businesses).for('no key update');
     const [highest] = await tx
       .select({ code: sql<string | null>`max(${itemBarcodes.code})` })
       .from(itemBarcodes)

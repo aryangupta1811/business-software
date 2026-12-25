@@ -23,7 +23,7 @@ Update this as the project grows.
 - **My architecture:** a TypeScript monorepo with a React single-page app, a NestJS modular monolith (so a bill is one database transaction, not a saga across services) and PostgreSQL. The safety rules live in the database, not only in my code: money is stored as whole paise, the app's database user has no DELETE permission, and Row-Level Security keeps businesses apart. Every choice has a written decision record with the alternatives I rejected; there are 41 so far.
 - **One hard bug:** my background worker kept dying after exactly 10 seconds. That was the database driver's idle timeout. Waiting for the shutdown signal doesn't keep Node's event loop alive, so when the pool's last idle connection closed, the process simply ended. I reproduced it in a test, held the process open until SIGTERM, and confirmed it in Docker with zero restarts.
 - **How it's shipped:** the same Docker Compose stack runs on my laptop and in CI. Every pull request must pass five required checks: lint, types and about 3,000 tests against a real PostgreSQL; a secret scan of the whole history; a migration-order check; the PR title; and a smoke test that starts the real images. The cloud is Terraform on AWS in Mumbai: one ARM64 EC2 server plus RDS PostgreSQL with point-in-time restore, no SSH (Systems Manager only), priced at about 4 cents per running hour and run only for sessions and demos, because my budget is ₹0. CI also checks the Terraform on every PR. Every commit on `main` gets ARM64 images on GHCR, tagged by its hash, and the demo at https://business-software.duckdns.org deploys one commit at a time over Systems Manager. A merge to `main` starts a deploy that waits for my approval in a GitHub environment, signs in to AWS through OIDC with no stored key, takes a backup first and rolls back on a failed health check.
-- **Where it stands:** Phase 1 is done (2026-11-29). A shop can sign up, log in (owner and staff, with per-person switches), add items and stock, sell at the counter with exact GST, print the bill, put it on udhaar and see who is late, with branches, alerts, attendance and an owner dashboard around it. Businesses are kept apart by forced Row-Level Security with a test that scans every table; an append-only audit log records every change in the same transaction; backups run nightly to S3 with a restore drill. The live demo has a seeded kirana shop you open with one click, built by driving the real API with a settable clock. Salary, returns, purchases and the AI assistant are in the backlog.
+- **Where it stands:** Phase 1 is done (2026-11-29). A shop can sign up, log in (owner and staff, with per-person switches), add items and stock, sell at the counter with exact GST, print the bill, put it on udhaar and see who is late, with branches, alerts, attendance and an owner dashboard around it. Businesses are kept apart by forced Row-Level Security with a test that scans every table; an append-only audit log records every change in the same transaction; backups run nightly to S3 with a restore drill. The live demo has a seeded kirana shop you open with one click, built by driving the real API with a settable clock. Since then (v2): cancelling a bill, returns with credit notes, and supplier bills that bring stock in with its cost. Salary slips and the AI assistant are next.
 - **What I'd do differently:** pin down the real constraints first. I designed hosting for a budget I didn't have and had to redesign it. And test what you ship: the production CSS minifier broke a page my unit tests said was fine.
 
 ---
@@ -44,9 +44,9 @@ Update this as the project grows.
 | Largest exact amount in JavaScript | ≈ ₹90 lakh crore in paise (2^53) | ADR 0008 |
 | Business types in v1 | 5 | Module 00 |
 | Modules | 10 (00–09) | `docs/requirements/` |
-| ADRs | 51 (16 at kickoff) | `docs/decisions/` |
+| ADRs | 52 (16 at kickoff) | `docs/decisions/` |
 | Secrets found before going public | 0, in 5 commits (gitleaks, full history) | ADR 0017 |
-| Automated tests | 3,407 (2026-12-25, with returns): 1,259 shared, 173 print, 858 web, 436 db, 681 api | `pnpm test` |
+| Automated tests | 3,674 (2026-12-25, with the GST summary): 1,320 shared, 173 print, 981 web, 460 db, 740 api | `pnpm test` |
 | Interface languages | 2: English, Hindi (`en`, `hi`); Hinglish removed 2026-12-23 (migration `0023`) | Module 00 #25, ADR 0023 |
 | Web app download | ~160 KB gzipped JavaScript; fonts 307 KB (woff2, six files, cached for a year); web image 95 MB (Caddy) | P0.7, `vite build` |
 | Readability floor | text ≥ 4.5:1 contrast (main text ≥ 7:1), input edges and focus ring ≥ 3:1, both modes; body text 15 px, nothing under 13 px | ADR 0025 |
@@ -2574,3 +2574,143 @@ Entry format:
 - **Why / what I learned:** a test is only worth something once it has failed for the right reason, and layout needs a real browser.
 - **Say it in an interview:** "I use mutation checks on money code: break it on purpose and see that a test notices."
 - **Follow-ups to expect:** why not do this everywhere? (it costs time, so I keep it for money, stock and locking).
+
+### 2026-12-25 — A purchase entry is cancelled, never edited `#architecture` `#database` `#decision` → ADR 0052
+- **What happened:** a supplier's bill is saved into tables the app can only add to. A wrong one gets a cancellation row and the stock goes back out. I rejected an editable entry (every later sale's stock and cost would need redoing) and drafts (nobody asked).
+- **Why / what I learned:** the CA reads these records, so the history has to stay. Same rule as my own bills.
+- **Say it in an interview:** "Corrections are new records. The database itself refuses an update, so a bug can't rewrite history."
+- **Follow-ups to expect:** what if the item was archived since? (cancelling is still allowed, or the mistake would be stuck).
+
+### 2026-12-25 — A cancelled mistake was still hiding in the average cost `#money` `#bug` `#mistake` → ADR 0052
+- **What happened:** stock going out doesn't change the average, so a cancelled ₹1,000-instead-of-₹100 entry would leave the average too high. My first fix replayed the item's history without the entry, using the costs written on each movement. But stock found in a count, or returned by a customer, had been written at the wrong average, so it gave ₹250 instead of ₹100. Now the replay works those costs out again.
+- **Why / what I learned:** a saved number can be derived from the mistake. Removing the source isn't enough; everything derived from it must be derived again. A random test compares with a shop that never made the mistake.
+- **Say it in an interview:** "I replay the item's history as if the entry never existed, and recalculate the costs that came from the average."
+- **Follow-ups to expect:** what is still not undone? (profit on past bills, on purpose).
+
+### 2026-12-25 — The mistake came back with the returned goods `#money` `#bug` `#testing` → ADR 0052
+- **What happened:** a wrong purchase was cancelled and the average was right again. Then a customer returned goods sold while the mistake stood. They came back at the cost on their bill, so the average went wrong again: ₹283 instead of ₹133 in the test. Now, when sold goods come back to an item with a cancelled purchase, the average is worked out by the same replay. The stock movement still carries the bill's cost, so that bill's profit is undone exactly.
+- **Why / what I learned:** one number had two jobs: undoing a bill's profit and pricing the shelf. After a cancelled mistake those need different answers, so I separated them. Writing the limits into the ADR is what made this one visible.
+- **Say it in an interview:** "I found it by asking what can still happen after a correction, not only what happened before it."
+- **Follow-ups to expect:** is it slow? (only items with a cancelled purchase are replayed, and only on a return or a cancelled bill).
+
+### 2026-12-25 — Un-mixing a rounded average with one formula doesn't work `#money` `#testing` `#gotcha`
+- **What happened:** the obvious sum, (quantity × average − cancelled value) ÷ quantity left, was wrong in 90% of 200,000 random cases, by up to ₹9.99 a unit.
+- **Why / what I learned:** the stored average is rounded to the paisa, and dividing by a small quantity makes that rounding much bigger. I checked the formula with random data before building on it.
+- **Say it in an interview:** "A rounded average loses information, so I recompute from the ledger instead of reversing the formula."
+- **Follow-ups to expect:** is replaying slow? (it reads one item's history at one branch, only when cancelling).
+
+### 2026-12-25 — A row lock stops one supplier bill going in twice `#database` `#backend` `#decision` → ADR 0052
+- **What happened:** the rule is one bill number per supplier per year, ignoring cancelled entries. A unique key can't look at another table. The design said advisory lock; while building I lock the supplier's row (SELECT ... FOR UPDATE), and cancelling takes the same lock. Lock order: supplier, items by id, stock.
+- **Why / what I learned:** the app is allowed to update suppliers, so it can lock their rows (it can't for bills, ADR 0051). Everyone locking in the same order is what prevents deadlocks.
+- **Say it in an interview:** "When a unique constraint can't express a rule, I lock the parent row, check, then insert."
+- **Follow-ups to expect:** why lock the items too? (two purchases of one item would both hold a shared lock and then both try to change its price: a deadlock).
+
+### 2026-12-25 — The same supplier twice would let the same bill in twice `#database` `#product`
+- **What happened:** only one active supplier may have a given GSTIN (a partial unique index). Restoring an archived one is checked too; the answer is 409 gstin_taken.
+- **Why / what I learned:** the duplicate-bill check is per supplier, so duplicate suppliers would walk around it.
+- **Say it in an interview:** "I protect the identity a rule depends on, not only the rule."
+- **Follow-ups to expect:** what about suppliers without a GSTIN? (the index skips them, so two can share a name).
+
+### 2026-12-25 — What "purchase price" means after free goods and tax `#money` `#gst` `#product`
+- **What happened:** buy 10 + 1 free at ₹110: the last purchase price becomes ₹100 per piece (₹118 for a composition shop, which can't claim GST back). The shop's GST status is stored on the entry, an entry paid in full has no due date, and a price change raises the item's version so an open editor is told it is out of date.
+- **Why / what I learned:** what a piece really cost is what profit and price warnings need, and settings can change later, so the entry keeps what was true then.
+- **Say it in an interview:** "I store the facts that decided a number next to the number."
+- **Follow-ups to expect:** why raise the version? (without it, saving an old edit screen would put the old price back).
+
+### 2026-12-25 — Staff who buy are not staff who bill `#backend` `#security` `#gotcha`
+- **What happened:** the purchase screen needed the branch's state to show CGST + SGST or IGST, and only the billing endpoint gave it, which needs the billing permission. The items context now answers it too.
+- **Why / what I learned:** a screen for one permission shouldn't lean on another permission's endpoint. Without it the total could differ by a paisa a line.
+- **Say it in an interview:** "I check each screen with the smallest set of permissions that can open it."
+- **Follow-ups to expect:** why not give them billing? (least privilege).
+
+### 2026-12-25 — A scan can land in the wrong box `#frontend` `#gotcha`
+- **What happened:** a scanner is a keyboard. On the entry form, if the cursor is in Cost, the form takes the scanned characters back out and treats them as a scan. A scan while the Cancel box is open does nothing.
+- **Why / what I learned:** people scan without looking at the screen.
+- **Say it in an interview:** "I detect a burst of keys, undo what it typed and handle it as a barcode."
+- **Follow-ups to expect:** how do you tell it from typing? (the speed of the keys, and the Enter at the end).
+
+### 2026-12-25 — Equal totals can't catch a wrong pack `#frontend` `#product` `#money`
+- **What happened:** a box of 24 and a single piece can give the same bill total, but very different stock. So an item found by name starts in the stock unit and the cursor goes to the pack box when there is a choice; a scanned code already says which pack.
+- **Why / what I learned:** a check on money doesn't check quantities.
+- **Say it in an interview:** "I looked for the mistakes my validation can't see and handled them in the form."
+- **Follow-ups to expect:** what other check exists? (each line shows how much it adds to stock and the cost per piece).
+
+### 2026-12-25 — Compare like with like in the loss warning `#gst` `#frontend` `#gotcha`
+- **What happened:** a regular shop's cost leaves GST out, but its selling price usually includes it. The warning takes GST out of the selling price before comparing.
+- **Why / what I learned:** comparing the two directly would hide real losses.
+- **Say it in an interview:** "Before comparing two amounts I check they are on the same tax basis."
+- **Follow-ups to expect:** and a composition shop? (both sides include GST, so no change).
+
+### 2026-12-25 — A lost answer on a purchase locks the form `#frontend` `#money`
+- **What happened:** if the connection drops while saving, the same key is sent, up to three tries, and then the form locks so only that very request can go again. Blank payment rows aren't sent, so the screen maps the server's error positions back to the right rows.
+- **Why / what I learned:** idempotency only works if the client doesn't change the request behind the key.
+- **Say it in an interview:** "Unknown outcome means resend the same request, never a changed one."
+- **Follow-ups to expect:** what if the user reloads? (the half-typed entry and its key survive a refresh).
+
+### 2026-12-25 — A second reviewer tried to break the purchases code, and did `#testing` `#process` `#bug`
+- **What happened:** all my tests were green. A separate review, told to prove every bug by running it, still found eight. The worst: the same goods typed twice, the first cancelled, and the item's last price went back to the old one although the right entry still stood. The check was "does the item still show this entry's price?", and two entries can have the same price.
+- **Why / what I learned:** a value can't say who set it. Now the price is worked out from the entries themselves. Green tests only prove the cases someone thought of; the review also broke eleven rules on purpose and found some that no test noticed.
+- **Say it in an interview:** "I treat review as an attack: a finding needs a reproduction, and a rule needs a test that fails without it."
+- **Follow-ups to expect:** what else did it find? (a year typed as 26, a 500-line bill over the 100 KB body limit, a supplier archived and added again to enter a bill twice).
+
+### 2026-12-25 — now() is when the transaction began, not now `#database` `#bug` `#gotcha`
+- **What happened:** saving a purchase sometimes failed with a server error under load: "cleared at" was before "raised at" on a stock alert. The purchase had waited for an item's lock; meanwhile a sale raised the alert and committed; then the purchase cleared it with now(), which in PostgreSQL is the start of its own transaction. Now it uses clock_timestamp().
+- **Why / what I learned:** inside a transaction that can wait for a lock, now() can be older than data you can already see.
+- **Say it in an interview:** "Nothing was lost, because a constraint refused the impossible row and everything rolled back. That's what constraints are for."
+- **Follow-ups to expect:** why does now() work like that? (so all rows of one transaction share one time).
+
+### 2026-12-25 — A lock can be stronger than it needs to be `#database` `#bug` `#gotcha` → ADR 0052
+- **What happened:** making a shop barcode locks the business row, so two counters can't get the same code. It used FOR UPDATE. Every insert with a foreign key to the business holds a small key-share lock on that same row, and FOR UPDATE waits for those. A cancellation holding one and waiting for the item, and a barcode holding the item and waiting for the business, was a deadlock. FOR NO KEY UPDATE still makes counters take turns and lets inserts through.
+- **Why / what I learned:** foreign keys take locks nobody wrote in the code. The fix belongs in the one place with the too-strong lock, not in every save.
+- **Say it in an interview:** "I take the weakest lock that still protects the rule."
+- **Follow-ups to expect:** when do you need FOR UPDATE? (when deleting the row or changing its key).
+
+### 2026-12-25 — Refreshing in the background closed a half-typed form `#frontend` `#gotcha` `#bug`
+- **What happened:** the purchase form disappeared when a background refresh of its settings failed, even with the message "this may be saved already" on screen. TanStack Query sets isError after a failed refetch although the old data is still there, and my loading gate looked at the error first.
+- **Why / what I learned:** "failed to load" and "failed to refresh" are different. With data in hand, keep showing it. Also: a test that checks where the cursor is can pass by accident when it was already there, so I remove the fix to check the test.
+- **Say it in an interview:** "An error state must never throw away what the person typed."
+- **Follow-ups to expect:** how do you test it? (load once, make the next answer fail, refocus the window, and check the form is still there).
+
+### 2026-12-25 — A test that needs a fast computer fails on a busy one `#testing` `#gotcha`
+
+- **What happened:** "a scanner's Enter never saves" failed once in the full web run and passed three times alone.
+- **Why:** the app tells a scanner from a person by speed: keys less than 50 ms apart. The test pressed the keys one by one in real time. With the build and other suites running beside it, a gap went over 50 ms, so the "scan" really did look like a person pressing Enter.
+- **Proof:** I put 60 ms between the keys on purpose and got the same failure.
+- **Fix:** the test now sets the time on each key event itself, 1 ms apart. The app was right and didn't change.
+- **Say it in an interview:** "I don't just rerun a flaky test. I find what it silently depends on, reproduce it on purpose, and take the dependency out."
+
+### 2026-12-25 — Trying the screen found what 65 tests didn't `#frontend` `#testing`
+
+- **What happened:** adding a brand-new item from a supplier's bill opened the form with the cursor on the box itself, not in Name, and forgot the name just typed in the search. Every test passed, because each test looked for the Name field and filled it.
+- **Fix:** the form starts with what was typed (a word becomes the name, a code becomes the barcode) and the cursor is in Name. There is a test for both.
+- **Lesson:** a test proves a job can be done. Only doing the job by keyboard shows how many extra keys it takes.
+
+### 2026-12-25 — A GST summary that only adds up, never multiplies `#gst` `#money` `#decision`
+
+- **Problem:** the accountant's file must match the printed bills to the paisa. Working the tax out again from "value × rate" would round differently from the bill and be a paisa off.
+- **Choice:** the export only adds up paise already saved with each bill line, credit note line and purchase line.
+- **It checks itself every time:** the sum of the lines must equal the sum of the bill headers, and each list written to the file must equal its total. If not, there is no file. No file is better than a wrong return.
+- **How I checked it from outside:** a separate script downloaded the file, unzipped it, added up each sheet and compared it with plain SQL on the bill headers. All equal.
+
+### 2026-12-25 — Why the accountant gets Excel and not CSV `#gst` `#security` `#decision` → ADR 0053
+
+- **CSV loses data:** Excel opens HSN `0401` as the number 401.
+- **CSV can be dangerous:** a customer named `=HYPERLINK(…)` runs as a formula (CSV injection).
+- **Choice:** a real `.xlsx` with typed cells. An xlsx is a ZIP of XML files, and Node already has the compression and the CRC-32 checksum, so our writer is about 250 lines and needs no library.
+- **Trade-off:** we own that code. It only writes values, no formulas or charts, which keeps it small.
+
+### 2026-12-25 — A report made of many queries needs one snapshot `#database` `#concept`
+
+- **Problem:** the summary runs about eight queries. A bill saved between two of them would be in one table and not in the other.
+- **Fix:** one `REPEATABLE READ`, read-only transaction. Every query sees the shop as it was at the first one, and other counters keep selling: readers don't block writers in PostgreSQL (MVCC).
+- **Catch:** a read-only transaction can't write the "GST file downloaded" entry, so that is saved in its own transaction, before the file is sent.
+
+### 2026-12-25 — A cursor keeps memory flat `#database` `#backend` `#concept`
+
+- **Problem:** a quarter can have tens of thousands of rows, and the server is small.
+- **Fix:** a database cursor hands over 1,000 rows at a time; each batch is compressed and dropped. 20,010 bills took about 1.5 s and 40 MB on my laptop.
+
+### 2026-12-25 — Python kept a cookie back that Chrome would send `#security` `#gotcha`
+
+- **What happened:** my checking script logged in and was then logged out at once.
+- **Why:** the session cookie is `Secure`. Browsers treat `http://127.0.0.1` as safe and send it; Python's cookie jar only sends it over HTTPS. Before that, the API refused the script with a 403 because its `Origin` header named another port: the cross-site check doing its job.

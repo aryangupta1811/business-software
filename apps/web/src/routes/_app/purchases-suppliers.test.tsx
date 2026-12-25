@@ -3,13 +3,14 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { fakeApi, OWNER_SESSION, renderAt } from '../../test/fake-api';
-import { GUPTA, MANDI } from '../../test/fake-purchases';
+import { GUPTA, ITEMS_CONTEXT, MANDI } from '../../test/fake-purchases';
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 const LIST = 'GET /api/suppliers';
+const TAKEN = { status: 409, body: { code: 'gstin_taken' } };
 const ONE = `/api/suppliers/${GUPTA.id}`;
 
 async function openEdit(user: ReturnType<typeof userEvent.setup>) {
@@ -104,6 +105,53 @@ describe('suppliers', () => {
     const dialog = await openEdit(user);
     await user.click(dialog.getByRole('button', { name: 'Save' }));
     expect(await dialog.findByRole('alert')).toHaveTextContent(/Check the list/);
+  });
+
+  test('a GSTIN another supplier has is said at its field, adding or editing', async () => {
+    const user = userEvent.setup();
+    fakeApi(OWNER_SESSION, {
+      [LIST]: { body: [GUPTA] },
+      'GET /api/items/context': { body: ITEMS_CONTEXT },
+      'POST /api/suppliers': TAKEN,
+      [`PUT ${ONE}`]: TAKEN,
+    });
+    renderAt('/purchases/suppliers');
+    const edit = await openEdit(user);
+    await user.click(edit.getByRole('button', { name: 'Save' }));
+    const gstin = edit.getByLabelText('GSTIN (optional)');
+    await waitFor(() => {
+      expect(gstin).toHaveAccessibleDescription(/Another supplier in your list has this GSTIN/);
+    });
+    expect(gstin).toHaveFocus();
+    expect(edit.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(edit.getByRole('button', { name: 'Cancel' }));
+
+    await user.click(screen.getByRole('button', { name: /Add supplier/ }));
+    const add = within(await screen.findByRole('dialog', { name: 'Add a supplier' }));
+    // The shop's own state is the likely one.
+    expect(add.getByLabelText('State')).toHaveValue('27');
+    fireEvent.change(add.getByLabelText('Name'), { target: { value: 'Gupta & Sons' } });
+    fireEvent.change(add.getByLabelText('GSTIN (optional)'), { target: { value: GUPTA.gstin } });
+    await user.click(add.getByRole('button', { name: 'Add supplier' }));
+    await waitFor(() => {
+      expect(add.getByLabelText('GSTIN (optional)')).toHaveAccessibleDescription(
+        /Another supplier in your list has this GSTIN/,
+      );
+    });
+    expect(add.getByLabelText('Name')).toHaveValue('Gupta & Sons');
+  });
+
+  test('restoring one whose GSTIN another supplier has now says why it can’t', async () => {
+    const user = userEvent.setup();
+    fakeApi(OWNER_SESSION, {
+      [LIST]: { body: [{ ...GUPTA, archived: true }] },
+      [`POST ${ONE}/restore`]: TAKEN,
+    });
+    renderAt('/purchases/suppliers');
+    await user.click(await screen.findByRole('button', { name: 'Restore Gupta Traders' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Gupta Traders can't be restored: another supplier in your list has the same GSTIN.",
+    );
   });
 
   test('archive asks first; an archived one can be restored', async () => {

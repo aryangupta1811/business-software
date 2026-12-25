@@ -6,6 +6,7 @@ import {
   clearPurchaseEntries,
   costAboveSelling,
   entrySupplier,
+  errorsAfter,
   fieldOf,
   loadEntry,
   nextField,
@@ -273,6 +274,66 @@ describe('checking before it is sent', () => {
     });
   });
 
+  const box = { size: 24_000, sellingPrice: null, mrp: null };
+  test.each([
+    ['an MRP of 0', {}, '0', '150', 'mrp', 'too_small'],
+    ['above the MRP', {}, '150', '151', 'sellingPrice', 'above_mrp'],
+    [
+      'an MRP on a price before GST',
+      { priceIncludesTax: false },
+      '170',
+      '150',
+      'mrp',
+      'mrp_needs_inclusive_price',
+    ],
+    [
+      'an MRP below the wholesale price',
+      { wholesalePrice: 14_000 },
+      '139',
+      '130',
+      'mrp',
+      'below_wholesale',
+    ],
+    [
+      'an MRP below what a pack sells for',
+      { packPrices: [{ ...box, sellingPrice: 340_000 }] },
+      '141',
+      '130',
+      'mrp',
+      'below_pack_price',
+    ],
+    [
+      'a price that takes a pack above its MRP',
+      { packPrices: [{ ...box, mrp: 340_000 }] },
+      '170',
+      '142',
+      'sellingPrice',
+      'above_pack_mrp',
+    ],
+  ])('new prices the item cannot take: %s', (_, item, mrp, sellingPrice, field, code) => {
+    const entry = withLine({ quantity: '10', cost: '10', prices: { mrp, sellingPrice } });
+    const line = { ...only(entry), item: { ...only(entry).item, ...item } };
+    expect(errors({ ...entry, lines: [line], billTotal: '118' })).toEqual({
+      [`${line.key}.${field}`]: code,
+    });
+  });
+
+  test('a pack the shop only sells by still counts for the new prices', () => {
+    const [pack] = BISCUIT.packs;
+    if (pack === undefined) throw new Error('Expected a pack');
+    const sold = { ...BISCUIT, packs: [{ ...pack, boughtAsPack: false, sellingPrice: 22_000 }] };
+    const entry = withLine({ cost: '1', prices: { mrp: '9', sellingPrice: '9' } }, sold);
+    expect(errors({ ...entry, billTotal: '1.18' })).toEqual({
+      [`${only(entry).key}.mrp`]: 'below_pack_price',
+    });
+  });
+
+  test('a payment of 0 is nothing paid, and is not sent', () => {
+    const payments = [{ key: 'p', mode: 'cash' as const, amount: '0', reference: '' }];
+    const checked = check({ ...example(), payments });
+    expect('body' in checked && checked.body.payments).toEqual([]);
+  });
+
   test('with no GST on the bill every rate goes as 0', () => {
     const entry = { ...example(), supplier: entrySupplier(MANDI), billTotal: '1150' };
     const checked = check(entry);
@@ -299,6 +360,31 @@ test('the server’s field paths come back to the field on the screen', () => {
   // The blank row wasn't sent, so the server's first payment is the screen's second.
   expect(fieldOf(entry, 'payments.0.amountPaise')).toBe('upi.amount');
   expect(fieldOf(entry, 'somethingNew')).toBeNull();
+});
+
+test('a change ends its own error, and those it may have put right elsewhere', () => {
+  const errors = {
+    supplier: 'choose',
+    billTotal: 'total_mismatch',
+    payments: 'too_big',
+    'a.cost': 'required',
+    'a.mrp': 'below_wholesale',
+    'a.sellingPrice': 'above_mrp',
+    'b.mrp': 'too_small',
+  };
+  expect(errorsAfter(errors, 'a.cost')).toEqual({
+    supplier: 'choose',
+    'a.mrp': 'below_wholesale',
+    'a.sellingPrice': 'above_mrp',
+    'b.mrp': 'too_small',
+  });
+  expect(errorsAfter(errors, 'a.mrp')).toEqual({
+    supplier: 'choose',
+    'a.cost': 'required',
+    'b.mrp': 'too_small',
+  });
+  // A total that was never typed is still missing.
+  expect(errorsAfter({ billTotal: 'required' }, 'a.cost')).toEqual({ billTotal: 'required' });
 });
 
 test('Enter walks a line, skips a filled GST rate, and comes back to the search', () => {

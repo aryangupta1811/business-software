@@ -3,6 +3,7 @@ import { Link, useMatches, useNavigate } from '@tanstack/react-router';
 import {
   Banknote,
   CalendarCheck,
+  FileSpreadsheet,
   HandCoins,
   House,
   IndianRupee,
@@ -268,6 +269,12 @@ export function AppShell({
               <Link to="/staff" className={NAV_LINK}>
                 <Users aria-hidden="true" className="size-4" />
                 {t('nav.staff')}
+              </Link>
+            )}
+            {may('settings.manage') && (
+              <Link to="/gst" className={NAV_LINK}>
+                <FileSpreadsheet aria-hidden="true" className="size-4" />
+                {t('gst.title')}
               </Link>
             )}
             {may('settings.view') && (

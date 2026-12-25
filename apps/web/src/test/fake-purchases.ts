@@ -94,6 +94,7 @@ export const ITEMS_CONTEXT: ItemsContext = {
   canViewStock: true,
   canAdjustStock: true,
   branchId: BRANCH_ID,
+  branchStateCode: '27',
   needsGst: true,
   features: ['multiple_units'],
   branches: [{ id: BRANCH_ID, name: 'Main shop' }],

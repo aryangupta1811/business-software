@@ -42,6 +42,8 @@ import { DashboardController } from './dashboard/dashboard.controller.js';
 import { DashboardService } from './dashboard/dashboard.service.js';
 import { DEMO_ENABLED, DemoController } from './demo/demo.controller.js';
 import { UnhandledErrorFilter } from './error-filter.js';
+import { GstController } from './gst/gst.controller.js';
+import { GstService } from './gst/gst.service.js';
 import { HealthController } from './health.controller.js';
 import { createMailer, MAILER, type Mailer } from './mail/mailer.js';
 import { httpRules } from './http/http-rules.js';
@@ -105,6 +107,7 @@ export const API_CONTROLLERS = [
   UdhaarController,
   DemoController,
   DashboardController,
+  GstController,
 ];
 
 export interface AppOptions {
@@ -169,6 +172,7 @@ class ApiModule {
         SalaryService,
         UdhaarService,
         DashboardService,
+        GstService,
         // One Argon2 queue for signup and logins (ADR 0038).
         { provide: HASH_GATE, useValue: options.hashGate ?? new HashGate() },
         {
@@ -213,6 +217,8 @@ export async function createApp(
   // Exactly one proxy, Caddy, stands in front (ADR 0011), so the client's IP is the last entry
   // of X-Forwarded-For; anything a client writes before it is ignored (rate limits, scan c).
   app.set('trust proxy', 1);
+  // The longest supplier's bill, 500 lines with new prices, is about 140 KB; Express takes 100.
+  app.useBodyParser('json', { limit: '256kb' });
   // A shared counter's browser must not keep owner-only answers (scan d).
   app.use((_request: IncomingMessage, response: ServerResponse, next: () => void) => {
     response.setHeader('Cache-Control', 'no-store');

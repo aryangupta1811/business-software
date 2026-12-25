@@ -70,7 +70,9 @@ describe('suppliers and purchases', () => {
         ...(caller && { 'x-test-caller': JSON.stringify(caller) }),
         ...headers,
       },
-      ...(body !== undefined && { body: JSON.stringify(body) }),
+      ...(body !== undefined && {
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+      }),
     });
     return { status: response.status, body: (await response.json()) as Answer<T> };
   }
@@ -531,6 +533,31 @@ describe('suppliers and purchases', () => {
       expect(await count(owner, 'purchases')).toBe(2);
     });
 
+    it('takes the longest bill allowed, with everything filled in', async () => {
+      const owner = await shop('unregistered');
+      const from = await supplier(owner, { gstin: null });
+      const [rice, soap] = [await item(owner), await item(owner)];
+      const longest = {
+        quantityThousandths: 100_000_000,
+        freeThousandths: 100_000_000,
+        unitCostPaise: 1_000,
+        discount: { kind: 'amount', paise: 10_000_000 },
+      };
+      const lines = Array.from({ length: 500 }, (_, index) =>
+        line(index % 2 ? rice : soap, longest),
+      );
+      const extra = { itemVersion: 1, sellingPricePaise: 9_999_999_999, mrpPaise: 9_999_999_999 };
+      const body = { ...draft(from, lines, 45_000_000_000) };
+      body.lines[0] = { ...body.lines[0], newPrices: extra };
+      // As large as 500 different items with new prices each would be.
+      const sent = JSON.stringify(body).length + 499 * JSON.stringify({ newPrices: extra }).length;
+      const padded = `${JSON.stringify(body)}${' '.repeat(sent - JSON.stringify(body).length)}`;
+      expect(padded.length).toBeGreaterThan(130_000);
+      const saved = await call<PurchaseView>('POST', '/purchases', owner, padded);
+      expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+      expect(saved.body.lines).toHaveLength(500);
+    });
+
     it('has no due date when it is paid in full', async () => {
       const owner = await shop();
       const body = draft(await supplier(owner), [line(await item(owner))], 129_800, {
@@ -558,6 +585,23 @@ describe('suppliers and purchases', () => {
       expect((await cancel(owner, first.id)).status).toBe(201);
       await buy(owner, bill({ billNumber: 'INV/7' }));
       expect(await post(owner, bill({ billNumber: 'INV/7' }))).toMatchObject(duplicate);
+    });
+
+    it('refuses it from the same supplier archived and added again', async () => {
+      const owner = await shop();
+      const rice = await item(owner);
+      const first = await supplier(owner);
+      await buy(owner, draft(first, [line(rice)], 129_800, { billNumber: 'INV/7' }));
+      await call('POST', `/suppliers/${first.id}/archive`, owner);
+      const again = await supplier(owner);
+      expect(
+        await post(owner, draft(again, [line(rice)], 129_800, { billNumber: 'INV/7' })),
+      ).toMatchObject({ status: 409, body: { code: 'duplicate_bill' } });
+      // Without a GSTIN nothing says they are the same people.
+      for (const name of ['Mandi', 'Mandi']) {
+        const mandi = await supplier(owner, { name, gstin: null });
+        await buy(owner, draft(mandi, [line(rice)], 110_000, { billNumber: 'INV/7' }));
+      }
     });
 
     it('saves one of five sent at the same moment by five counters', async () => {
@@ -591,6 +635,8 @@ describe('suppliers and purchases', () => {
       expect(await post(owner, { ...body, billNumber: 'other' })).toMatchObject(reused);
       const other = await supplier(owner, { name: 'Other', gstin: null });
       expect(await post(owner, { ...body, supplierId: other.id })).toMatchObject(reused);
+      const buyer = await staff(owner, ['purchases.enter']);
+      expect(await post(buyer, body)).toMatchObject(reused);
     });
 
     it('never deadlocks when suppliers’ bills and sales move the same items at once', async () => {
@@ -639,6 +685,21 @@ describe('suppliers and purchases', () => {
       const rice = await item(owner);
       const soap = await item(owner, { stockUnit: 'piece' });
       const repair = await item(owner, { kind: 'service', hsn: '998713' });
+      const box = {
+        id: null,
+        unitCode: 'box',
+        unitId: null,
+        size: 24_000,
+        sellingPrice: null,
+        mrp: null,
+        soldAsPack: true,
+        boughtAsPack: false,
+      };
+      const soldInBoxes = await item(owner, { stockUnit: 'piece', packs: [box] });
+      const boughtInBoxes = await item(owner, {
+        stockUnit: 'piece',
+        packs: [{ ...box, soldAsPack: false, boughtAsPack: true }],
+      });
       const gone = await item(owner);
       await call('POST', `/items/${gone.id}/archive`, owner);
       const unknown = '0190f0f0-0000-7000-8000-0000000000ff';
@@ -648,6 +709,22 @@ describe('suppliers and purchases', () => {
       };
       const fields = (all: Record<string, string>) => ({ code: 'invalid_body', fields: all });
       await refused([line(rice)], { code: 'future_date' }, 422, { billDate: '2026-12-26' });
+      // A year typed as "26", and the day before GST began.
+      for (const billDate of ['0026-12-24', '2017-06-30']) {
+        await refused([line(rice)], fields({ billDate: 'too_old' }), 400, { billDate });
+      }
+      await refused(
+        [line(rice, { unitCostPaise: 10_000_000_001 })],
+        fields({ 'lines.0.unitCostPaise': 'too_big' }),
+        400,
+        { billTotalPaise: 118_000_000_012 },
+      );
+      const newPrices = { itemVersion: 1, sellingPricePaise: 10_000_000_001, mrpPaise: null };
+      await refused(
+        [line(rice, { newPrices })],
+        fields({ 'lines.0.newPrices.sellingPricePaise': 'too_big' }),
+        400,
+      );
       await refused(
         [line(rice), line({ ...rice, id: unknown })],
         { code: 'not_found', itemId: unknown },
@@ -661,12 +738,16 @@ describe('suppliers and purchases', () => {
           line(soap, { quantityThousandths: 1_500 }),
           line(soap, { freeThousandths: 500 }),
           line(rice, { packId: unknown }),
+          line(soldInBoxes, { packId: soldInBoxes.packs[0]?.id }),
+          line(soap, { packId: boughtInBoxes.packs[0]?.id }),
         ],
         fields({
           'lines.1.itemId': 'service_has_no_stock',
           'lines.2.quantityThousandths': 'whole_units_only',
           'lines.3.freeThousandths': 'whole_units_only',
           'lines.4.packId': 'not_found',
+          'lines.5.packId': 'not_found',
+          'lines.6.packId': 'not_found',
         }),
         400,
       );
@@ -733,6 +814,17 @@ describe('suppliers and purchases', () => {
         body: { fields: { 'lines.0.newPrices.sellingPricePaise': 'above_mrp' } },
       });
       expect(await readItem(owner, rice)).toEqual(rice);
+
+      const pack = { id: null, unitId: null, mrp: null, soldAsPack: true, boughtAsPack: false };
+      const boxed = await item(owner, {
+        packs: [{ ...pack, unitCode: 'bag', size: 10_000, sellingPrice: 190_000 }],
+      });
+      expect(
+        await post(owner, draft(from, [line(boxed, prices(boxed, 15_000, 18_000))], 129_800)),
+      ).toMatchObject({
+        status: 400,
+        body: { fields: { 'lines.0.newPrices.mrpPaise': 'below_pack_price' } },
+      });
     });
   });
 
@@ -772,21 +864,82 @@ describe('suppliers and purchases', () => {
       ]);
     });
 
-    it('leaves a price someone set since, and one a later purchase brought', async () => {
+    it('puts the last price back as if the entry had never been made (`04` #9)', async () => {
       const owner = await shop();
       const from = await supplier(owner);
-      const rice = await item(owner);
-      const first = await buy(owner, draft(from, [line(rice)], 129_800));
-      const second = await buy(
-        owner,
-        draft(from, [line(rice, { unitCostPaise: 12_000 })], 141_600),
-      );
-      await cancel(owner, first.id);
-      expect((await readItem(owner, rice)).purchasePrice).toBe(12_000);
-      await cancel(owner, second.id);
-      // What the second one replaced (design section 4), although that entry is cancelled too.
-      expect((await readItem(owner, rice)).purchasePrice).toBe(11_000);
+      const lastPrice = async (of: ItemView) => (await readItem(owner, of)).purchasePrice;
+      const buyAt = async (of: ItemView, rupees: number) =>
+        buy(
+          owner,
+          draft(from, [line(of, { unitCostPaise: rupees * 100 })], Math.round(rupees * 1_180)),
+        );
+
+      // The same goods typed twice, and the first one cancelled: the second still says ₹110.
+      const twice = await item(owner, { purchasePrice: 9_000 });
+      const typo = await buyAt(twice, 110);
+      const right = await buyAt(twice, 110);
+      await cancel(owner, typo.id);
+      expect(await lastPrice(twice)).toBe(11_000);
+      await cancel(owner, right.id);
+      expect(await lastPrice(twice)).toBe(9_000);
+
+      // A cancelled price never comes back, whichever is cancelled first.
+      const rice = await item(owner, { purchasePrice: 9_000 });
+      const wrong = await buyAt(rice, 1_100);
+      const later = await buyAt(rice, 120);
+      await cancel(owner, wrong.id);
+      expect(await lastPrice(rice)).toBe(12_000);
+      await cancel(owner, later.id);
+      expect(await lastPrice(rice)).toBe(9_000);
+      const [older, newer] = [await buyAt(rice, 130), await buyAt(rice, 140)];
+      await cancel(owner, newer.id);
+      expect(await lastPrice(rice)).toBe(13_000);
+
+      // Set by hand since: that is the owner's.
+      await rows('update items set purchase_price = 9500 where id = $1', [rice.id]);
+      await cancel(owner, older.id);
+      expect(await lastPrice(rice)).toBe(9_500);
       expect(await shelf(owner, rice)).toEqual({ quantity: 0, averageCost: null });
+    });
+
+    it('stays undone when goods sold in between are returned later', async () => {
+      const owner = await shop('unregistered');
+      const from = await supplier(owner, { gstin: null });
+      const rice = await item(owner);
+      await buy(owner, draft(from, [line(rice, { unitCostPaise: 10_000 })], 100_000));
+      const wrong = await buy(
+        owner,
+        draft(from, [line(rice, { unitCostPaise: 100_000 })], 1_000_000),
+      );
+      const sold = await call<{ id: string }>('POST', '/bills', owner, {
+        billKey: crypto.randomUUID(),
+        priceList: 'retail',
+        customerId: null,
+        placeOfSupplyStateCode: '27',
+        lines: [
+          {
+            itemId: rice.id,
+            packId: null,
+            quantityThousandths: 5_000,
+            shownUnitPricePaise: 20_000,
+          },
+        ],
+        payments: [{ mode: 'cash', amountPaise: 100_000 }],
+        shownGrandTotalPaise: 100_000,
+      });
+      expect(sold.status).toBe(201);
+      expect((await cancel(owner, wrong.id)).status).toBe(201);
+      const back = await call('POST', `/bills/${sold.body.id}/credit-notes`, owner, {
+        requestKey: crypto.randomUUID(),
+        lines: [{ lineNo: 1, quantityThousandths: 5_000, toShelf: true }],
+        reason: 'changed_mind',
+        note: null,
+        restMode: 'cash',
+        reference: null,
+        shownRefundPaise: 100_000,
+      });
+      expect(back.status, JSON.stringify(back.body)).toBe(201);
+      expect(await shelf(owner, rice)).toEqual({ quantity: 10_000, averageCost: 10_000 });
     });
 
     it('warns below zero, or refuses under "block", when goods are gone (`01` #12)', async () => {

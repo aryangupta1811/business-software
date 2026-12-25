@@ -238,6 +238,12 @@ describe('averageWithout', () => {
     expect(averageWithout([mistake, move('adjustment', 5_000, 100_000)], mistaken)).toBeNull();
   });
 
+  it('trusts a recorded cost again once the mistake is cancelled', () => {
+    const undone = move('purchase_cancelled', -10_000, 100_000, { purchaseId: MISTAKE });
+    const found = move('adjustment', 5_000, 6_000);
+    expect(averageWithout([mistake, undone, found], mistaken)).toBe(6_000);
+  });
+
   // The same shop twice, once with the mistake and once without it: cancelling must give the
   // second shop's average exactly, whatever happened around the mistake.
   it('equals a shop that never made the mistake, for random histories', () => {
@@ -254,18 +260,27 @@ describe('averageWithout', () => {
         bill: random(4),
       }));
       const at = random(steps.length + 1);
+      // Half of the mistakes are cancelled along the way, and the shop goes on after that.
+      const cancelledAt = at + random(2 * (steps.length - at) + 1);
       const run = (withMistake: boolean) => {
         const movements: CostMovement[] = [opening];
         let quantity = opening.quantity;
         let average = opening.unitCost;
+        let undone = false;
         const sales: { billId: string; quantity: number; unitCost: number | null }[] = [];
         const add = (movement: CostMovement) => {
           movements.push(movement);
-          average = averageAfter(quantity, average, movement.quantity, movement.unitCost);
+          average = undone
+            ? averageWithout(movements, mistaken)
+            : averageAfter(quantity, average, movement.quantity, movement.unitCost);
           quantity += movement.quantity;
         };
         steps.forEach((step, index) => {
           if (index === at && withMistake) add(mistake);
+          if (index === cancelledAt && withMistake) {
+            undone = true;
+            add(move('purchase_cancelled', -10_000, 100_000, { purchaseId: MISTAKE }));
+          }
           const billId = `bill ${String(index)}`;
           const sale = sales[step.bill];
           if (step.what === 0)

@@ -1,5 +1,6 @@
 import {
   businessDate,
+  EARLIEST_BILL_DATE,
   formatPaise,
   PURCHASE_PAYMENT_MODES,
   type ActiveSession,
@@ -27,6 +28,8 @@ import {
   checkEntry,
   costAboveSelling,
   entrySupplier,
+  errorsAfter,
+  isUntouched,
   loadEntry,
   newPayment,
   nextField,
@@ -35,7 +38,6 @@ import {
   refreshItem,
   saveEntry,
   startEntry,
-  without,
   withoutGst,
   type EntryErrors,
   type EntryPricing,
@@ -44,7 +46,7 @@ import {
 import { EntryLineRow, LineHeadings } from './entry-line';
 import { EntryPayments, EntryTotals } from './entry-totals';
 import { errorId, useEntryErrorText, type Bind } from './fields';
-import { ItemDialog } from './item-dialog';
+import { ItemDialog, type NotFound } from './item-dialog';
 import { ItemSearch } from './item-search';
 import { refusalOf, savePurchase, type Refusal } from './save-entry';
 import { SupplierDialog } from './supplier-dialog';
@@ -73,16 +75,7 @@ function firstField(entry: PurchaseEntry): string {
  * A scan adds its item wherever the cursor is. A half-typed entry survives a reload and the
  * lock screen, and nothing that was typed is ever lost to a refusal.
  */
-export function EntryForm({
-  session,
-  context,
-  branchStateCode,
-}: {
-  session: ActiveSession;
-  context: ItemsContext;
-  /** Null for a login that can't read it; the server knows it anyway. */
-  branchStateCode: string | null;
-}) {
+export function EntryForm({ session, context }: { session: ActiveSession; context: ItemsContext }) {
   const { t } = useTranslation();
   const errorText = useEntryErrorText();
   const stateName = useStateName();
@@ -104,7 +97,7 @@ export function EntryForm({
   /** A new object each time, so the same box can be asked for twice. */
   const [focus, setFocus] = useState<{ on: string }>(() => ({ on: firstField(entry) }));
   const [addingSupplier, setAddingSupplier] = useState<string | null>(null);
-  const [addingItem, setAddingItem] = useState<{ barcode: string | undefined } | null>(null);
+  const [addingItem, setAddingItem] = useState<NotFound | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
   // After a lost answer the entry may be saved already: only the very same one can be sent.
@@ -112,9 +105,10 @@ export function EntryForm({
   /** For an answer that arrives later: an item looked up just before the save. */
   const lockedNow = useRef(false);
   const canManageItems = context.canManage;
+  const { needsGst, branchStateCode } = context;
   const pricing = useMemo<EntryPricing>(
-    () => ({ needsGst: context.needsGst, branchStateCode }),
-    [context.needsGst, branchStateCode],
+    () => ({ needsGst, branchStateCode }),
+    [needsGst, branchStateCode],
   );
   const priced = useMemo(() => priceEntry(entry, pricing), [entry, pricing]);
   const noGst = withoutGst(entry);
@@ -146,7 +140,7 @@ export function EntryForm({
   /** One box changed: its error, and what the last save said, are over. */
   const change = (field: string, patch: Partial<PurchaseEntry>) => {
     put({ ...latest.current, ...patch });
-    setErrors((current) => without(current, field));
+    setErrors((current) => errorsAfter(current, field));
     setProblem(null);
   };
   const changeLine = (field: string, patch: Partial<PurchaseEntry['lines'][number]>) => {
@@ -160,7 +154,7 @@ export function EntryForm({
     if (sending.current || lockedNow.current) return;
     const added = addItem(latest.current, item, packId, quantityThousandths);
     put(added.entry);
-    setErrors((current) => without(current, 'search'));
+    setErrors((current) => errorsAfter(current, 'search'));
     setProblem(null);
     setSaved(null);
     // A code says which pack came in; after a name the person says it, when there is a choice.
@@ -185,7 +179,9 @@ export function EntryForm({
     const { lines } = latest.current;
     put({ ...latest.current, lines: lines.filter((line) => line.key !== key) });
     setErrors((current) =>
-      Object.fromEntries(Object.entries(current).filter(([field]) => !field.startsWith(key))),
+      Object.fromEntries(
+        Object.entries(errorsAfter(current, 'search')).filter(([field]) => !field.startsWith(key)),
+      ),
     );
     setProblem(null);
     goTo('search');
@@ -201,7 +197,10 @@ export function EntryForm({
   }
 
   function clear() {
-    put(startEntry(today));
+    const next = startEntry(today);
+    // Here too: after a save this page may be gone, and the saved entry must not come back on it.
+    saveEntry(userId, next);
+    put(next);
     setErrors({});
     setProblem(null);
     finder.clearNotice();
@@ -248,7 +247,7 @@ export function EntryForm({
     }
   }
 
-  const untouched = entry.supplier === null && entry.lines.length === 0 && entry.billNumber === '';
+  const untouched = isUntouched(entry);
 
   useShortcut({
     keys: 'F2',
@@ -417,8 +416,7 @@ export function EntryForm({
                   <>
                     <span className="tabular-nums">{entry.supplier.gstin}</span>
                     {` · ${stateName(entry.supplier.stateCode)}`}
-                    {branchStateCode !== null &&
-                      ` · ${priced.tax === 'igst' ? 'IGST' : 'CGST + SGST'}`}
+                    {` · ${priced.tax === 'igst' ? 'IGST' : 'CGST + SGST'}`}
                   </>
                 )}
               </p>
@@ -446,6 +444,7 @@ export function EntryForm({
               {...bind('billDate')}
               id={BILL_DATE_ID}
               type="date"
+              min={EARLIEST_BILL_DATE}
               max={today}
               className="px-2"
               value={entry.billDate}
@@ -494,9 +493,9 @@ export function EntryForm({
                       sellsFor={
                         amounts === null
                           ? null
-                          : costAboveSelling(line, amounts.costPerStockUnitPaise, context.needsGst)
+                          : costAboveSelling(line, amounts.costPerStockUnitPaise, needsGst)
                       }
-                      beforeGst={context.needsGst}
+                      beforeGst={needsGst}
                       noGst={noGst}
                       canChangePrices={
                         canManageItems &&
@@ -514,6 +513,10 @@ export function EntryForm({
                         changeLine(`${line.key}.sellingPrice`, { prices: pricesNow(line.item) });
                         goTo(`${line.key}.mrp`);
                       }}
+                      onKeepPrices={() => {
+                        changeLine(`${line.key}.sellingPrice`, { prices: null });
+                        goTo('search');
+                      }}
                       onRemove={() => {
                         removeLine(line.key);
                       }}
@@ -528,9 +531,7 @@ export function EntryForm({
               {...comboField('search')}
               finder={finder}
               canAddItem={canManageItems}
-              onAddItem={(barcode) => {
-                setAddingItem({ barcode });
-              }}
+              onAddItem={setAddingItem}
               onEmptyEnter={() => {
                 goTo(nextField(latest.current, 'search', noGst));
               }}
@@ -543,7 +544,6 @@ export function EntryForm({
           <EntryTotals
             entry={entry}
             priced={priced}
-            branchKnown={branchStateCode !== null}
             errors={errors}
             bind={bind}
             onChange={change}
@@ -609,15 +609,12 @@ export function EntryForm({
         }}
       />
       <ItemDialog
-        open={addingItem !== null}
-        barcode={addingItem?.barcode}
+        adding={addingItem}
         onCreated={(item) => {
           setAddingItem(null);
-          finder.clearNotice();
-          const added = addItem(latest.current, item, null, null);
-          put(added.entry);
-          setErrors((current) => without(current, 'search'));
-          goTo(`${added.line}.quantity`);
+          // First, so that a found item's own box wins; a service only gets a notice.
+          goTo('search');
+          finder.take({ item, packId: null, quantityThousandths: null, scanned: false });
         }}
         onClose={() => {
           if (addingItem === null) return;

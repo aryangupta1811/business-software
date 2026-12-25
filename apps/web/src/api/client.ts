@@ -21,6 +21,8 @@ export class ApiError extends Error {
 }
 
 const REQUEST_TIMEOUT_MS = 15_000;
+/** A file of a big quarter takes longer to make. */
+const FILE_TIMEOUT_MS = 60_000;
 
 // The session's CSRF token (ADR 0009), from `GET /api/session` or a login. Kept in memory only:
 // a reload asks for it again.
@@ -51,8 +53,13 @@ export function onDemoRefused(listener: () => void): () => void {
 
 const AUTH_CODES = new Set(['locked', 'not_logged_in', 'session_ended']);
 
-/** Sends JSON to the API and reads JSON back. Every failure becomes an `ApiError`. */
-export async function apiRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** Sends JSON to the API. Every failure becomes an `ApiError`. */
+async function send(
+  method: string,
+  path: string,
+  body: unknown,
+  timeoutMs: number,
+): Promise<Response> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (method !== 'GET' && csrfToken !== null) headers['x-csrf-token'] = csrfToken;
@@ -62,19 +69,18 @@ export async function apiRequest<T>(method: string, path: string, body?: unknown
       method,
       headers,
       cache: 'no-store',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
   } catch {
     throw new ApiError(0, 'network');
   }
-  // A 204 has no body: null.
-  const answer = (await response.json().catch(() => null)) as {
-    code?: unknown;
-    fields?: FieldErrors;
-    retryAt?: string;
-  } | null;
   if (!response.ok) {
+    const answer = (await response.json().catch(() => null)) as {
+      code?: unknown;
+      fields?: FieldErrors;
+      retryAt?: string;
+    } | null;
     const code = typeof answer?.code === 'string' ? answer.code : 'server';
     const lostAuth = response.status === 401 && AUTH_CODES.has(code);
     // A 403 `forbidden` means what this login may do changed since the screen was drawn; so does
@@ -97,5 +103,31 @@ export async function apiRequest<T>(method: string, path: string, body?: unknown
       Number.isSafeInteger(retryAfter) && retryAfter >= 0 ? retryAfter : undefined,
     );
   }
-  return answer as T;
+  return response;
+}
+
+/** Sends JSON to the API and reads JSON back. */
+export async function apiRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await send(method, path, body, REQUEST_TIMEOUT_MS);
+  // A 204 has no body: null.
+  return (await response.json().catch(() => null)) as T;
+}
+
+/** Asks for a file and hands it to the browser's downloads. Answers its name. */
+export async function apiDownload(path: string, body: unknown): Promise<string> {
+  const response = await send('POST', path, body, FILE_TIMEOUT_MS);
+  const name = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1];
+  const file = await response.blob().catch(() => {
+    throw new ApiError(0, 'network');
+  });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name ?? '';
+  link.click();
+  // The browser may still be reading it when click() returns.
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 60_000);
+  return link.download;
 }

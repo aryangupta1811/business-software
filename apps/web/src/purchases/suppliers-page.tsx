@@ -3,14 +3,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSession } from '../api/session';
-import { useBillingContext } from '../billing/use-catalogue';
+import { ApiError } from '../api/client';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
 import { Input } from '../components/ui/input';
 import { Kbd } from '../components/ui/kbd';
+import { useItemsContext } from '../items/api';
 import { useShortcut } from '../shortcuts/use-shortcut';
 import { LoadGate } from '../staff/load-gate';
 import { purchaseKeys, setSupplierArchived, suppliersQuery } from './api';
@@ -26,9 +26,7 @@ const MOST = 50;
 export function SuppliersPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const session = useSession().data;
-  const sells = session?.state === 'active' && session.permissions.includes('billing.sell');
-  const stateCode = useBillingContext(sells).data?.branchStateCode ?? null;
+  const stateCode = useItemsContext().data?.branchStateCode ?? null;
   const searchRef = useRef<HTMLInputElement>(null);
   const searchId = useId();
   const [typed, setTyped] = useState('');
@@ -68,8 +66,14 @@ export function SuppliersPage() {
         }),
       });
       await queryClient.invalidateQueries({ queryKey: purchaseKeys.suppliers });
-    } catch {
-      setNotice({ tone: 'failed', text: t('suppliers.changeFailed', { name: supplier.name }) });
+    } catch (error) {
+      const taken = error instanceof ApiError && error.code === 'gstin_taken';
+      setNotice({
+        tone: 'failed',
+        text: t(taken ? 'suppliers.restoreTaken' : 'suppliers.changeFailed', {
+          name: supplier.name,
+        }),
+      });
     }
     // The row the button was on is gone.
     searchRef.current?.focus();

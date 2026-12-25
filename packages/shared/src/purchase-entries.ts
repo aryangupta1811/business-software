@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { discountSchema, MAX_BILL_PAISE } from './billing.js';
 import { branchScope, isValidGstin, optionalPhone, optionalText, text, uuid } from './fields.js';
 import type { Bill, TaxAmounts } from './gst.js';
-import { packPrice } from './items.js';
+import { MAX_PAISE, packPrice } from './items.js';
 import type { Paise } from './money.js';
 import { calendarDate } from './printing.js';
 import { isStateCode } from './states.js';
@@ -17,6 +17,7 @@ const paise = () =>
     .int({ error: 'invalid' })
     .min(0, { error: 'too_small' })
     .max(MAX_BILL_PAISE, { error: 'too_big' });
+const itemPrice = () => paise().max(MAX_PAISE, { error: 'too_big' });
 const thousandths = (min: number) =>
   z
     .int({ error: 'invalid' })
@@ -88,6 +89,9 @@ export interface SupplierView {
 export const PURCHASE_PAYMENT_MODES = ['cash', 'upi', 'bank', 'cheque'] as const;
 export type PurchasePaymentMode = (typeof PURCHASE_PAYMENT_MODES)[number];
 
+/** The first day of GST. A date before it is a typing mistake (a year typed as "26"). */
+export const EARLIEST_BILL_DATE = '2017-07-01';
+
 const purchaseLineSchema = z.strictObject({
   itemId: uuid(),
   /** Bought by this pack; null: by the item's stock unit. */
@@ -104,8 +108,8 @@ const purchaseLineSchema = z.strictObject({
   newPrices: z
     .strictObject({
       itemVersion: version(),
-      sellingPricePaise: paise(),
-      mrpPaise: paise().nullable(),
+      sellingPricePaise: itemPrice(),
+      mrpPaise: itemPrice().nullable(),
     })
     .optional(),
 });
@@ -117,7 +121,7 @@ export const purchaseDraftSchema = z
     supplierId: uuid(),
     /** As printed on the supplier's bill. */
     billNumber: text(30),
-    billDate: calendarDate(),
+    billDate: calendarDate().refine((day) => day >= EARLIEST_BILL_DATE, { error: 'too_old' }),
     pricesIncludeTax: z.boolean({ error: 'invalid' }),
     lines: z
       .array(purchaseLineSchema, { error: 'invalid' })

@@ -4,6 +4,7 @@ import {
   addDays,
   BUILT_IN_UNITS,
   fieldErrors,
+  newPriceProblems,
   parseRupees,
   pricePurchase,
   PURCHASE_PAYMENT_MODES,
@@ -45,6 +46,11 @@ const itemSchema = z.object({
       unitName: z.string().nullable(),
       size: z.number(),
     }),
+  ),
+  /** What its new prices must still fit with (`01` #3, #16): every pack's own prices too. */
+  wholesalePrice: z.number().nullable(),
+  packPrices: z.array(
+    z.object({ size: z.number(), sellingPrice: z.number().nullable(), mrp: z.number().nullable() }),
   ),
 });
 export type EntryItem = z.infer<typeof itemSchema>;
@@ -112,11 +118,30 @@ export const pricesNow = (item: EntryItem): { mrp: string; sellingPrice: string 
 export const without = (errors: EntryErrors, field: string): EntryErrors =>
   Object.fromEntries(Object.entries(errors).filter(([name]) => name !== field));
 
+/**
+ * The errors left after a change on the entry. Those about several boxes at once go with any of
+ * them: a line can put the bill total right, and one new price the other.
+ */
+export function errorsAfter(errors: EntryErrors, field: string): EntryErrors {
+  const [key = '', part] = field.split('.');
+  return Object.fromEntries(
+    Object.entries(errors).filter(
+      ([name, code]) =>
+        name !== field &&
+        name !== 'payments' &&
+        code !== 'total_mismatch' &&
+        !((part === 'mrp' || part === 'sellingPrice') && isPriceOf(name, key)),
+    ),
+  );
+}
+const isPriceOf = (name: string, key: string) =>
+  name === `${key}.mrp` || name === `${key}.sellingPrice`;
+
 export interface EntryPricing {
   /** A regular GST shop: its costs leave GST out (`04` #13). */
   needsGst: boolean;
-  /** Null when this login can't read it: only CGST + SGST or IGST is then unknown. */
-  branchStateCode: string | null;
+  /** The shop's own state: a supplier from another one charges IGST (`04` #12). */
+  branchStateCode: string;
 }
 
 export const newPayment = (mode: EntryPayment['mode']): EntryPayment => ({
@@ -161,6 +186,8 @@ const entryItem = (view: ItemView): EntryItem => ({
   packs: view.packs
     .filter((pack) => pack.boughtAsPack)
     .map(({ id, unitCode, unitName, size }) => ({ id, unitCode, unitName, size })),
+  wholesalePrice: view.wholesalePrice,
+  packPrices: view.packs.map(({ size, sellingPrice, mrp }) => ({ size, sellingPrice, mrp })),
 });
 
 const blank = (text: string) => text.trim() === '';
@@ -332,7 +359,7 @@ export function priceEntry(entry: PurchaseEntry, pricing: EntryPricing): PricedE
       : purchaseTaxKind({
           supplierGstin: entry.supplier.gstin,
           supplierStateCode: entry.supplier.stateCode,
-          branchStateCode: pricing.branchStateCode ?? entry.supplier.stateCode,
+          branchStateCode: pricing.branchStateCode,
         });
   const billTotal = parseRupees(entry.billTotal);
   const chargesAmount = blank(entry.charges.amount) ? 0 : parseRupees(entry.charges.amount);
@@ -461,7 +488,9 @@ const LINE_FIELDS: Partial<Record<string, string>> = {
   rateBasisPoints: 'rate',
 };
 
-const sentPayments = (entry: PurchaseEntry) => entry.payments.filter((row) => !blank(row.amount));
+/** A blank amount, or a 0, is nothing paid. */
+const sentPayments = (entry: PurchaseEntry) =>
+  entry.payments.filter((row) => !blank(row.amount) && parseRupees(row.amount) !== 0);
 
 /** The screen's field for a path in the request (`lines.0.unitCostPaise`), or null. */
 export function fieldOf(entry: PurchaseEntry, path: string): string | null {
@@ -498,13 +527,12 @@ function newPrices(line: EntryLine, errors: EntryErrors) {
   if ('error' in mrp) errors[`${line.key}.mrp`] = mrp.error;
   if ('error' in selling || 'error' in mrp) return undefined;
   if (selling.value === item.sellingPrice && mrp.value === item.mrp) return undefined;
-  if (mrp.value !== null) {
-    // The item's own rules (`01` #3), said here before the server says them.
-    if (mrp.value === 0) errors[`${line.key}.mrp`] = 'too_small';
-    else if (!item.priceIncludesTax) errors[`${line.key}.mrp`] = 'mrp_needs_inclusive_price';
-    else if (selling.value > mrp.value) errors[`${line.key}.sellingPrice`] = 'above_mrp';
-  }
-  return { itemVersion: item.version, sellingPricePaise: selling.value, mrpPaise: mrp.value };
+  const prices = { sellingPricePaise: selling.value, mrpPaise: mrp.value };
+  // The item's own rules, said here before the server says them.
+  const problems = newPriceProblems({ ...item, packs: item.packPrices }, prices);
+  if (problems.sellingPricePaise) errors[`${line.key}.sellingPrice`] = problems.sellingPricePaise;
+  if (problems.mrpPaise) errors[`${line.key}.mrp`] = problems.mrpPaise;
+  return { itemVersion: item.version, ...prices };
 }
 
 /** The request for `POST /api/purchases`, or what has to be put right first. */
@@ -634,7 +662,8 @@ export function nextField(entry: PurchaseEntry, field: string, noGst: boolean): 
 // out (`00` #40), because a shared counter must not show one person's costs to the next.
 const PREFIX = 'purchase:';
 
-function untouched(entry: PurchaseEntry): boolean {
+/** Nothing worth keeping, or asking about, is on it. */
+export function isUntouched(entry: PurchaseEntry): boolean {
   return (
     entry.supplier === null &&
     entry.lines.length === 0 &&
@@ -651,7 +680,7 @@ function untouched(entry: PurchaseEntry): boolean {
 
 export function saveEntry(userId: string, entry: PurchaseEntry): void {
   try {
-    if (untouched(entry)) sessionStorage.removeItem(PREFIX + userId);
+    if (isUntouched(entry)) sessionStorage.removeItem(PREFIX + userId);
     else sessionStorage.setItem(PREFIX + userId, JSON.stringify(entry));
   } catch {
     // Storage full or blocked: the entry still lives on the screen.

@@ -10,11 +10,13 @@ import {
   asc,
   businesses,
   eq,
+  inArray,
   moveStock,
   purchaseCancellations,
   purchaseLines,
   purchases,
   recordEntry,
+  sql,
   StockRuleError,
   type Database,
   type Transaction,
@@ -33,6 +35,51 @@ import { brokenUniqueKey, inBusiness } from '../items/conflicts.js';
 import { purchasesVisibleTo, purchaseView } from './purchases-read.service.js';
 import { lockItems, writeItemPrices } from './purchases.service.js';
 import { lockSupplier } from './suppliers.service.js';
+
+interface PriceStep {
+  itemId: string;
+  purchaseId: string;
+  /** What the line made the item's last purchase price, and what it was before. */
+  cost: number;
+  previousPrice: number | null;
+  cancelled: boolean;
+}
+
+/** Every purchase line of the items, at any branch, oldest first. */
+function priceHistory(tx: Transaction, itemIds: readonly string[]): Promise<PriceStep[]> {
+  return tx
+    .select({
+      itemId: purchaseLines.itemId,
+      purchaseId: purchaseLines.purchaseId,
+      cost: purchaseLines.costPerStockUnitPaise,
+      previousPrice: purchaseLines.previousPurchasePrice,
+      cancelled: sql<boolean>`${purchaseCancellations.id} is not null`,
+    })
+    .from(purchaseLines)
+    .leftJoin(purchaseCancellations, eq(purchaseCancellations.purchaseId, purchaseLines.purchaseId))
+    .where(inArray(purchaseLines.itemId, [...itemIds]))
+    .orderBy(asc(purchaseLines.purchaseId), asc(purchaseLines.lineNo));
+}
+
+/**
+ * The item's last purchase price once `purchaseId` is cancelled (`04` #9): the price from before
+ * it, going back past entries cancelled earlier. It stays when a later entry still stands, or
+ * when it isn't this entry's any more because someone has set another.
+ */
+function priceWithout(
+  lines: readonly PriceStep[],
+  purchaseId: string,
+  price: number | null,
+): number | null {
+  const last = lines.findLastIndex((line) => line.purchaseId === purchaseId);
+  if (lines.slice(last + 1).some((line) => !line.cancelled)) return price;
+  let before = price;
+  for (const line of lines.slice(0, last + 1).reverse()) {
+    if (!line.cancelled || line.cost !== before) break;
+    before = line.previousPrice;
+  }
+  return before;
+}
 
 /**
  * Cancelling a purchase entry (P2.1; `04` #11, #15; ADR 0052): one transaction that writes the
@@ -111,7 +158,6 @@ export class CancelPurchaseService {
         itemId: purchaseLines.itemId,
         stockQuantity: purchaseLines.stockQuantity,
         cost: purchaseLines.costPerStockUnitPaise,
-        previousPrice: purchaseLines.previousPurchasePrice,
       })
       .from(purchaseLines)
       .where(eq(purchaseLines.purchaseId, purchaseId))
@@ -134,12 +180,10 @@ export class CancelPurchaseService {
       })),
     });
 
-    // `04` #9: the price each line replaced, last line first, but only while the item still
-    // shows this entry's: a later purchase or the owner may have set another since.
+    const history = await priceHistory(tx, [...locked.keys()]);
     for (const [itemId, { purchasePrice }] of locked) {
-      const price = lines
-        .filter((line) => line.itemId === itemId)
-        .reduceRight((now, line) => (now === line.cost ? line.previousPrice : now), purchasePrice);
+      const lines = history.filter((line) => line.itemId === itemId);
+      const price = priceWithout(lines, purchaseId, purchasePrice);
       if (price !== purchasePrice) await writeItemPrices(tx, itemId, { purchasePrice: price });
     }
     await recordEntry(tx, {

@@ -37,6 +37,7 @@ export const STAFF_SESSION: ActiveSession = {
 export interface FakeAnswer {
   status?: number;
   body?: unknown;
+  headers?: Record<string, string>;
   /** The connection drops: `fetch` rejects, as it does with no network. */
   fail?: boolean;
   /** The answer comes only after this promise settles (a request still on its way). */
@@ -78,7 +79,9 @@ export function fakeApi(
     const status = answer.status ?? 200;
     if (answer.fail === true) return Promise.reject(new TypeError('fetch failed'));
     const response =
-      status === 204 ? new Response(null, { status }) : Response.json(answer.body, { status });
+      status === 204
+        ? new Response(null, { status })
+        : Response.json(answer.body ?? null, { status, headers: answer.headers ?? {} });
     return answer.wait === undefined ? Promise.resolve(response) : answer.wait.then(() => response);
   });
   vi.stubGlobal('fetch', fetchMock);

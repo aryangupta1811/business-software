@@ -1158,6 +1158,40 @@ describe('returns and credit notes', () => {
       });
     });
 
+    it('gives a retry the saved answer even once the bill could no longer be returned', async () => {
+      const owner = await shop('regular');
+      const rice = await item(owner, 100_000, { gstRate: 0, hsn: '1006' });
+      const [whole, part] = [
+        await sell(owner, [{ item: rice, quantity: 2_000 }]),
+        await sell(owner, [{ item: rice, quantity: 2_000 }]),
+      ];
+      const saved: [string, Body, { status: number; body: Answer }][] = [];
+      for (const [id, quantity] of [
+        [whole.id, 2_000],
+        [part.id, 1_000],
+      ] as const) {
+        const body = await request(owner, id, { 1: quantity });
+        saved.push([id, body, await send(owner, id, body)]);
+      }
+      const before = await traces(owner);
+      expect(before).toMatchObject({ notes: 2, movements: 2, logged: 2 });
+      const retry = async (block: string, [id, body, first]: (typeof saved)[number]) => {
+        expect(first.status).toBe(201);
+        expect((await options(owner, id)).block).toBe(block);
+        expect(await send(owner, id, body)).toEqual(first);
+        // The same request with a new key is a new return, and refused.
+        expect(await send(owner, id, { ...body, requestKey: crypto.randomUUID() })).toEqual({
+          status: 409,
+          body: { code: block },
+        });
+      };
+      if (saved[0]) await retry('all_returned', saved[0]);
+      clock.time = Date.parse('2027-11-30T18:30:00Z'); // 1 December: past the GST limit
+      if (saved[1]) await retry('too_late', saved[1]);
+      expect(await traces(owner)).toEqual(before);
+      expect((await shelf(owner, rice)).quantity).toBe(99_000);
+    });
+
     it('refuses a key used for another request or another bill, also when both arrive at once', async () => {
       const owner = await shop();
       const rice = await item(owner);

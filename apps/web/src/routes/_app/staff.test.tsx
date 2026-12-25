@@ -360,6 +360,15 @@ test('the switches are in groups, with the dependent ones indented', async () =>
   ).toBeInTheDocument();
 });
 
+test('"Cancel bills" is off until the owner turns it on, under "Bill customers"', async () => {
+  ownerWithStaff();
+  renderAt(`/staff/${CASHIER.id}`);
+  const box = await switchBox('Cancel bills');
+  expect(box).not.toBeChecked();
+  expect(box).toHaveAccessibleDescription(/Only on the day the bill was made/);
+  expect(box.closest('div')?.parentElement).toHaveClass('ml-7');
+});
+
 test("the discount box appears with its switch, offers 5%, and the whole set is saved with the owner's password", async () => {
   const api = ownerWithStaff();
   renderAt(`/staff/${CASHIER.id}`);

@@ -1,12 +1,19 @@
 // Stock (Module 01 #4, #9–12; design `docs/plans/2026-11-20-p1.8-stock-ledger-design.md`).
 // Quantities are signed whole thousandths of the item's stock unit, money whole paise (ADR 0008).
+import { divideHalfUp } from './gst.js';
 import { z } from 'zod';
 import { branchScope, optionalText, uuid } from './fields.js';
 import type { Paise } from './money.js';
 import type { BuiltInUnit } from './units.js';
 
 /** What a stock movement can be. Purchases, transfers and counts add theirs later. */
-export const STOCK_MOVEMENT_KINDS = ['opening', 'adjustment', 'sale', 'sale_cancelled'] as const;
+export const STOCK_MOVEMENT_KINDS = [
+  'opening',
+  'adjustment',
+  'sale',
+  'sale_cancelled',
+  'sale_return',
+] as const;
 export type StockMovementKind = (typeof STOCK_MOVEMENT_KINDS)[number];
 
 /** Module 01 #12 (owner answer 1A): one switch for the whole business, `warn` by default. */
@@ -57,11 +64,6 @@ export function stockQuantityProblem(
   if (!Number.isSafeInteger(quantity) || quantity === 0) return 'invalid';
   if (WHOLE_UNITS.has(unit) && quantity % 1_000 !== 0) return 'whole_units_only';
   return null;
-}
-
-/** |a| / b rounded half up, in BigInt so products past 2^53 stay exact. */
-function divideHalfUp(numerator: bigint, denominator: bigint): bigint {
-  return (2n * numerator + denominator) / (2n * denominator);
 }
 
 /** A movement's value: quantity × unit cost per stock unit, to the paisa, half away from zero. */

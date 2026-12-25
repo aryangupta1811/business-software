@@ -79,6 +79,8 @@ export const PERMISSIONS = [
   'billing.udhaar',
   // P1.16: cancel a bill on its own day (`02` #13, #35). Off unless the owner turns it on.
   'billing.cancel',
+  // P1.16: take goods back on a credit note (`02` #37), apart from cancelling. Off unless the owner turns it on.
+  'billing.return',
   // P1.13: find customers at the counter; add and edit them (`02` #2, #7).
   'customers.view',
   'customers.manage',

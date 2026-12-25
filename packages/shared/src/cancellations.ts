@@ -9,17 +9,20 @@ import type { Paise } from './money.js';
 export const cancelBillSchema = z.strictObject({ requestKey: uuid(), reason: text(200) });
 export type CancelBillInput = z.infer<typeof cancelBillSchema>;
 
-/** Why a bill can't be cancelled: already done, not its own day, or another branch's bill. */
-export type CancelBlock = 'already_cancelled' | 'not_today' | 'other_branch';
+/** Why a bill can't be cancelled: already done, goods already returned, another day or branch. */
+export type CancelBlock = 'already_cancelled' | 'has_credit_notes' | 'not_today' | 'other_branch';
 
 export function cancelBlock(bill: {
   cancelled: boolean;
+  /** A credit note already gave part of it back: the rest is returned the same way. */
+  hasCreditNotes: boolean;
   billDate: string;
   today: string;
   sameBranch: boolean;
 }): CancelBlock | null {
   if (bill.cancelled) return 'already_cancelled';
   if (!bill.sameBranch) return 'other_branch';
+  if (bill.hasCreditNotes) return 'has_credit_notes';
   return bill.billDate === bill.today ? null : 'not_today';
 }
 

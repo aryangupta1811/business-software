@@ -21,6 +21,7 @@ export const UDHAAR_ENTRY_KINDS = [
   'payment',
   'payment_reversal',
   'bill_cancelled',
+  'credit_note',
 ] as const;
 export type UdhaarEntryKind = (typeof UDHAAR_ENTRY_KINDS)[number];
 
@@ -240,6 +241,8 @@ export interface UdhaarEntryView {
   billId: string | null;
   /** As printed on the bill, for `bill` and `advance_used`. */
   billNumber: string | null;
+  /** For a `credit_note`: its own number. */
+  creditNoteNumber: string | null;
   mode: 'cash' | 'upi' | 'card' | 'cheque' | null;
   reference: string | null;
   reversesEntryId: string | null;

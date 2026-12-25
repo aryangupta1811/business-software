@@ -318,6 +318,8 @@ export class DashboardService {
               person.deactivatedAt === null ? null : businessDate(person.deactivatedAt),
             weeklyOffDay: person.weeklyOffDay,
             homeBranchId: person.homeBranchId,
+            // A break ends before the day someone comes back, so today is never in one.
+            breaks: [],
           },
           today,
           holidays,

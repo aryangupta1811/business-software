@@ -21,15 +21,18 @@ import {
   inArray,
   isNull,
   recordEntry,
+  salaryMonths,
   salaryRates,
   sessions,
   sql,
   staffBranches,
+  staffBreaks,
   users,
   type Database,
   type Transaction,
 } from '@business-software/db';
 import {
+  addDays,
   businessDate,
   differenceFromDefaults,
   effectiveDiscountLimit,
@@ -53,12 +56,14 @@ import {
   type StaffUpdateInput,
   type StaffView,
 } from '@business-software/shared';
+import { staffPerson } from '../attendance/people.js';
 import { CLOCK, type Clock } from '../auth/clock.js';
 import { SESSION_SERVICE, type SessionService } from '../auth/session.service.js';
 import { DATABASE } from '../database.module.js';
 import { refuseDemoFor, refuseInDemo } from '../demo/demo-rules.js';
 import type { Caller } from '../http/session.js';
 import { changes, inBusiness } from '../items/conflicts.js';
+import { refuseOtherBranch, refuseOwnSalary } from '../salary/rules.js';
 
 const DEFAULT_SWITCHES: readonly Permission[] = STAFF_SWITCHES.filter((entry) => entry.default).map(
   (entry) => entry.permission,
@@ -344,6 +349,13 @@ export class StaffService {
         if (first?.date != null && first.date < joiningDate) {
           throw new ConflictException({ code: 'marks_before_joining' });
         }
+        // A finalized month was paid for the days since the old one (P2.4).
+        const [paid] = await tx
+          .select({ id: salaryMonths.id })
+          .from(salaryMonths)
+          .where(eq(salaryMonths.userId, id))
+          .limit(1);
+        if (paid !== undefined) throw new ConflictException({ code: 'salary_finalized' });
       }
       const next = {
         name: input.name,
@@ -380,7 +392,8 @@ export class StaffService {
   /** A person's rates, newest start first (`05` #3): the history the Staff page shows. */
   salaryRates(caller: Caller, id: string): Promise<SalaryRateView[]> {
     return inBusiness(this.database, caller, async (tx) => {
-      await this.load(tx, id);
+      const { homeBranchId } = await this.load(tx, id);
+      if (id !== caller.userId) refuseOtherBranch(caller, homeBranchId);
       const rows = await tx
         .select({ ...RATE_COLUMNS, id: salaryRates.id, createdAt: salaryRates.createdAt })
         .from(salaryRates)
@@ -390,19 +403,31 @@ export class StaffService {
     });
   }
 
-  /** A new rate from the 1st of `fromMonth`, this month or later (`05` #30). Old rates stay. */
+  /**
+   * A new rate from the 1st of `fromMonth`: this month or later, or a month that has no salary yet
+   * (`05` #30). Old rates stay.
+   */
   setSalaryRate(caller: Caller, id: string, input: SalaryRateInput): Promise<SalaryRateView> {
-    if (salaryRateProblem(input.fromMonth, businessDate(this.clock.now())) !== null) {
-      throw new BadRequestException({ code: 'invalid_body', fields: { fromMonth: 'past_month' } });
-    }
+    refuseOwnSalary(caller, id);
     return inBusiness(this.database, caller, async (tx) => {
-      const current = await this.load(tx, id, true);
+      await staffPerson(tx, id, true);
+      const current = await this.load(tx, id);
+      refuseOtherBranch(caller, current.homeBranchId);
       const made = await tx
         .select(RATE_COLUMNS)
         .from(salaryRates)
         .where(eq(salaryRates.userId, id))
         .orderBy(asc(salaryRates.createdAt), asc(salaryRates.id));
-      const previous = salaryRateFor(made.map(toRate), input.fromMonth);
+      const rates = made.map(toRate);
+      const today = businessDate(this.clock.now());
+      const { joiningDate } = current;
+      if (salaryRateProblem(input.fromMonth, today, { joiningDate, rates }) !== null) {
+        throw new BadRequestException({
+          code: 'invalid_body',
+          fields: { fromMonth: 'past_month' },
+        });
+      }
+      const previous = salaryRateFor(rates, input.fromMonth);
       return this.addRate(tx, caller, id, current.homeBranchId, input.fromMonth, input, previous);
     });
   }
@@ -555,6 +580,15 @@ export class StaffService {
       if (current.active) return current;
       // Nothing may point at a closed shop: the owner moves the login to a live branch first.
       await this.requireActiveBranch(tx, current.homeBranchId, 'home_branch_archived');
+      const [away] = await tx
+        .select({ deactivatedAt: users.deactivatedAt })
+        .from(users)
+        .where(eq(users.id, id));
+      if (away?.deactivatedAt == null) throw new Error('A login that is off has the day it left');
+      // The days in between were not worked; the register would call them present (P2.4, 9.4).
+      const fromDate = addDays(businessDate(away.deactivatedAt), 1);
+      const toDate = addDays(businessDate(this.clock.now()), -1);
+      if (fromDate <= toDate) await tx.insert(staffBreaks).values({ userId: id, fromDate, toDate });
       await tx.update(users).set({ deactivatedAt: null }).where(eq(users.id, id));
       await recordEntry(tx, {
         actorId: caller.userId,

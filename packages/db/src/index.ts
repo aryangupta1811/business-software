@@ -60,11 +60,16 @@ export {
   purchasePayments,
   purchases,
   recoveryKeys,
+  salaryAccounts,
+  salaryAdjustments,
+  salaryEntries,
+  salaryMonths,
   salaryRates,
   SESSION_END_REASONS,
   sessions,
   shopHolidays,
   staffBranches,
+  staffBreaks,
   stockMovements,
   suppliers,
   udhaarAccounts,
@@ -84,6 +89,17 @@ export {
   type StockMismatch,
   type StockRuleCode,
 } from './stock.js';
+export {
+  findSalaryMismatches,
+  lockSalaryAccount,
+  moveSalary,
+  SalaryRuleError,
+  type MoveSalaryInput,
+  type SalaryAccountRow,
+  type SalaryEntryRow,
+  type SalaryMismatch,
+  type SalaryRuleCode,
+} from './salary.js';
 export { syncStockAlerts, type SyncScope } from './alerts.js';
 export { alsoInBusiness, withBusiness, withNewBusiness, type Transaction } from './tenancy.js';
 export {

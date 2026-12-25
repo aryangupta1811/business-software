@@ -90,5 +90,11 @@ export const PERMISSIONS = [
   // P2.3: mark the branch's attendance; see other people's attendance (`05` #25, #26).
   'attendance.mark',
   'attendance.view_all',
+  // P2.4: see other people's salaries and slips; set them; give advances; finalize and pay
+  // (`05` #25, #26). Off unless the owner turns them on.
+  'salary.view',
+  'salary.set',
+  'salary.advance',
+  'salary.pay',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];

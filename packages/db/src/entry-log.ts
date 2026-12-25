@@ -81,6 +81,16 @@ export const ENTRY_ACTIONS = {
   'supplier.restored': { reasonRequired: false },
   'purchase.created': { reasonRequired: false },
   'purchase.cancelled': { reasonRequired: true },
+  // P2.4 (`05` #4, #16, #19-#23, #27; ADR 0054): a month's pay, advances and payments.
+  'salary.adjustment_added': { reasonRequired: true }, // a bonus, deduction or fine
+  'salary.adjustment_removed': { reasonRequired: false },
+  'salary.month_finalized': { reasonRequired: false },
+  'salary.paid': { reasonRequired: false },
+  'salary.advance_given': { reasonRequired: false },
+  'salary.advance_repaid': { reasonRequired: false },
+  'salary.advance_written_off': { reasonRequired: true },
+  'salary.recovery_changed': { reasonRequired: false },
+  'salary.entry_reversed': { reasonRequired: true },
   // P1.18 (`03` #9, #11, #20, #21): the owner's OK past a credit limit, payments, the old notebook.
   'credit_limit.approved': { reasonRequired: false },
   'udhaar.payment_recorded': { reasonRequired: false },

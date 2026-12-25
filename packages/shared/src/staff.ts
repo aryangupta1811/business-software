@@ -15,6 +15,7 @@ export const STAFF_SWITCH_GROUPS = [
   'items',
   'stock',
   'attendance',
+  'salary',
 ] as const;
 export type StaffSwitchGroup = (typeof STAFF_SWITCH_GROUPS)[number];
 
@@ -49,6 +50,10 @@ export const STAFF_SWITCHES: readonly StaffSwitch[] = [
   { permission: 'purchases.cancel', group: 'stock', default: false, parent: 'purchases.enter' },
   { permission: 'attendance.mark', group: 'attendance', default: false, parent: null },
   { permission: 'attendance.view_all', group: 'attendance', default: false, parent: null },
+  { permission: 'salary.view', group: 'salary', default: false, parent: null },
+  { permission: 'salary.set', group: 'salary', default: false, parent: 'salary.view' },
+  { permission: 'salary.advance', group: 'salary', default: false, parent: 'salary.view' },
+  { permission: 'salary.pay', group: 'salary', default: false, parent: 'salary.view' },
 ];
 
 const SWITCH_BY_NAME = new Map<string, StaffSwitch>(

@@ -63,6 +63,8 @@ import { PurchasesReadService } from './purchases/purchases-read.service.js';
 import { PurchasesService } from './purchases/purchases.service.js';
 import { SuppliersController } from './purchases/suppliers.controller.js';
 import { SuppliersService } from './purchases/suppliers.service.js';
+import { SalaryController } from './salary/salary.controller.js';
+import { SalaryService } from './salary/salary.service.js';
 import { SettingsController } from './settings/settings.controller.js';
 import { SettingsService } from './settings/settings.service.js';
 import { SignupController } from './signup/signup.controller.js';
@@ -99,6 +101,7 @@ export const API_CONTROLLERS = [
   AlertsController,
   AttendanceController,
   HolidaysController,
+  SalaryController,
   UdhaarController,
   DemoController,
   DashboardController,
@@ -163,6 +166,7 @@ class ApiModule {
         AlertsService,
         AttendanceService,
         HolidaysService,
+        SalaryService,
         UdhaarService,
         DashboardService,
         // One Argon2 queue for signup and logins (ADR 0038).

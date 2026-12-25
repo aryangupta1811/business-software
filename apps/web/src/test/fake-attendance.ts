@@ -31,6 +31,8 @@ export interface FakePerson {
   overtimeAllowed?: boolean;
   paidLeavesPerMonth?: number;
   paidLeavesUsed?: number;
+  /** Their month is finalized (P2.4): the day can't change. */
+  locked?: boolean;
 }
 
 export const MEENA: FakePerson = {
@@ -61,6 +63,7 @@ const rowOf = (
   overtimeAllowed: person.overtimeAllowed ?? false,
   paidLeavesPerMonth: person.paidLeavesPerMonth ?? 0,
   paidLeavesUsed: person.paidLeavesUsed ?? 0,
+  locked: person.locked ?? false,
 });
 
 /**
@@ -145,6 +148,7 @@ export function monthRoute(people: FakePerson[]) {
       paidLeavesPerMonth: person.paidLeavesPerMonth ?? 0,
       days,
       counts: monthCounts(days.map((day) => day.state)),
+      locked: person.locked ?? false,
     };
     return { body: view };
   };

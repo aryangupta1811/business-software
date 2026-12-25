@@ -1,6 +1,6 @@
-// The owner's routes for staff logins (P1.5 design, section 5). Every route needs
-// `staff.manage`, which only the owner holds; the owner's password is in the body of exactly the
-// ones that give someone more power (question 3A).
+// The owner's routes for staff logins (P1.5 design, section 5). Every route but the salary rates
+// (P2.4) needs `staff.manage`, which only the owner holds; the owner's password is in the body of
+// exactly the ones that give someone more power (question 3A).
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common';
 import {
   newStaffSchema,
@@ -78,8 +78,8 @@ export class StaffController {
     return answer(() => this.staff.addLogin(caller, id, body));
   }
 
-  /** The person's salary history (`05` #3). */
-  @Permission('staff.manage')
+  /** The person's salary history (`05` #3); staff see their own branch's. */
+  @Permission('salary.view')
   @Get(':id/salary-rates')
   salaryRates(
     @CurrentCaller() caller: Caller,
@@ -88,8 +88,8 @@ export class StaffController {
     return this.staff.salaryRates(caller, id);
   }
 
-  /** A new rate from the 1st of a month, this month or later (`05` #30). */
-  @Permission('staff.manage')
+  /** A new rate from the 1st of a month (`05` #30); never your own. */
+  @Permission('salary.set')
   @Post(':id/salary-rates')
   setSalaryRate(
     @CurrentCaller() caller: Caller,

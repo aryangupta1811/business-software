@@ -14,6 +14,7 @@ import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { Kbd, KbdGroup } from '../components/ui/kbd';
+import { useModal } from '../components/ui/use-modal';
 import { cn } from '../lib/cn';
 import { rupeesText } from '../lib/rupees';
 import { isTypingTarget } from '../shortcuts/keys';
@@ -123,19 +124,9 @@ export function PaymentPanel({
   /** Enter on a fully paid bill. */
   onReady: (payments: PaymentRow[]) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  // The dialog's first control is a mode button: the cashier types an amount.
+  const dialog = useModal(open, 'input[data-amount]');
   const titleId = useId();
-
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    if (open && !element.open) {
-      element.showModal();
-      // showModal focuses the first control, which is a mode button: the cashier types an amount.
-      element.querySelector<HTMLInputElement>('input[data-amount]')?.focus();
-    }
-    if (!open && element.open) element.close();
-  }, [open]);
 
   return (
     <dialog

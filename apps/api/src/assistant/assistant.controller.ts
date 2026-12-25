@@ -14,6 +14,8 @@ import { UuidPipe } from '../http/uuid.pipe.js';
 import { ZodBodyPipe } from '../http/zod-body.pipe.js';
 import { ChatService } from './chat.service.js';
 
+const ALIVE_MS = 15_000;
+
 /** The assistant (P3.3; Module 09). Staff need the switch for it, off by default (`09` #10). */
 @Permission('assistant.use')
 @Controller('assistant')
@@ -55,6 +57,11 @@ export class AssistantController {
       // no-transform: a proxy that compresses would hold the words back.
       'Cache-Control': 'no-store, no-transform',
     });
+    // Claude can think for a while without a word. An empty line says the connection is alive; the
+    // page takes a minute of silence for a lost one.
+    const alive = setInterval(() => {
+      if (response.writable) response.write('\n');
+    }, ALIVE_MS);
     try {
       await send((event) => {
         // The browser may have gone; the answer is finished and saved all the same.
@@ -62,6 +69,8 @@ export class AssistantController {
       });
     } catch (error) {
       this.logger.error(`An answer broke: ${describeError(error)}`);
+    } finally {
+      clearInterval(alive);
     }
     response.end();
   }

@@ -188,6 +188,8 @@ test('shows the branch column when the business has more than one branch', async
   );
   renderAt('/staff');
   expect(await screen.findByRole('columnheader', { name: 'Home branch' })).toBeInTheDocument();
+  // Too wide for the card (long names)? Then it scrolls: the actions at its end are never cut off.
+  expect(screen.getByRole('table').parentElement).toHaveClass('overflow-x-auto');
   expect(screen.getByRole('cell', { name: 'Main shop' })).toBeInTheDocument();
 });
 

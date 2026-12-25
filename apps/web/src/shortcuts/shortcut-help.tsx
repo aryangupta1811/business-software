@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef } from 'react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/button';
 import { Kbd, KbdGroup } from '../components/ui/kbd';
+import { useModal } from '../components/ui/use-modal';
 import { keyLabels } from './keys';
 import type { ShortcutGroup } from './registry';
 import { useActiveShortcuts } from './use-shortcut';
@@ -16,15 +17,8 @@ const GROUPS: ShortcutGroup[] = ['general', 'navigation'];
 export function ShortcutHelp({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const shortcuts = useActiveShortcuts();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModal(open);
   const titleId = useId();
-
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    if (open && !element.open) element.showModal();
-    if (!open && element.open) element.close();
-  }, [open]);
 
   return (
     <dialog
